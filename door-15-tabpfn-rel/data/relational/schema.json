@@ -1,0 +1,165 @@
+{
+  "compression": "zstd",
+  "generated_by": "door-15-tabpfn-rel/src/relational_schema.py",
+  "gex_proxy_disclosure": "The shared Door 15 dataset has no raw dealer-gamma or options-flow fields. gex_microstructure carries PIT proxy columns derived only from current-row features (formulas in schema.json): gamma_exposure_proxy, flip_distance_proxy, flow_imbalance_proxy. Treat them as descriptive proxies, not exchange-grade GEX.",
+  "point_in_time_policy": "All columns derive from current-row or backward-looking features; NaN preserved; target never used as a feature.",
+  "relationships": [
+    {
+      "left_columns": [
+        "session_id",
+        "ts_utc"
+      ],
+      "left_table": "es_hourly_bars",
+      "right_columns": [
+        "session_id",
+        "ts_utc"
+      ],
+      "right_table": "vix_term_structure"
+    },
+    {
+      "left_columns": [
+        "session_id",
+        "ts_utc"
+      ],
+      "left_table": "es_hourly_bars",
+      "right_columns": [
+        "session_id",
+        "ts_utc"
+      ],
+      "right_table": "gex_microstructure"
+    },
+    {
+      "left_columns": [
+        "session_id"
+      ],
+      "left_table": "es_hourly_bars",
+      "right_columns": [
+        "session_id"
+      ],
+      "right_table": "market_sessions"
+    }
+  ],
+  "row_count": 4164,
+  "schema_version": "1.0.0",
+  "source_dataset": "shared/datasets/door15_rel_vol_regime.parquet",
+  "tables": {
+    "es_hourly_bars": {
+      "columns": [
+        "session_id",
+        "ts_utc",
+        "symbol",
+        "ret_1h",
+        "ret_4h",
+        "ret_24h",
+        "rv_4h",
+        "rv_24h",
+        "rv_72h",
+        "range_pct",
+        "log_volume",
+        "volume_z_120",
+        "hour_utc",
+        "dow",
+        "target",
+        "split"
+      ],
+      "file": "es_hourly_bars.parquet",
+      "foreign_keys": {
+        "session_id": {
+          "columns": [
+            "session_id"
+          ],
+          "table": "market_sessions"
+        }
+      },
+      "primary_key": [
+        "session_id",
+        "ts_utc"
+      ],
+      "role": "fact"
+    },
+    "gex_microstructure": {
+      "columns": [
+        "session_id",
+        "ts_utc",
+        "gamma_exposure_proxy",
+        "flip_distance_proxy",
+        "flow_imbalance_proxy"
+      ],
+      "file": "gex_microstructure.parquet",
+      "foreign_keys": {
+        "session_id": {
+          "columns": [
+            "session_id"
+          ],
+          "table": "market_sessions"
+        }
+      },
+      "primary_key": [
+        "session_id",
+        "ts_utc"
+      ],
+      "proxy_columns": [
+        "gamma_exposure_proxy",
+        "flip_distance_proxy",
+        "flow_imbalance_proxy"
+      ],
+      "proxy_disclosure": "The shared Door 15 dataset has no raw dealer-gamma or options-flow fields. gex_microstructure carries PIT proxy columns derived only from current-row features (formulas in schema.json): gamma_exposure_proxy, flip_distance_proxy, flow_imbalance_proxy. Treat them as descriptive proxies, not exchange-grade GEX.",
+      "proxy_formulas": {
+        "flip_distance_proxy": "(vix - vix9d) / vix",
+        "flow_imbalance_proxy": "tanh(ret_1h / (rv_24h + 1e-6)) * tanh(volume_z_120)",
+        "gamma_exposure_proxy": "(vix_contango - 1.0) * 100.0 * (1.0 - clip(vix_z_120, -3, 3) / 6.0)"
+      },
+      "role": "dimension"
+    },
+    "market_sessions": {
+      "columns": [
+        "session_id",
+        "session_date",
+        "weekday",
+        "n_hours",
+        "vix_open",
+        "vix_regime_code",
+        "vix_regime"
+      ],
+      "file": "market_sessions.parquet",
+      "foreign_keys": {},
+      "primary_key": [
+        "session_id"
+      ],
+      "role": "dimension"
+    },
+    "vix_term_structure": {
+      "columns": [
+        "session_id",
+        "ts_utc",
+        "vix",
+        "vix9d",
+        "vix3m",
+        "vix_chg_1h",
+        "vix_chg_24h",
+        "vix_term_9d",
+        "vix_term_3m",
+        "vix_contango",
+        "vix_z_120",
+        "iv_rv_ratio",
+        "slope_3m_9d",
+        "inversion_flag",
+        "inversion_9d_flag"
+      ],
+      "file": "vix_term_structure.parquet",
+      "foreign_keys": {
+        "session_id": {
+          "columns": [
+            "session_id"
+          ],
+          "table": "market_sessions"
+        }
+      },
+      "primary_key": [
+        "session_id",
+        "ts_utc"
+      ],
+      "role": "dimension"
+    }
+  }
+}

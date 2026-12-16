@@ -1,0 +1,622 @@
+{
+  "mode": "offline-demo",
+  "execution_mode": "offline_demo",
+  "engine": "tabpfn4_offline_surrogate",
+  "display_name": "TabPFN-4 \u00b7 offline demo",
+  "live_tabpfn_used": false,
+  "seed": 20261216,
+  "queries": [
+    {
+      "query": "What was the maximum VIX level in the door15 test split?",
+      "routing": {
+        "intent": "LOOKUP",
+        "confidence": 0.93,
+        "entities": {
+          "dataset": "door15_rel_vol_regime",
+          "metric": "vix",
+          "aggregation": "max",
+          "split": "test",
+          "split_defaulted": false,
+          "dataset_defaulted": false
+        },
+        "scores": {
+          "LOOKUP": 4.0,
+          "PREDICTION": 0.0
+        },
+        "hits": [
+          "lookup:maximum",
+          "lookup:what was",
+          "lookup:metric=vix",
+          "lookup:split_or_dataset_terms"
+        ],
+        "reason": "Explicit aggregation/metric cues without prediction intent."
+      },
+      "trace": [
+        "route: intent=LOOKUP confidence=0.93",
+        "lookup: pandas_exact metric=vix split=test",
+        "answer: ok"
+      ],
+      "answer": {
+        "ok": true,
+        "type": "lookup",
+        "dataset": "door15_rel_vol_regime",
+        "metric": "vix",
+        "aggregation": "max",
+        "split": "test",
+        "column": "vix",
+        "value": 22.32,
+        "rows": 624,
+        "source": "shared/datasets/door15_rel_vol_regime.parquet",
+        "method": "exact pandas aggregation (no ML)"
+      }
+    },
+    {
+      "query": "Which 0DTE contexts have the highest breakout probability today?",
+      "routing": {
+        "intent": "PREDICTION",
+        "confidence": 0.93,
+        "entities": {
+          "dataset": "door08_tabpfn4_thinking",
+          "horizon": "0dte",
+          "horizon_defaulted": false,
+          "symbol": null,
+          "top_k": 8,
+          "threshold": 0.58,
+          "n_windows": 5
+        },
+        "scores": {
+          "LOOKUP": 0.0,
+          "PREDICTION": 4.0
+        },
+        "hits": [
+          "prediction:breakout",
+          "prediction:probability",
+          "prediction:scope_terms",
+          "prediction:ranking_terms"
+        ],
+        "reason": "Prediction/breakout cues dominate; route to preflight + TabPFN tool."
+      },
+      "trace": [
+        "route: intent=PREDICTION confidence=0.93",
+        "preflight: ok=True rows=225 features=26",
+        "tabpfn_tool: predict mode=offline-demo engine=tabpfn4_offline_surrogate rows=225",
+        "explain: lofo_drivers=5",
+        "answer: top_contexts=8 above_threshold=2"
+      ],
+      "answer": {
+        "ok": true,
+        "type": "prediction",
+        "mode": "offline-demo",
+        "dataset": "door08_tabpfn4_thinking",
+        "horizon": "0dte",
+        "symbol_filter": null,
+        "engine": "tabpfn4_offline_surrogate",
+        "display_name": "TabPFN-4 \u00b7 offline demo",
+        "n_scored_rows": 225,
+        "n_windows": 15,
+        "n_windows_above_threshold": 2,
+        "action_threshold": 0.58,
+        "top_contexts": [
+          {
+            "label": "SPY 0DTE W2",
+            "symbol": "SPY",
+            "window": 2,
+            "n": 15,
+            "row_order_min": 440,
+            "row_order_max": 454,
+            "probability": 0.6214,
+            "ci_low": 0.4155,
+            "ci_high": 0.8274,
+            "observed_rate": 0.3333,
+            "above_threshold": true
+          },
+          {
+            "label": "SPY 0DTE W1",
+            "symbol": "SPY",
+            "window": 1,
+            "n": 15,
+            "row_order_min": 425,
+            "row_order_max": 439,
+            "probability": 0.6124,
+            "ci_low": 0.4055,
+            "ci_high": 0.8193,
+            "observed_rate": 0.6,
+            "above_threshold": true
+          },
+          {
+            "label": "ES 0DTE W2",
+            "symbol": "ES",
+            "window": 2,
+            "n": 15,
+            "row_order_min": 440,
+            "row_order_max": 454,
+            "probability": 0.571,
+            "ci_low": 0.3608,
+            "ci_high": 0.7812,
+            "observed_rate": 0.2667,
+            "above_threshold": false
+          },
+          {
+            "label": "SPX 0DTE W2",
+            "symbol": "SPX",
+            "window": 2,
+            "n": 15,
+            "row_order_min": 440,
+            "row_order_max": 454,
+            "probability": 0.5642,
+            "ci_low": 0.3536,
+            "ci_high": 0.7748,
+            "observed_rate": 0.3333,
+            "above_threshold": false
+          },
+          {
+            "label": "SPX 0DTE W1",
+            "symbol": "SPX",
+            "window": 1,
+            "n": 15,
+            "row_order_min": 425,
+            "row_order_max": 439,
+            "probability": 0.5543,
+            "ci_low": 0.3432,
+            "ci_high": 0.7654,
+            "observed_rate": 0.5333,
+            "above_threshold": false
+          },
+          {
+            "label": "ES 0DTE W1",
+            "symbol": "ES",
+            "window": 1,
+            "n": 15,
+            "row_order_min": 425,
+            "row_order_max": 439,
+            "probability": 0.5339,
+            "ci_low": 0.322,
+            "ci_high": 0.7457,
+            "observed_rate": 0.5333,
+            "above_threshold": false
+          },
+          {
+            "label": "SPY 0DTE W3",
+            "symbol": "SPY",
+            "window": 3,
+            "n": 15,
+            "row_order_min": 455,
+            "row_order_max": 469,
+            "probability": 0.4834,
+            "ci_low": 0.2711,
+            "ci_high": 0.6956,
+            "observed_rate": 0.4667,
+            "above_threshold": false
+          },
+          {
+            "label": "SPY 0DTE W5",
+            "symbol": "SPY",
+            "window": 5,
+            "n": 15,
+            "row_order_min": 485,
+            "row_order_max": 499,
+            "probability": 0.4758,
+            "ci_low": 0.2637,
+            "ci_high": 0.6879,
+            "observed_rate": 0.6,
+            "above_threshold": false
+          }
+        ],
+        "explanation": {
+          "probability": 0.8601,
+          "entropy_bits": 0.5841,
+          "confidence": 0.4159,
+          "lofo_drivers": [
+            {
+              "feature": "avwap_dist_pct",
+              "value": 0.509346,
+              "replacement_median": 0.032334,
+              "delta_probability": 0.1005,
+              "direction": "increases"
+            },
+            {
+              "feature": "poc_dist_pct",
+              "value": 0.844301,
+              "replacement_median": 0.011971,
+              "delta_probability": 0.0492,
+              "direction": "increases"
+            },
+            {
+              "feature": "kyle_lambda",
+              "value": 0.061079,
+              "replacement_median": 0.003369,
+              "delta_probability": 0.0346,
+              "direction": "increases"
+            },
+            {
+              "feature": "vix",
+              "value": 18.48,
+              "replacement_median": 17.54,
+              "delta_probability": 0.0091,
+              "direction": "increases"
+            },
+            {
+              "feature": "atm_iv",
+              "value": null,
+              "replacement_median": 0.0,
+              "delta_probability": 0.0,
+              "direction": "neutral"
+            }
+          ],
+          "rationale": "Calibrated P(target=1)=0.860 (entropy 0.58 bits, confidence 0.42). Top LOFO drivers: avwap_dist_pct (+0.101), poc_dist_pct (+0.049), kyle_lambda (+0.035). Upward: avwap_dist_pct, poc_dist_pct.",
+          "context": "SPY_0dte",
+          "symbol": "SPY",
+          "row_order": 434,
+          "target_value": 0
+        },
+        "guardrail": {
+          "ok": true,
+          "errors": [],
+          "warnings": [
+            "native_nan_preserved: 49.11% missing feature cells passed through",
+            "all_nan_features: 12 column(s) fully missing (kept for native NaN handling)"
+          ],
+          "checks": {
+            "rows": 225,
+            "features": 26,
+            "task_type": "classification",
+            "target_present": true,
+            "missing_fraction": 0.4911,
+            "all_nan_features": [
+              "net_gex_norm",
+              "spot_flip_dist_pct",
+              "call_wall_dist_pct",
+              "put_wall_dist_pct",
+              "fragility",
+              "atm_spread_bps",
+              "atm_iv",
+              "iv_minus_rv",
+              "skew_25d",
+              "ssvi_residual",
+              "net_vanna",
+              "net_charm"
+            ],
+            "chronology_checked": true
+          }
+        }
+      }
+    },
+    {
+      "query": "Which ES 0DTE windows rank highest for breakout probability and what drives the top window?",
+      "routing": {
+        "intent": "PREDICTION",
+        "confidence": 0.93,
+        "entities": {
+          "dataset": "door08_tabpfn4_thinking",
+          "horizon": "0dte",
+          "horizon_defaulted": false,
+          "symbol": "ES",
+          "top_k": 8,
+          "threshold": 0.58,
+          "n_windows": 5
+        },
+        "scores": {
+          "LOOKUP": 0.0,
+          "PREDICTION": 4.0
+        },
+        "hits": [
+          "prediction:breakout",
+          "prediction:probability",
+          "prediction:rank",
+          "prediction:scope_terms",
+          "prediction:ranking_terms"
+        ],
+        "reason": "Prediction/breakout cues dominate; route to preflight + TabPFN tool."
+      },
+      "trace": [
+        "route: intent=PREDICTION confidence=0.93",
+        "preflight: ok=True rows=225 features=26",
+        "tabpfn_tool: predict mode=offline-demo engine=tabpfn4_offline_surrogate rows=75",
+        "explain: lofo_drivers=5",
+        "answer: top_contexts=5 above_threshold=0"
+      ],
+      "answer": {
+        "ok": true,
+        "type": "prediction",
+        "mode": "offline-demo",
+        "dataset": "door08_tabpfn4_thinking",
+        "horizon": "0dte",
+        "symbol_filter": "ES",
+        "engine": "tabpfn4_offline_surrogate",
+        "display_name": "TabPFN-4 \u00b7 offline demo",
+        "n_scored_rows": 75,
+        "n_windows": 5,
+        "n_windows_above_threshold": 0,
+        "action_threshold": 0.58,
+        "top_contexts": [
+          {
+            "label": "ES 0DTE W2",
+            "symbol": "ES",
+            "window": 2,
+            "n": 15,
+            "row_order_min": 440,
+            "row_order_max": 454,
+            "probability": 0.571,
+            "ci_low": 0.3608,
+            "ci_high": 0.7812,
+            "observed_rate": 0.2667,
+            "above_threshold": false
+          },
+          {
+            "label": "ES 0DTE W1",
+            "symbol": "ES",
+            "window": 1,
+            "n": 15,
+            "row_order_min": 425,
+            "row_order_max": 439,
+            "probability": 0.5339,
+            "ci_low": 0.322,
+            "ci_high": 0.7457,
+            "observed_rate": 0.5333,
+            "above_threshold": false
+          },
+          {
+            "label": "ES 0DTE W5",
+            "symbol": "ES",
+            "window": 5,
+            "n": 15,
+            "row_order_min": 485,
+            "row_order_max": 499,
+            "probability": 0.4622,
+            "ci_low": 0.2504,
+            "ci_high": 0.6739,
+            "observed_rate": 0.6,
+            "above_threshold": false
+          },
+          {
+            "label": "ES 0DTE W3",
+            "symbol": "ES",
+            "window": 3,
+            "n": 15,
+            "row_order_min": 455,
+            "row_order_max": 469,
+            "probability": 0.4474,
+            "ci_low": 0.2362,
+            "ci_high": 0.6586,
+            "observed_rate": 0.6,
+            "above_threshold": false
+          },
+          {
+            "label": "ES 0DTE W4",
+            "symbol": "ES",
+            "window": 4,
+            "n": 15,
+            "row_order_min": 470,
+            "row_order_max": 484,
+            "probability": 0.2773,
+            "ci_low": 0.0872,
+            "ci_high": 0.4675,
+            "observed_rate": 0.3333,
+            "above_threshold": false
+          }
+        ],
+        "explanation": {
+          "probability": 0.7819,
+          "entropy_bits": 0.7566,
+          "confidence": 0.2434,
+          "lofo_drivers": [
+            {
+              "feature": "avwap_dist_pct",
+              "value": 0.559835,
+              "replacement_median": 0.032334,
+              "delta_probability": 0.1336,
+              "direction": "increases"
+            },
+            {
+              "feature": "poc_dist_pct",
+              "value": 0.84073,
+              "replacement_median": 0.011971,
+              "delta_probability": 0.0675,
+              "direction": "increases"
+            },
+            {
+              "feature": "rv_30m",
+              "value": 0.006184,
+              "replacement_median": 0.005769,
+              "delta_probability": -0.0389,
+              "direction": "decreases"
+            },
+            {
+              "feature": "vix",
+              "value": 18.48,
+              "replacement_median": 17.54,
+              "delta_probability": 0.0128,
+              "direction": "increases"
+            },
+            {
+              "feature": "kyle_lambda",
+              "value": 0.001671,
+              "replacement_median": 0.003369,
+              "delta_probability": -0.0054,
+              "direction": "decreases"
+            }
+          ],
+          "rationale": "Calibrated P(target=1)=0.782 (entropy 0.76 bits, confidence 0.24). Top LOFO drivers: avwap_dist_pct (+0.134), poc_dist_pct (+0.068), rv_30m (-0.039). Upward: avwap_dist_pct, poc_dist_pct. Downward: rv_30m, kyle_lambda.",
+          "context": "ES_0dte",
+          "symbol": "ES",
+          "row_order": 432,
+          "target_value": 0
+        },
+        "guardrail": {
+          "ok": true,
+          "errors": [],
+          "warnings": [
+            "native_nan_preserved: 49.11% missing feature cells passed through",
+            "all_nan_features: 12 column(s) fully missing (kept for native NaN handling)"
+          ],
+          "checks": {
+            "rows": 225,
+            "features": 26,
+            "task_type": "classification",
+            "target_present": true,
+            "missing_fraction": 0.4911,
+            "all_nan_features": [
+              "net_gex_norm",
+              "spot_flip_dist_pct",
+              "call_wall_dist_pct",
+              "put_wall_dist_pct",
+              "fragility",
+              "atm_spread_bps",
+              "atm_iv",
+              "iv_minus_rv",
+              "skew_25d",
+              "ssvi_residual",
+              "net_vanna",
+              "net_charm"
+            ],
+            "chronology_checked": true
+          }
+        }
+      }
+    },
+    {
+      "query": "How does the market look right now?",
+      "routing": {
+        "intent": "AMBIGUOUS",
+        "confidence": 0.9,
+        "entities": {
+          "clarifying_question": "I can answer exact data lookups or run a preflight-guarded TabPFN-4 prediction, but the request is ambiguous. Do you want (a) a LOOKUP such as 'What was the maximum VIX level in the door15 test split?', (b) a PREDICTION such as 'Which 0DTE contexts have the highest breakout probability today?', or (c) a different dataset, metric or split?",
+          "schema_suggestions": [
+            {
+              "intent": "LOOKUP",
+              "dataset": "door15_rel_vol_regime",
+              "example": "What was the maximum VIX level in the door15 test split?",
+              "metrics": [
+                "vix",
+                "vix9d",
+                "vix3m",
+                "rv_24h",
+                "target_rate",
+                "rows"
+              ],
+              "splits": [
+                "train",
+                "validation",
+                "test"
+              ]
+            },
+            {
+              "intent": "LOOKUP",
+              "dataset": "door08_tabpfn4_thinking",
+              "example": "How many rows are in the door08 test split?",
+              "metrics": [
+                "vix",
+                "rv_30m",
+                "kyle_lambda",
+                "avwap_dist_pct",
+                "target_rate",
+                "rows"
+              ],
+              "splits": [
+                "train",
+                "validation",
+                "test"
+              ]
+            },
+            {
+              "intent": "PREDICTION",
+              "dataset": "door08_tabpfn4_thinking",
+              "example": "Which 0DTE contexts have the highest breakout probability today?",
+              "horizons": [
+                "0dte"
+              ],
+              "symbols": [
+                "ES",
+                "SPX",
+                "SPY"
+              ],
+              "action_threshold": 0.58
+            }
+          ]
+        },
+        "scores": {
+          "LOOKUP": 0.0,
+          "PREDICTION": 0.0
+        },
+        "hits": [],
+        "reason": "No clear lookup or prediction intent; ask a clarifying question."
+      },
+      "trace": [
+        "route: intent=AMBIGUOUS confidence=0.90",
+        "clarify: schema_suggestions=3"
+      ],
+      "answer": {
+        "ok": false,
+        "type": "clarification",
+        "question": "I can answer exact data lookups or run a preflight-guarded TabPFN-4 prediction, but the request is ambiguous. Do you want (a) a LOOKUP such as 'What was the maximum VIX level in the door15 test split?', (b) a PREDICTION such as 'Which 0DTE contexts have the highest breakout probability today?', or (c) a different dataset, metric or split?",
+        "schema_suggestions": [
+          {
+            "intent": "LOOKUP",
+            "dataset": "door15_rel_vol_regime",
+            "example": "What was the maximum VIX level in the door15 test split?",
+            "metrics": [
+              "vix",
+              "vix9d",
+              "vix3m",
+              "rv_24h",
+              "target_rate",
+              "rows"
+            ],
+            "splits": [
+              "train",
+              "validation",
+              "test"
+            ]
+          },
+          {
+            "intent": "LOOKUP",
+            "dataset": "door08_tabpfn4_thinking",
+            "example": "How many rows are in the door08 test split?",
+            "metrics": [
+              "vix",
+              "rv_30m",
+              "kyle_lambda",
+              "avwap_dist_pct",
+              "target_rate",
+              "rows"
+            ],
+            "splits": [
+              "train",
+              "validation",
+              "test"
+            ]
+          },
+          {
+            "intent": "PREDICTION",
+            "dataset": "door08_tabpfn4_thinking",
+            "example": "Which 0DTE contexts have the highest breakout probability today?",
+            "horizons": [
+              "0dte"
+            ],
+            "symbols": [
+              "ES",
+              "SPX",
+              "SPY"
+            ],
+            "action_threshold": 0.58
+          }
+        ]
+      }
+    }
+  ],
+  "summary": {
+    "total": 4,
+    "intents": {
+      "LOOKUP": 1,
+      "PREDICTION": 2,
+      "AMBIGUOUS": 1
+    },
+    "all_ok": true,
+    "demo_queries": [
+      "What was the maximum VIX level in the door15 test split?",
+      "Which 0DTE contexts have the highest breakout probability today?",
+      "Which ES 0DTE windows rank highest for breakout probability and what drives the top window?",
+      "How does the market look right now?"
+    ]
+  }
+}

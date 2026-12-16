@@ -1,0 +1,488 @@
+"""Door 01 tests: embargo, metrics, regime proxy, live/offline modes, CLI, charts."""
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import struct
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+DOOR_DIR = Path(__file__).resolve().parents[1]
+REPO_ROOT = DOOR_DIR.parent
+
+
+# ---------------------------------------------------------------------------
+# Fixtures
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture(scope="session")
+def offline_run(tmp_path_factory):
+    """Run the --offline-demo CLI once and return timing + output path."""
+    out_dir = tmp_path_factory.mktemp("door01_offline")
+    started = time.perf_counter()
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(DOOR_DIR / "src" / "benchmark_scaling.py"),
+            "--offline-demo",
+            "--out-dir",
+            str(out_dir),
+            "--quiet",
+        ],
+        cwd=str(REPO_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    elapsed = time.perf_counter() - started
+    return {"proc": proc, "elapsed": elapsed, "out_dir": out_dir, "metrics_path": out_dir / "metrics.json"}
+
+
+@pytest.fixture(scope="session")
+def metrics_payload(offline_run):
+    assert offline_run["proc"].returncode == 0, offline_run["proc"].stderr
+    return json.loads(offline_run["metrics_path"].read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------------------
+# Data & embargo
+# ---------------------------------------------------------------------------
+
+
+def test_dataset_and_official_split(benchmark_module):
+    frame = benchmark_module.load_dataset()
+    assert len(frame) == 107969
+    assert len(benchmark_module.FEATURE_COLUMNS) == 20
+    for column in benchmark_module.FEATURE_COLUMNS:
+        assert column in frame.columns
+    counts = frame["split"].value_counts().to_dict()
+    assert counts == {"train": 74969, "validation": 16200, "test": 16800}
+    train = frame[frame["split"] == "train"]
+    valid = frame[frame["split"] == "validation"]
+    test = frame[frame["split"] == "test"]
+    # Chronological split: train < validation < test, each sorted by timestamp.
+    assert train["ts_utc"].max() < valid["ts_utc"].min()
+    assert valid["ts_utc"].max() < test["ts_utc"].min()
+    assert frame["ts_utc"].is_monotonic_increasing
+
+
+def test_embargo_drops_last_session_and_respects_boundary(benchmark_module):
+    train_ts = pd.to_datetime(
+        [
+            "2026-01-05 14:30:00+00:00",
+            "2026-01-05 14:31:00+00:00",
+            "2026-01-05 20:59:00+00:00",
+            "2026-01-06 14:30:00+00:00",
+            "2026-01-06 14:31:00+00:00",
+        ]
+    )
+    train = pd.DataFrame({"ts_utc": train_ts, "x": range(len(train_ts))})
+    validation = pd.DataFrame(
+        {"ts_utc": pd.to_datetime(["2026-01-07 14:30:00+00:00"])}
+    )
+    eligible, meta = benchmark_module.apply_embargo(train, validation)
+    # Entire final train session (2026-01-06) is dropped.
+    assert len(eligible) == 3
+    assert list(eligible["x"]) == [0, 1, 2]
+    assert meta["last_train_session"] == "2026-01-06"
+    assert meta["first_validation_session"] == "2026-01-07"
+    assert meta["train_rows_total"] == 5
+    assert meta["train_rows_dropped"] == 2
+    assert meta["horizon_bars"] == 15
+    assert meta["embargo_minutes"] == 15
+    assert eligible["ts_utc"].max() < validation["ts_utc"].min()
+
+    # A train row in the horizon window before the first validation timestamp
+    # is removed even if it shares the validation date (no boundary overlap).
+    train2 = pd.DataFrame(
+        {
+            "ts_utc": pd.to_datetime(
+                [
+                    "2026-01-05 14:30:00+00:00",
+                    "2026-01-07 14:00:00+00:00",
+                    "2026-01-07 14:20:00+00:00",
+                ]
+            ),
+            "x": [0, 1, 2],
+        }
+    )
+    validation2 = pd.DataFrame({"ts_utc": pd.to_datetime(["2026-01-07 14:30:00+00:00"])})
+    eligible2, meta2 = benchmark_module.apply_embargo(train2, validation2)
+    assert list(eligible2["x"]) == [0]
+    assert meta2["train_rows_dropped"] == 2
+
+
+def test_real_embargo_and_context_sampling(benchmark_module, metrics_payload):
+    frame = benchmark_module.load_dataset()
+    eligible, meta = benchmark_module.apply_embargo(
+        frame[frame["split"] == "train"], frame[frame["split"] == "validation"]
+    )
+    assert meta["train_rows_total"] == 74969
+    assert meta["train_rows_dropped"] == 390
+    assert meta["train_rows_eligible"] == 74579
+    assert meta["last_train_session"] == "2026-08-06"
+    assert meta["first_validation_session"] == "2026-08-07"
+    assert len(eligible) == 74579
+    assert eligible["ts_utc"].is_monotonic_increasing
+    assert eligible["ts_utc"].max() < pd.Timestamp(meta["embargo_cutoff_utc"])
+
+    ctx10 = benchmark_module.sample_context(eligible, 10000)
+    assert len(ctx10) == 10000
+    assert ctx10["ts_utc"].is_monotonic_increasing
+    assert ctx10["ts_utc"].iloc[0] == eligible["ts_utc"].iloc[-10000]
+    assert ctx10["ts_utc"].iloc[-1] == eligible["ts_utc"].iloc[-1]
+    assert np.array_equal(ctx10["target"].to_numpy(), eligible["target"].to_numpy()[-10000:])
+
+    ctx_full = benchmark_module.sample_context(eligible, 74969)
+    assert len(ctx_full) == 74579
+    assert ctx_full["ts_utc"].iloc[0] == eligible["ts_utc"].iloc[0]
+    assert metrics_payload["embargo"]["train_rows_eligible"] == 74579
+
+
+# ---------------------------------------------------------------------------
+# Metrics math
+# ---------------------------------------------------------------------------
+
+
+def test_metrics_math_and_bss_climatology(benchmark_module):
+    y = np.array([0, 0, 1, 1])
+    p_good = np.array([0.01, 0.02, 0.98, 0.99])
+    m = benchmark_module.compute_metrics(y, p_good, reference_rate=0.5)
+    assert m["n"] == 4
+    assert m["roc_auc"] == pytest.approx(1.0)
+    assert m["pr_auc"] == pytest.approx(1.0)
+    assert m["bss"] > 0.99
+    assert m["brier"] < 0.001
+    assert m["ece"] < 0.02
+    assert m["log_loss"] < 0.03
+
+    # Climatology arm equal to the reference rate has BSS exactly 0 and Brier 0.25.
+    m0 = benchmark_module.compute_metrics(y, np.full(4, 0.5), reference_rate=0.5)
+    assert m0["brier"] == pytest.approx(0.25)
+    assert m0["bss"] == pytest.approx(0.0, abs=1e-6)
+    assert m0["ece"] == pytest.approx(0.0, abs=1e-6)
+
+    # A worse-than-climatology model gets a negative BSS.
+    m_bad = benchmark_module.compute_metrics(y, np.array([0.9, 0.9, 0.1, 0.1]), reference_rate=0.5)
+    assert m_bad["bss"] < -1.0
+
+
+def test_ece_and_reliability_bins_exact(benchmark_module):
+    y = np.array([0.0, 0.0, 1.0, 1.0])
+    p = np.array([0.1, 0.2, 0.3, 0.9])
+    # 2 equal-count bins: [0.1, 0.2] -> |0.15-0| * 0.5; [0.3, 0.9] -> |0.6-1| * 0.5.
+    assert benchmark_module.expected_calibration_error(y, p, n_bins=2) == pytest.approx(0.275)
+    bins = benchmark_module.reliability_bins(y, p, n_bins=2)
+    assert [b["count"] for b in bins] == [2, 2]
+    assert bins[0]["mean_predicted"] == pytest.approx(0.15)
+    assert bins[0]["observed_frequency"] == pytest.approx(0.0)
+    assert bins[1]["mean_predicted"] == pytest.approx(0.6)
+    assert bins[1]["observed_frequency"] == pytest.approx(1.0)
+    all_bins = benchmark_module.reliability_bins(y, p, n_bins=4)
+    assert sum(b["count"] for b in all_bins) == 4
+    assert [b["bin"] for b in all_bins] == [1, 2, 3, 4]
+
+
+# ---------------------------------------------------------------------------
+# Regime proxy & model arms
+# ---------------------------------------------------------------------------
+
+
+def test_regime_proxy_fit_on_train_only_and_mask(benchmark_module):
+    rng = np.random.RandomState(7)
+    n = 400
+    train = pd.DataFrame(
+        {
+            "vix_level": rng.normal(18.0, 3.0, n),
+            "rv_60m": rng.normal(0.0003, 0.0001, n),
+            "range_pct": rng.normal(0.001, 0.0003, n),
+        }
+    )
+    train.loc[0, "vix_level"] = np.nan
+    proxy = benchmark_module.fit_regime_proxy(train)
+    assert proxy["name"] == "high_volatility_stress"
+    assert proxy["quantile"] == 0.75
+    assert np.isfinite(proxy["score_threshold"])
+    assert proxy["medians"]["vix_level"] == pytest.approx(float(train["vix_level"].median()))
+    mask = benchmark_module.high_vol_mask(train, proxy)
+    assert mask.dtype == bool
+    assert mask.sum() == pytest.approx(100, abs=2)  # top quartile of 400 rows
+    # Missing VIX is imputed with the train median, never NaN in the score.
+    scores = benchmark_module.regime_stress_score(train, proxy)
+    assert np.isfinite(scores).all()
+
+    shifted = train.copy()
+    shifted["vix_level"] = shifted["vix_level"] + 10.0
+    shifted["rv_60m"] = shifted["rv_60m"] * 3.0
+    shifted["range_pct"] = shifted["range_pct"] * 3.0
+    assert benchmark_module.high_vol_mask(shifted, proxy).sum() > mask.sum()
+
+
+def test_arm_interfaces_and_nan_handling(benchmark_module):
+    rng = np.random.RandomState(11)
+    n = 80
+    X = pd.DataFrame(
+        {
+            "f1": rng.normal(size=n),
+            "f2": rng.normal(size=n),
+            "f3": rng.normal(size=n),
+        }
+    )
+    X.loc[0, "f1"] = np.nan
+    X.loc[1, "f2"] = np.nan
+    y = (X["f1"].fillna(0).to_numpy() + 0.5 * X["f3"].to_numpy() > 0).astype(int)
+    arms = [
+        benchmark_module.TabPFN4OfflineSurrogate(seed=7, params={"max_iter": 8}),
+        benchmark_module.HistGradientBoostingArm(seed=7, params={"max_iter": 8}),
+        benchmark_module.LogisticRegressionArm(seed=7),
+    ]
+    for arm in arms:
+        arm.fit(X, y)
+        proba = arm.predict_positive_proba(X)
+        assert proba.shape == (n,)
+        assert np.isfinite(proba).all()
+        assert ((proba >= 0.0) & (proba <= 1.0)).all()
+    # The logistic baseline uses train-only median imputation; NaN never reaches the model.
+    assert np.isfinite(arms[2].predict_positive_proba(X)).all()
+
+
+# ---------------------------------------------------------------------------
+# Live / offline mode behaviour
+# ---------------------------------------------------------------------------
+
+
+def test_live_mode_fails_cleanly_without_backend(benchmark_module, tmp_path, monkeypatch, capsys):
+    def _raise():
+        raise RuntimeError("Live mode requires the `tabpfn` (local) or `tabpfn_client` package; none installed.")
+
+    monkeypatch.setattr(benchmark_module, "_make_live_tabpfn_classifier", _raise)
+    with pytest.raises(RuntimeError):
+        benchmark_module.run_benchmark(mode="live", out_dir=tmp_path, quiet=True)
+    assert not (tmp_path / "metrics.json").exists()
+    rc = benchmark_module.main(["--live", "--out-dir", str(tmp_path), "--quiet"])
+    assert rc == 2
+    captured = capsys.readouterr()
+    assert "ERROR" in captured.err and "Live mode requires" in captured.err
+
+
+def test_live_mode_mocked_backend_wiring(benchmark_module, monkeypatch):
+    class FakeTabPFNClassifier:
+        def __init__(self):
+            self.classes_ = np.array([0, 1])
+            self.fit_shape = None
+
+        def fit(self, X, y):
+            self.fit_shape = (np.asarray(X).shape, len(y))
+            return self
+
+        def predict_proba(self, X):
+            values = np.asarray(X, dtype=float)
+            first = np.nan_to_num(values[:, 0], nan=0.0)
+            p = 1.0 / (1.0 + np.exp(-first))
+            return np.column_stack([1.0 - p, p])
+
+    monkeypatch.setattr(
+        benchmark_module,
+        "_make_live_tabpfn_classifier",
+        lambda: (FakeTabPFNClassifier(), "mocked_backend"),
+    )
+    factories, meta, primary = benchmark_module.build_arm_factories("live")
+    assert primary == "tabpfn4_live"
+    assert meta[primary]["display_name"] == "TabPFN-4 (live)"
+    assert meta[primary]["backend"] == "mocked_backend"
+    arm = factories[primary]()
+    assert isinstance(arm, benchmark_module.TabPFN4LiveRunner)
+    X = pd.DataFrame({"f1": [-1.0, 1.0], "f2": [0.0, 0.0]})
+    y = np.array([0, 1])
+    arm.fit(X, y)
+    proba = arm.predict_positive_proba(X)
+    assert proba.shape == (2,)
+    assert proba[1] > 0.5 > proba[0]
+
+
+# ---------------------------------------------------------------------------
+# Offline CLI + metrics.json contract
+# ---------------------------------------------------------------------------
+
+
+def test_offline_cli_runtime_and_metrics_contract(offline_run, metrics_payload):
+    proc = offline_run["proc"]
+    assert proc.returncode == 0, proc.stderr
+    assert offline_run["elapsed"] < 15.0
+    assert offline_run["metrics_path"].is_file()
+
+    meta = metrics_payload["meta"]
+    assert meta["execution_mode"] == "offline_demo"
+    assert meta["live_tabpfn_used"] is False
+    assert meta["offline_surrogate"] is True
+    assert meta["tabpfn_arm_id"] == "tabpfn4_offline_surrogate"
+    assert "offline" in meta["tabpfn_engine_label"].lower()
+    assert meta["dataset"] == "shared/datasets/door01_go_big.parquet"
+    assert meta["seed"] == 20261216
+    assert meta["split_rows"] == {"train": 74969, "validation": 16200, "test": 16800}
+    assert meta["feature_count"] == 20
+    assert len(meta["features"]) == 20
+
+    raw = offline_run["metrics_path"].read_text(encoding="utf-8")
+    assert not re.search(r"/Users/|/home/|[A-Za-z]:\\\\", raw)
+    assert "file://" not in raw
+
+    results = metrics_payload["results"]
+    assert [row["context"]["label"] for row in results] == ["2k", "5k", "10k", "25k", "50k", "full"]
+    assert [row["context"]["actual_rows"] for row in results] == [2000, 5000, 10000, 25000, 50000, 74579]
+    assert [row["context"]["requested_rows"] for row in results] == [2000, 5000, 10000, 25000, 50000, 74969]
+    for row in results:
+        for arm_id in ("tabpfn4_offline_surrogate", "hist_gradient_boosting", "logistic_regression"):
+            arm = row["metrics"][arm_id]
+            assert arm["n"] == 16800
+            for key in ("roc_auc", "pr_auc", "brier", "bss", "log_loss", "ece", "brier_reference"):
+                assert arm[key] is not None
+                assert np.isfinite(arm[key])
+            latency = arm["inference_latency_ms"]
+            assert latency["unit"] == "ms"
+            assert latency["p50"] > 0 and latency["p99"] > 0
+            assert latency["batch_1000_rows_ms"] > 0
+            assert latency["p99"] >= latency["p50"]
+            for regime in ("high_volatility_stress", "normal"):
+                rm = row["regime_metrics"][arm_id][regime]
+                assert rm["n"] > 0
+                assert 0.0 <= rm["pr_auc"] <= 1.0
+                assert rm["brier"] >= 0.0
+
+    proxy = metrics_payload["regime_proxy"]
+    assert proxy["test_high_vol_rows"] + proxy["test_normal_rows"] == 16800
+    assert 0 < proxy["test_high_vol_rows"] < 16800
+    assert len(proxy["components"]) == 3
+
+    tail = metrics_payload["tail_subsample_analysis"]
+    hi = tail["high_volatility_stress"]["tabpfn4"]
+    five = tail["high_volatility_stress"]["hist_gradient_boosting"]
+    assert hi["pr_auc_gain_full_vs_10k"] == pytest.approx(hi["pr_auc_full"] - hi["pr_auc_10k"], abs=1e-5)
+    assert hi["bss_gain_full_vs_10k"] == pytest.approx(hi["bss_full"] - hi["bss_10k"], abs=1e-5)
+    assert hi["ece_reduction_full_vs_10k"] == pytest.approx(hi["ece_10k"] - hi["ece_full"], abs=1e-5)
+    assert hi["pr_auc_full"] > hi["pr_auc_10k"]
+    assert hi["brier_full"] < hi["brier_10k"]
+    assert five["pr_auc_full"] >= five["pr_auc_10k"]
+    assert "pr_auc_10k" in tail["normal"]["tabpfn4"]
+    assert "10k" in tail["headline"] and "full" in tail["headline"]
+
+    reliability = metrics_payload["reliability_high_vol"]
+    for key in (
+        "tabpfn4_offline_surrogate::10k",
+        "tabpfn4_offline_surrogate::full",
+        "hist_gradient_boosting::10k",
+        "hist_gradient_boosting::full",
+    ):
+        entry = reliability[key]
+        assert entry["n"] == proxy["test_high_vol_rows"]
+        assert len(entry["bins"]) == 6
+        assert sum(b["count"] for b in entry["bins"]) == entry["n"]
+        for b in entry["bins"]:
+            assert 0.0 <= b["mean_predicted"] <= 1.0
+            assert 0.0 <= b["observed_frequency"] <= 1.0
+
+
+# ---------------------------------------------------------------------------
+# Charts
+# ---------------------------------------------------------------------------
+
+
+def test_plot_options_follow_kc_guidelines(benchmark_module, plot_module, metrics_payload):
+    from shared.kc_echarts_renderer import KC_TOKENS
+
+    scaling = plot_module.build_scaling_option(metrics_payload)
+    assert len(scaling["series"]) == 5
+    names = [s["name"] for s in scaling["series"]]
+    assert names[:4] == ["TabPFN-4 PR-AUC", "HistGB PR-AUC", "TabPFN-4 BSS", "HistGB BSS"]
+    assert scaling["series"][0]["lineStyle"]["color"] == KC_TOKENS["cyan"]
+    assert scaling["series"][1]["lineStyle"]["color"] == KC_TOKENS["red"]
+    assert scaling["series"][2]["lineStyle"]["type"] == "dashed"
+    assert scaling["series"][3]["lineStyle"]["type"] == "dashed"
+    assert scaling["xAxis"]["data"] == ["2k", "5k", "10k", "25k", "50k", "full"]
+    marker = scaling["series"][4]["markLine"]["data"][0]
+    assert marker["xAxis"] == "10k"
+    assert marker["lineStyle"]["color"] == KC_TOKENS["gold"]
+    assert marker["lineStyle"]["type"] == "dashed"
+    assert "10K" in marker["label"]["formatter"]
+    assert all(s["name"] for s in scaling["series"])
+
+    reliability = plot_module.build_reliability_option(metrics_payload)
+    assert [s["name"] for s in reliability["series"]] == [
+        "TabPFN-4 · full context",
+        "TabPFN-4 · 10k subsample",
+        "Perfect calibration",
+    ]
+    assert reliability["series"][0]["lineStyle"]["color"] == KC_TOKENS["cyan"]
+    assert reliability["series"][1]["lineStyle"]["color"] == KC_TOKENS["red"]
+    assert reliability["series"][2]["lineStyle"]["color"] == KC_TOKENS["gold"]
+    assert reliability["series"][2]["data"] == [[0.0, 0.0], [1.0, 1.0]]
+    assert len(reliability["series"][0]["data"]) == 6
+    assert len(reliability["series"][1]["data"]) == 6
+
+    copy1 = plot_module.scaling_copy(metrics_payload)
+    copy2 = plot_module.reliability_copy(metrics_payload)
+    assert "offline demo" in copy1["title"].lower()
+    assert "offline demo" in copy2["title"].lower()
+    assert "16,800" in copy1["subtitle"]
+    assert "5,608" in copy2["subtitle"]
+    assert copy1["takeaway"].strip().endswith(".") and "offline-demo surrogate" in copy1["takeaway"]
+    assert copy2["takeaway"].strip().endswith(".") and "10k subsample" in copy2["takeaway"]
+    assert copy1["source"] == "shared/datasets/door01_go_big.parquet"
+    assert copy1["rows"] == 16800 and copy2["rows"] == int(metrics_payload["regime_proxy"]["test_high_vol_rows"])
+
+
+def test_plot_cli_renders_retina_png_and_html(plot_module, metrics_payload, offline_run, tmp_path):
+    out_dir = tmp_path / "charts"
+    rc = plot_module.main(["--metrics", str(offline_run["metrics_path"]), "--out-dir", str(out_dir), "--quiet"])
+    assert rc == 0
+    expected_legends = {"scaling_auc_vs_rows": 5, "tail_calibration_reliability": 3}
+    for stem, legend_count in expected_legends.items():
+        png = out_dir / (stem + ".png")
+        html = out_dir / (stem + ".html")
+        assert png.is_file() and png.stat().st_size > 10000
+        assert html.is_file() and html.stat().st_size > 500000
+        header = png.read_bytes()[:24]
+        assert header[:8] == b"\x89PNG\r\n\x1a\n"
+        width, height = struct.unpack(">II", header[16:24])
+        assert (width, height) == (1400, 820)
+        text = html.read_text(encoding="utf-8")
+        assert "KRUPP CAPITAL · ADVENT OF TABPFN-4" in text
+        assert "rgba(6,12,17,0.95)" in text
+        assert 'class="kc-legend-item"' in text
+        assert text.count('class="kc-legend-item"') == legend_count
+        assert "OFFLINE DEMO" in text
+        assert "Takeaway" in text or "TAKEAWAY" in text
+        assert "shared/datasets/door01_go_big.parquet" in text
+        assert "letter-spacing: .08em" in text
+        assert "border-top: 1px solid var(--kc-border)" in text
+        assert "background: var(--kc-panel2)" in text
+
+
+def test_plot_outputs_are_deterministic(plot_module, offline_run, tmp_path):
+    dir_a = tmp_path / "a"
+    dir_b = tmp_path / "b"
+    plot_module.plot_all(metrics_path=offline_run["metrics_path"], out_dir=dir_a, quiet=True)
+    plot_module.plot_all(metrics_path=offline_run["metrics_path"], out_dir=dir_b, quiet=True)
+    for name in (
+        "scaling_auc_vs_rows.png",
+        "scaling_auc_vs_rows.html",
+        "tail_calibration_reliability.png",
+        "tail_calibration_reliability.html",
+    ):
+        digest_a = hashlib.sha256((dir_a / name).read_bytes()).hexdigest()
+        digest_b = hashlib.sha256((dir_b / name).read_bytes()).hexdigest()
+        assert digest_a == digest_b, "%s is not deterministic" % name
+
+
+def test_plot_missing_metrics_fails_cleanly(plot_module, tmp_path, capsys):
+    rc = plot_module.main(["--metrics", str(tmp_path / "missing.json"), "--out-dir", str(tmp_path), "--quiet"])
+    assert rc == 2
+    assert "ERROR" in capsys.readouterr().err

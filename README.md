@@ -29,19 +29,45 @@ The **Advent of TabPFN-4** is a seasonal research sprint around [TabPFN](https:/
 
 | Door | Folder | Focus | Dataset | Opens | Deadline | Status |
 | :---: | --- | --- | --- | --- | --- | --- |
-| **01** | [`door-01-go-big-tabpfn4/`](door-01-go-big-tabpfn4/README.md) | Go Big with TabPFN-4 — 107,969 ES intraday rows, 20 PIT features | [`door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) | — | 2026-12-22 | Open |
-| **03** | [`door-03-impress-grandmaster/`](door-03-impress-grandmaster/README.md) | Impress the Grandmaster — open-format showcase | brief pending | — | 2026-12-24 | Open · scaffold |
-| **08** | [`door-08-tabpfn4-thinking/`](door-08-tabpfn4-thinking/README.md) | TabPFN-4 Thinking — 9 PIT contexts, 26 features | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | — | 2026-12-29 | Open |
-| **10** | [`door-10-best-predictive-agent/`](door-10-best-predictive-agent/README.md) | Best Predictive Agent — agentic TabPFN-4 workflow | agent's choice | — | 2026-12-31 | Open · scaffold |
-| **15** | [`door-15-tabpfn-rel/`](door-15-tabpfn-rel/README.md) | TabPFN REL — hourly volatility-regime reliability | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | — | 2027-01-05 | Open |
+| **01** | [`door-01-go-big-tabpfn4/`](door-01-go-big-tabpfn4/README.md) | Go Big with TabPFN-4 — embargoed context scaling (2k → 74,969) on ES intraday | [`door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) | — | 2026-12-22 | Ready · Verified |
+| **03** | [`door-03-impress-grandmaster/`](door-03-impress-grandmaster/README.md) | Impress the Grandmaster — Track B "In the Wild": fail-closed autofit loop + pre-market briefing | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) (primary) · [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) (supporting) | — | 2026-12-24 | Ready · Verified |
+| **08** | [`door-08-tabpfn4-thinking/`](door-08-tabpfn4-thinking/README.md) | TabPFN-4 Thinking — Thinking OFF/ON + Adaptive Hybrid Gate across 9 contexts | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | — | 2026-12-29 | Ready · Verified |
+| **10** | [`door-10-best-predictive-agent/`](door-10-best-predictive-agent/README.md) | Best Predictive Agent — router, preflight guardrail, TabPFN tool and demo CLI | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) · [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | — | 2026-12-31 | Ready · Verified |
+| **15** | [`door-15-tabpfn-rel/`](door-15-tabpfn-rel/README.md) | TabPFN REL — 4-table relational schema vs manual flattening + GBDT | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | — | 2027-01-05 | Ready · Verified |
 | **17** | [`door-17-upcoming/`](door-17-upcoming/README.md) | Reserved for Door 17 | TBA | 2026-12-17 | TBA | Upcoming |
 | **22** | [`door-22-upcoming/`](door-22-upcoming/README.md) | Reserved for Door 22 | TBA | 2026-12-22 | TBA | Upcoming |
 | **24** | [`door-24-upcoming/`](door-24-upcoming/README.md) | Reserved for Door 24 | TBA | 2026-12-24 | TBA | Upcoming |
 
-"Open" means the folder, brief and (where listed) dataset are ready; submission
-code and results land in the door folders as deadlines approach. "Upcoming"
-doors are scaffolded with the same structure; their brief is inserted on the
-opening day using [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
+**Ready · Verified** means the door has a reproducible offline-demo benchmark,
+unit tests under `tests/`, `results/metrics.json`, KC Terminal ECharts PNGs +
+interactive HTMLs, and a final README + 60–120 s video script. All five
+verified submissions were produced on the official chronological splits with
+deterministic **offline-demo surrogates** (`meta.execution_mode =
+"offline_demo"`, `meta.live_tabpfn_used = false`) because no `tabpfn` package or
+`TABPFN_API_KEY` is available in the build environment; every door implements a
+real `--live` TabPFN-4 path that fails closed without credentials and is covered
+by mocked unit tests. "Upcoming" doors keep the scaffold; their brief is
+inserted on opening day using [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
+
+---
+
+## Verified results — offline-demo benchmark
+
+All numbers below are **offline-demo surrogate results on the official test
+splits** (not live TabPFN-4 API results). `python3 shared/security_scan.py --all`
+reports `OK — 0 findings`, and all 77 door unit tests pass.
+
+| Door | Submission (mode) | Headline test-split result | Artifacts |
+| :---: | --- | --- | --- |
+| **01** | Go Big — embargoed context scaling `2k → 74,969` (HGB surrogate + HGB/LogReg baselines) | Full context PR-AUC **0.5010**, Brier Skill Score **−0.0024**, ECE 0.0295 vs 10k PR-AUC 0.4864 / BSS −0.0986. High-vol stress slice 10k → full: PR-AUC **0.4636 → 0.5081**, BSS **−0.1711 → −0.0036**, ECE **0.1819 → 0.0443**. Baselines: HGB PR-AUC 0.4933, LogReg PR-AUC 0.4894 (best ECE 0.0241). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
+| **03** | Track B "In the Wild" — fail-closed data gate + 5-round autofit + OOS gate + dry-run briefing | Champion **R2 Domain Feature Engineering** (R1, R2 pass gate; R3, R4 blocked on validation PR-AUC). Test ROC-AUC **0.6641**, PR-AUC **0.4115**, Brier **0.1691**, BSS **+0.0710**, Log-Loss 0.5185, ECE 0.0435. Dry-run audit hash `0bf4faed…`; latest signal 0.3350 ≥ 0.2647 → ELEVATED. | [`README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) |
+| **08** | TabPFN-4 Thinking — Thinking OFF / ON / Adaptive Hybrid Gate by horizon | OFF / ON / Hybrid: Brier **0.3157 / 0.2854 / 0.3158**, BSS **−0.1613 / −0.0498 / −0.1619**, ROC-AUC **0.3958 / 0.4261 / 0.4082**. Honest negative result: ON gain concentrates in `swing` (+0.098 Brier) while the 0dte-only gate routes 16.5% of ticks and captures none of the pooled gain (90% target not met). p50 latency 0.73 ms OFF vs 28.5 ms ON; hybrid throughput within 200 ms budget. | [`README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`pareto.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) · [`regime_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) |
+| **10** | Predictive Quant Agent — deterministic router (`LOOKUP`/`PREDICTION`/`AMBIGUOUS`) + preflight + explainable TabPFN tool + demo CLI | Router suite **13/13 = 1.00**; 0DTE test slice (n=225) ROC-AUC **0.5734**, PR-AUC **0.5238**, Brier **0.2657**, BSS **−0.0702**, ECE 0.1458. 2/15 0DTE windows clear `P ≥ 0.58`; top **SPY 0DTE W2 P = 0.62** (90% CI 0.42–0.83). Limitation: test Brier is worse than climatology (0.2483) under prevalence drift. | [`README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json) · [`agent_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) |
+| **15** | TabPFN REL — 4-table star schema vs single-table vs manual flattening + GBDT (18 handcrafted features) | Manual Flattening + GBDT **PR-AUC 0.4174**, BSS **+0.0870**, 168 glue LOC vs TabPFN-Rel **0.4082 / +0.0686 / 7 LOC** vs Single-Table **0.3995 / +0.0666 / 3 LOC**. Decision rule selects Manual Flattening + GBDT; `gex_microstructure` uses documented PIT proxy columns (raw GEX is not in the shared dataset). | [`README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`rel_vs_gbdt.png`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png) |
+
+Per-door reproduction commands are in each `README.md` (`--offline-demo` is the
+default and runs in under 15 s); add `--live` with TabPFN-4 installed and
+`TABPFN_API_KEY` exported to regenerate live numbers.
 
 ---
 
@@ -56,7 +82,7 @@ cp .env.example .env          # optional — placeholders only; .env is git-igno
 ### Option A — uv (recommended)
 
 ```bash
-uv sync                       # installs numpy, pandas, pyarrow, playwright
+uv sync                       # installs numpy, pandas, pyarrow, scikit-learn, playwright, pytest
 uv run python shared/security_scan.py
 ```
 
@@ -114,18 +140,22 @@ Advent-of-tabpfn-2026-KC/
 │       ├── door01_go_big.parquet
 │       ├── door08_tabpfn4_thinking.parquet
 │       └── door15_rel_vol_regime.parquet
-├── door-01-go-big-tabpfn4/
-├── door-03-impress-grandmaster/
-├── door-08-tabpfn4-thinking/
-├── door-10-best-predictive-agent/
-├── door-15-tabpfn-rel/
+├── door-01-go-big-tabpfn4/       # Ready · Verified — scaling + tail calibration
+├── door-03-impress-grandmaster/  # Ready · Verified — autofit loop + briefing
+├── door-08-tabpfn4-thinking/     # Ready · Verified — Thinking Pareto + regime delta
+├── door-10-best-predictive-agent/# Ready · Verified — router + agent CLI
+├── door-15-tabpfn-rel/           # Ready · Verified — 4-table relational benchmark
 ├── door-17-upcoming/
 ├── door-22-upcoming/
 └── door-24-upcoming/
 ```
 
-Every door folder contains the same six entries: `README.md`, `pyproject.toml`,
-`src/__init__.py`, `data/.gitkeep`, `results/.gitkeep`, `VIDEO_SCRIPT.md`.
+All eight door folders share the same scaffold: `README.md`, `pyproject.toml`,
+`src/__init__.py`, `data/.gitkeep`, `results/.gitkeep`, `VIDEO_SCRIPT.md`. The
+five verified doors add submission modules under `src/`, tests under `tests/`,
+and committed results (`results/metrics.json`, `results/*.png`,
+`results/*.html`); Door 15 additionally commits its generated 4-table schema
+under `data/relational/`.
 
 ---
 
@@ -244,12 +274,13 @@ Every door follows the same contract:
 
 ```text
 door-XX-<name>/
-├── README.md          # brief, status, dataset, setup, charts, protocol
-├── pyproject.toml     # door package metadata
-├── src/__init__.py    # reproducible submission code (src/, fixed seeds)
-├── data/.gitkeep      # local scratch only — raw data never committed
-├── results/.gitkeep   # metrics.json, results/*.png, results/*.html
-└── VIDEO_SCRIPT.md    # 60-second demo script
+├── README.md          # brief, status, dataset, setup, charts, results, limitations
+├── VIDEO_SCRIPT.md    # 60–120-second demo script with exact results numbers
+├── pyproject.toml     # door package metadata (+ scikit-learn for verified doors)
+├── src/               # reproducible code: --offline-demo default + --live adapter
+├── tests/             # pytest suite (offline, deterministic, mocked live path)
+├── data/              # .gitkeep — local scratch (Door 15: data/relational/ derived schema)
+└── results/           # metrics.json, results/*.json, results/*.png, results/*.html
 ```
 
 Shared rules for every submission:
@@ -261,7 +292,8 @@ Shared rules for every submission:
 5. **Charts use the KC Terminal design system.** Render every chart with `render_kc_chart(...)`; commit deterministic `results/*.png` (2× Retina) plus `results/*.html`, keep the mandatory bottom legend, takeaway and provenance, and follow `shared/CHART_GUIDELINES.md`. Matplotlib/Seaborn is not allowed.
 6. **Datasets stay central.** Door folders reference `shared/datasets/`; do not duplicate raw data into door folders.
 7. **Security scan passes.** `python3 shared/security_scan.py` must print `OK — 0 findings` before every commit; the GitHub Actions workflow `.github/workflows/security-scan.yml` enforces the same gate on every push and pull request to `main`.
-8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60-second scene plan and only the numbers from `results/`.
+8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–120-second scene plan and only the numbers from `results/`.
+9. **Dual-mode execution.** Every verified door runs `--offline-demo` (deterministic, seeded, < 15 s, sklearn surrogate on the official splits) and `--live` (real TabPFN-4 via `tabpfn`/`tabpfn_client`, fails closed without package/key). `results/metrics.json` declares `meta.execution_mode` and `meta.live_tabpfn_used`; offline numbers are never presented as live TabPFN-4 API results.
 
 ---
 

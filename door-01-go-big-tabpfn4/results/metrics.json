@@ -1,0 +1,1467 @@
+{
+  "schema_version": "1.0",
+  "door": "door-01-go-big-tabpfn4",
+  "meta": {
+    "execution_mode": "offline_demo",
+    "live_tabpfn_used": false,
+    "tabpfn_arm_id": "tabpfn4_offline_surrogate",
+    "tabpfn_engine_label": "TabPFN-4 \u00b7 offline demo surrogate",
+    "offline_surrogate": true,
+    "disclosure": "Offline-demo benchmark on the real official splits using an explicit sklearn surrogate for the TabPFN-4 arm (not a live TabPFN-4 API result). Run with --live for real TabPFN-4 inference.",
+    "seed": 20261216,
+    "dataset": "shared/datasets/door01_go_big.parquet",
+    "dataset_sha256": "e8c4a6da2636d29893de4472a8a6607b37a34e933d5bfb56a0e0c8973f4a9ef0",
+    "split_policy": "Official chronological 70/15/15 split column; validation left untouched; test evaluated once.",
+    "split_rows": {
+      "train": 74969,
+      "validation": 16200,
+      "test": 16800
+    },
+    "features": [
+      "ret_1m",
+      "ret_5m",
+      "ret_15m",
+      "ret_30m",
+      "ret_60m",
+      "rv_5m",
+      "rv_15m",
+      "rv_60m",
+      "range_pct",
+      "close_loc",
+      "log_volume",
+      "volume_z_60",
+      "sma_gap_15",
+      "sma_gap_60",
+      "vix_level",
+      "vix_chg_15m",
+      "vix_chg_60m",
+      "spx_basis_pct",
+      "minute_et",
+      "dow"
+    ],
+    "feature_count": 20,
+    "target": "target = 1 if ES close 15 bars ahead within the same RTH session is higher, else 0",
+    "context_sizes_requested": [
+      2000,
+      5000,
+      10000,
+      25000,
+      50000,
+      74969
+    ],
+    "classic_subsample_limit": 10000,
+    "tuning": "Fixed hyperparameters; no test-set tuning. Validation split not used for model selection in this benchmark.",
+    "determinism": "Fixed seed; no wall-clock timestamps. Latency fields are measured timings and can vary slightly between runs."
+  },
+  "embargo": {
+    "horizon_bars": 15,
+    "embargo_minutes": 15,
+    "last_train_session": "2026-08-06",
+    "first_validation_session": "2026-08-07",
+    "validation_boundary_utc": "2026-08-07T13:30:00Z",
+    "embargo_cutoff_utc": "2026-08-07T13:15:00Z",
+    "train_rows_total": 74969,
+    "train_rows_dropped": 390,
+    "train_rows_eligible": 74579,
+    "rule": "Drop the final train session before validation and every train row with ts_utc >= first_validation_ts - 15 minutes (= label horizon of 15 bars).",
+    "sampling": "k most recent eligible train rows in chronological order (no shuffle)."
+  },
+  "regime_proxy": {
+    "name": "high_volatility_stress",
+    "description": "High-volatility / gamma-stress regime proxy: top quartile of a train-standardised composite z-score of vix_level, rv_60m and range_pct; thresholds fitted on eligible train rows only and applied unchanged to validation/test.",
+    "components": [
+      "vix_level",
+      "rv_60m",
+      "range_pct"
+    ],
+    "medians": {
+      "vix_level": 17.89,
+      "rv_60m": 0.00027538581258731174,
+      "range_pct": 0.0004193751310547285
+    },
+    "means": {
+      "vix_level": 18.764158543289664,
+      "rv_60m": 0.00031066368801620215,
+      "range_pct": 0.0005005091045654638
+    },
+    "stds": {
+      "vix_level": 3.3684323880054463,
+      "rv_60m": 0.00016096520886582446,
+      "range_pct": 0.00033243438645973975
+    },
+    "quantile": 0.75,
+    "score_threshold": 1.396387,
+    "weights": {
+      "vix_level": 1.0,
+      "rv_60m": 1.0,
+      "range_pct": 1.0
+    },
+    "test_high_vol_rows": 5608,
+    "test_normal_rows": 11192,
+    "test_high_vol_share": 0.33381
+  },
+  "arms": {
+    "tabpfn4_offline_surrogate": {
+      "display_name": "TabPFN-4 \u00b7 offline demo surrogate",
+      "family": "primary",
+      "engine": "sklearn.ensemble.HistGradientBoostingClassifier",
+      "offline_surrogate": true,
+      "disclosure": "Offline demo surrogate on the real official splits; NOT a live TabPFN-4 API result. Use --live with tabpfn/tabpfn_client for real TabPFN-4 inference.",
+      "hyperparameters": {
+        "max_iter": 55,
+        "max_leaf_nodes": 15,
+        "learning_rate": 0.07,
+        "l2_regularization": 2.0,
+        "max_bins": 64,
+        "early_stopping": false,
+        "random_state": 20261216
+      }
+    },
+    "hist_gradient_boosting": {
+      "display_name": "HistGradientBoosting baseline",
+      "family": "baseline",
+      "engine": "sklearn.ensemble.HistGradientBoostingClassifier",
+      "hyperparameters": {
+        "max_iter": 40,
+        "max_leaf_nodes": 31,
+        "learning_rate": 0.1,
+        "max_bins": 64,
+        "early_stopping": false,
+        "random_state": 20261216
+      }
+    },
+    "logistic_regression": {
+      "display_name": "Logistic Regression baseline",
+      "family": "baseline",
+      "engine": "sklearn.linear_model.LogisticRegression",
+      "hyperparameters": {
+        "max_iter": 250,
+        "C": 1.0,
+        "solver": "lbfgs",
+        "random_state": 20261216
+      }
+    }
+  },
+  "results": [
+    {
+      "context": {
+        "label": "2k",
+        "requested_rows": 2000,
+        "actual_rows": 2000,
+        "is_full_context": false,
+        "first_timestamp_utc": "2026-07-29T19:10:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.5965,
+        "high_vol_rows": 170,
+        "normal_rows": 1830
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5965,
+          "roc_auc": 0.492497,
+          "pr_auc": 0.480527,
+          "brier": 0.332214,
+          "brier_reference": 0.261794,
+          "bss": -0.268991,
+          "log_loss": 0.925769,
+          "ece": 0.258427,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.467,
+            "p99": 0.609,
+            "batch_1000_rows_ms": 0.562,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5965,
+          "roc_auc": 0.492403,
+          "pr_auc": 0.482145,
+          "brier": 0.374343,
+          "brier_reference": 0.261794,
+          "bss": -0.429917,
+          "log_loss": 1.127371,
+          "ece": 0.32601,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.419,
+            "p99": 0.453,
+            "batch_1000_rows_ms": 0.473,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5965,
+          "roc_auc": 0.50308,
+          "pr_auc": 0.493318,
+          "brier": 0.434697,
+          "brier_reference": 0.261794,
+          "bss": -0.660456,
+          "log_loss": 2.059092,
+          "ece": 0.414024,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.522,
+            "p99": 0.558,
+            "batch_1000_rows_ms": 0.536,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.441176,
+            "roc_auc": 0.485923,
+            "pr_auc": 0.467146,
+            "brier": 0.319673,
+            "brier_reference": 0.250691,
+            "bss": -0.275166,
+            "log_loss": 0.876014,
+            "ece": 0.242829,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.610929,
+            "roc_auc": 0.490206,
+            "pr_auc": 0.483335,
+            "brier": 0.338498,
+            "brier_reference": 0.26397,
+            "bss": -0.282333,
+            "log_loss": 0.9507,
+            "ece": 0.267011,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.441176,
+            "roc_auc": 0.499614,
+            "pr_auc": 0.474556,
+            "brier": 0.372284,
+            "brier_reference": 0.250691,
+            "bss": -0.485031,
+            "log_loss": 1.109289,
+            "ece": 0.324151,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.610929,
+            "roc_auc": 0.485861,
+            "pr_auc": 0.484886,
+            "brier": 0.375375,
+            "brier_reference": 0.26397,
+            "bss": -0.422036,
+            "log_loss": 1.136432,
+            "ece": 0.322349,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.441176,
+            "roc_auc": 0.470144,
+            "pr_auc": 0.468317,
+            "brier": 0.438062,
+            "brier_reference": 0.250691,
+            "bss": -0.747418,
+            "log_loss": 2.403557,
+            "ece": 0.416527,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.610929,
+            "roc_auc": 0.505337,
+            "pr_auc": 0.49755,
+            "brier": 0.433011,
+            "brier_reference": 0.26397,
+            "bss": -0.640376,
+            "log_loss": 1.88649,
+            "ece": 0.413731,
+            "ece_bins": 10
+          }
+        }
+      }
+    },
+    {
+      "context": {
+        "label": "5k",
+        "requested_rows": 5000,
+        "actual_rows": 5000,
+        "is_full_context": false,
+        "first_timestamp_utc": "2026-07-20T14:40:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.5228,
+        "high_vol_rows": 602,
+        "normal_rows": 4398
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5228,
+          "roc_auc": 0.492927,
+          "pr_auc": 0.483883,
+          "brier": 0.282575,
+          "brier_reference": 0.251106,
+          "bss": -0.12532,
+          "log_loss": 0.769507,
+          "ece": 0.147595,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.464,
+            "p99": 0.496,
+            "batch_1000_rows_ms": 0.478,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5228,
+          "roc_auc": 0.493323,
+          "pr_auc": 0.482758,
+          "brier": 0.307046,
+          "brier_reference": 0.251106,
+          "bss": -0.222775,
+          "log_loss": 0.843184,
+          "ece": 0.203463,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.429,
+            "p99": 0.55,
+            "batch_1000_rows_ms": 0.479,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5228,
+          "roc_auc": 0.484959,
+          "pr_auc": 0.477639,
+          "brier": 0.275887,
+          "brier_reference": 0.251106,
+          "bss": -0.098687,
+          "log_loss": 0.752001,
+          "ece": 0.139472,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.528,
+            "p99": 0.649,
+            "batch_1000_rows_ms": 0.53,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.450166,
+            "roc_auc": 0.483316,
+            "pr_auc": 0.469514,
+            "brier": 0.288881,
+            "brier_reference": 0.250137,
+            "bss": -0.154889,
+            "log_loss": 0.787482,
+            "ece": 0.164089,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.532742,
+            "roc_auc": 0.49333,
+            "pr_auc": 0.488386,
+            "brier": 0.279415,
+            "brier_reference": 0.251564,
+            "bss": -0.110714,
+            "log_loss": 0.7605,
+            "ece": 0.144029,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.450166,
+            "roc_auc": 0.477715,
+            "pr_auc": 0.459952,
+            "brier": 0.314566,
+            "brier_reference": 0.250137,
+            "bss": -0.257572,
+            "log_loss": 0.86167,
+            "ece": 0.214667,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.532742,
+            "roc_auc": 0.499011,
+            "pr_auc": 0.492078,
+            "brier": 0.303278,
+            "brier_reference": 0.251564,
+            "bss": -0.205573,
+            "log_loss": 0.833921,
+            "ece": 0.195912,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.450166,
+            "roc_auc": 0.49256,
+            "pr_auc": 0.461998,
+            "brier": 0.286239,
+            "brier_reference": 0.250137,
+            "bss": -0.144328,
+            "log_loss": 0.78074,
+            "ece": 0.163317,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.532742,
+            "roc_auc": 0.480774,
+            "pr_auc": 0.490807,
+            "brier": 0.2707,
+            "brier_reference": 0.251564,
+            "bss": -0.076069,
+            "log_loss": 0.7376,
+            "ece": 0.128013,
+            "ece_bins": 10
+          }
+        }
+      }
+    },
+    {
+      "context": {
+        "label": "10k",
+        "requested_rows": 10000,
+        "actual_rows": 10000,
+        "is_full_context": false,
+        "first_timestamp_utc": "2026-06-30T19:05:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.5031,
+        "high_vol_rows": 794,
+        "normal_rows": 9206
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.496899,
+          "pr_auc": 0.486409,
+          "brier": 0.274825,
+          "brier_reference": 0.250089,
+          "bss": -0.098906,
+          "log_loss": 0.750533,
+          "ece": 0.123893,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.472,
+            "p99": 0.563,
+            "batch_1000_rows_ms": 0.49,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.502684,
+          "pr_auc": 0.488177,
+          "brier": 0.286155,
+          "brier_reference": 0.250089,
+          "bss": -0.144213,
+          "log_loss": 0.781707,
+          "ece": 0.15482,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.438,
+            "p99": 0.765,
+            "batch_1000_rows_ms": 0.441,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.487121,
+          "pr_auc": 0.470587,
+          "brier": 0.264259,
+          "brier_reference": 0.250089,
+          "bss": -0.056657,
+          "log_loss": 0.727009,
+          "ece": 0.083237,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.522,
+            "p99": 0.938,
+            "batch_1000_rows_ms": 0.745,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.467254,
+            "roc_auc": 0.47,
+            "pr_auc": 0.463606,
+            "brier": 0.292218,
+            "brier_reference": 0.249531,
+            "bss": -0.171071,
+            "log_loss": 0.792472,
+            "ece": 0.181877,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.506192,
+            "roc_auc": 0.513502,
+            "pr_auc": 0.502514,
+            "brier": 0.266109,
+            "brier_reference": 0.250131,
+            "bss": -0.063878,
+            "log_loss": 0.729518,
+            "ece": 0.100473,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.467254,
+            "roc_auc": 0.481754,
+            "pr_auc": 0.46957,
+            "brier": 0.305727,
+            "brier_reference": 0.249531,
+            "bss": -0.225209,
+            "log_loss": 0.833343,
+            "ece": 0.200253,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.506192,
+            "roc_auc": 0.514875,
+            "pr_auc": 0.500591,
+            "brier": 0.276348,
+            "brier_reference": 0.250131,
+            "bss": -0.104814,
+            "log_loss": 0.755833,
+            "ece": 0.13195,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.467254,
+            "roc_auc": 0.479158,
+            "pr_auc": 0.45801,
+            "brier": 0.277242,
+            "brier_reference": 0.249531,
+            "bss": -0.111055,
+            "log_loss": 0.762534,
+            "ece": 0.121393,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.506192,
+            "roc_auc": 0.476966,
+            "pr_auc": 0.474425,
+            "brier": 0.257753,
+            "brier_reference": 0.250131,
+            "bss": -0.030471,
+            "log_loss": 0.709209,
+            "ece": 0.06963,
+            "ece_bins": 10
+          }
+        }
+      }
+    },
+    {
+      "context": {
+        "label": "25k",
+        "requested_rows": 25000,
+        "actual_rows": 25000,
+        "is_full_context": false,
+        "first_timestamp_utc": "2026-05-06T16:20:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.5076,
+        "high_vol_rows": 3582,
+        "normal_rows": 21418
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5076,
+          "roc_auc": 0.496215,
+          "pr_auc": 0.478061,
+          "brier": 0.259851,
+          "brier_reference": 0.250253,
+          "bss": -0.038353,
+          "log_loss": 0.714333,
+          "ece": 0.072325,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.45,
+            "p99": 0.6,
+            "batch_1000_rows_ms": 0.471,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5076,
+          "roc_auc": 0.498509,
+          "pr_auc": 0.475521,
+          "brier": 0.262819,
+          "brier_reference": 0.250253,
+          "bss": -0.050211,
+          "log_loss": 0.721393,
+          "ece": 0.07848,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.419,
+            "p99": 0.513,
+            "batch_1000_rows_ms": 0.431,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5076,
+          "roc_auc": 0.484155,
+          "pr_auc": 0.469677,
+          "brier": 0.255691,
+          "brier_reference": 0.250253,
+          "bss": -0.021729,
+          "log_loss": 0.705269,
+          "ece": 0.05497,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.508,
+            "p99": 0.541,
+            "batch_1000_rows_ms": 0.625,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.520938,
+            "roc_auc": 0.485439,
+            "pr_auc": 0.461725,
+            "brier": 0.268611,
+            "brier_reference": 0.251424,
+            "bss": -0.06836,
+            "log_loss": 0.733805,
+            "ece": 0.108872,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505369,
+            "roc_auc": 0.503749,
+            "pr_auc": 0.491216,
+            "brier": 0.255462,
+            "brier_reference": 0.250109,
+            "bss": -0.0214,
+            "log_loss": 0.704576,
+            "ece": 0.057188,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.520938,
+            "roc_auc": 0.487577,
+            "pr_auc": 0.45901,
+            "brier": 0.27305,
+            "brier_reference": 0.251424,
+            "bss": -0.086013,
+            "log_loss": 0.745251,
+            "ece": 0.11153,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505369,
+            "roc_auc": 0.505467,
+            "pr_auc": 0.488206,
+            "brier": 0.257692,
+            "brier_reference": 0.250109,
+            "bss": -0.030317,
+            "log_loss": 0.709439,
+            "ece": 0.066149,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.520938,
+            "roc_auc": 0.485252,
+            "pr_auc": 0.456841,
+            "brier": 0.261129,
+            "brier_reference": 0.251424,
+            "bss": -0.0386,
+            "log_loss": 0.717484,
+            "ece": 0.08309,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505369,
+            "roc_auc": 0.483804,
+            "pr_auc": 0.474949,
+            "brier": 0.252966,
+            "brier_reference": 0.250109,
+            "bss": -0.011422,
+            "log_loss": 0.699148,
+            "ece": 0.041027,
+            "ece_bins": 10
+          }
+        }
+      }
+    },
+    {
+      "context": {
+        "label": "50k",
+        "requested_rows": 50000,
+        "actual_rows": 50000,
+        "is_full_context": false,
+        "first_timestamp_utc": "2026-02-03T20:10:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.5062,
+        "high_vol_rows": 14775,
+        "normal_rows": 35225
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5062,
+          "roc_auc": 0.520921,
+          "pr_auc": 0.497817,
+          "brier": 0.252999,
+          "brier_reference": 0.250198,
+          "bss": -0.011197,
+          "log_loss": 0.699662,
+          "ece": 0.042786,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.461,
+            "p99": 0.542,
+            "batch_1000_rows_ms": 0.467,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5062,
+          "roc_auc": 0.511467,
+          "pr_auc": 0.490519,
+          "brier": 0.256721,
+          "brier_reference": 0.250198,
+          "bss": -0.026072,
+          "log_loss": 0.708323,
+          "ece": 0.053965,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.403,
+            "p99": 0.41,
+            "batch_1000_rows_ms": 0.423,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.5062,
+          "roc_auc": 0.499606,
+          "pr_auc": 0.483284,
+          "brier": 0.251734,
+          "brier_reference": 0.250198,
+          "bss": -0.006138,
+          "log_loss": 0.696661,
+          "ece": 0.035606,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.514,
+            "p99": 0.772,
+            "batch_1000_rows_ms": 0.516,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.498342,
+            "roc_auc": 0.50831,
+            "pr_auc": 0.477128,
+            "brier": 0.25962,
+            "brier_reference": 0.249925,
+            "bss": -0.038791,
+            "log_loss": 0.713967,
+            "ece": 0.072096,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.509496,
+            "roc_auc": 0.530973,
+            "pr_auc": 0.526084,
+            "brier": 0.249682,
+            "brier_reference": 0.250233,
+            "bss": 0.002201,
+            "log_loss": 0.692494,
+            "ece": 0.03059,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.498342,
+            "roc_auc": 0.513697,
+            "pr_auc": 0.477519,
+            "brier": 0.265489,
+            "brier_reference": 0.249925,
+            "bss": -0.062275,
+            "log_loss": 0.729193,
+            "ece": 0.084805,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.509496,
+            "roc_auc": 0.509993,
+            "pr_auc": 0.506274,
+            "brier": 0.252328,
+            "brier_reference": 0.250233,
+            "bss": -0.008373,
+            "log_loss": 0.697866,
+            "ece": 0.040052,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.498342,
+            "roc_auc": 0.485435,
+            "pr_auc": 0.462021,
+            "brier": 0.254139,
+            "brier_reference": 0.249925,
+            "bss": -0.016863,
+            "log_loss": 0.701553,
+            "ece": 0.05949,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.509496,
+            "roc_auc": 0.508101,
+            "pr_auc": 0.498732,
+            "brier": 0.250528,
+            "brier_reference": 0.250233,
+            "bss": -0.00118,
+            "log_loss": 0.694209,
+            "ece": 0.025091,
+            "ece_bins": 10
+          }
+        }
+      }
+    },
+    {
+      "context": {
+        "label": "full",
+        "requested_rows": 74969,
+        "actual_rows": 74579,
+        "is_full_context": true,
+        "first_timestamp_utc": "2025-11-03T14:30:00Z",
+        "last_timestamp_utc": "2026-08-05T19:59:00Z",
+        "positive_rate": 0.502581,
+        "high_vol_rows": 18645,
+        "normal_rows": 55934
+      },
+      "metrics": {
+        "tabpfn4_offline_surrogate": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.517087,
+          "pr_auc": 0.501015,
+          "brier": 0.250675,
+          "brier_reference": 0.250073,
+          "bss": -0.002407,
+          "log_loss": 0.694522,
+          "ece": 0.029471,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.45,
+            "p99": 0.865,
+            "batch_1000_rows_ms": 0.493,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "hist_gradient_boosting": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.504475,
+          "pr_auc": 0.493337,
+          "brier": 0.25296,
+          "brier_reference": 0.250073,
+          "bss": -0.011543,
+          "log_loss": 0.699241,
+          "ece": 0.046643,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.414,
+            "p99": 0.669,
+            "batch_1000_rows_ms": 0.469,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        },
+        "logistic_regression": {
+          "n": 16800,
+          "positive_rate": 0.487143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.505325,
+          "pr_auc": 0.489399,
+          "brier": 0.250926,
+          "brier_reference": 0.250073,
+          "bss": -0.003411,
+          "log_loss": 0.695028,
+          "ece": 0.024069,
+          "ece_bins": 10,
+          "inference_latency_ms": {
+            "unit": "ms",
+            "repeats": 15,
+            "p50": 0.526,
+            "p99": 0.811,
+            "batch_1000_rows_ms": 0.554,
+            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+          }
+        }
+      },
+      "regime_metrics": {
+        "tabpfn4_offline_surrogate": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.495307,
+            "roc_auc": 0.530324,
+            "pr_auc": 0.508071,
+            "brier": 0.250707,
+            "brier_reference": 0.249801,
+            "bss": -0.003626,
+            "log_loss": 0.694593,
+            "ece": 0.044262,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505006,
+            "roc_auc": 0.510888,
+            "pr_auc": 0.496071,
+            "brier": 0.250659,
+            "brier_reference": 0.2501,
+            "bss": -0.002234,
+            "log_loss": 0.694487,
+            "ece": 0.030082,
+            "ece_bins": 10
+          }
+        },
+        "hist_gradient_boosting": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.495307,
+            "roc_auc": 0.507563,
+            "pr_auc": 0.496695,
+            "brier": 0.255064,
+            "brier_reference": 0.249801,
+            "bss": -0.021069,
+            "log_loss": 0.703611,
+            "ece": 0.066157,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505006,
+            "roc_auc": 0.505716,
+            "pr_auc": 0.491882,
+            "brier": 0.251905,
+            "brier_reference": 0.2501,
+            "bss": -0.007216,
+            "log_loss": 0.697052,
+            "ece": 0.037618,
+            "ece_bins": 10
+          }
+        },
+        "logistic_regression": {
+          "high_volatility_stress": {
+            "n": 5608,
+            "positive_rate": 0.476462,
+            "reference_rate": 0.495307,
+            "roc_auc": 0.492735,
+            "pr_auc": 0.472461,
+            "brier": 0.252607,
+            "brier_reference": 0.249801,
+            "bss": -0.011233,
+            "log_loss": 0.69844,
+            "ece": 0.048078,
+            "ece_bins": 10
+          },
+          "normal": {
+            "n": 11192,
+            "positive_rate": 0.492495,
+            "reference_rate": 0.505006,
+            "roc_auc": 0.513047,
+            "pr_auc": 0.50211,
+            "brier": 0.250084,
+            "brier_reference": 0.2501,
+            "bss": 6.7e-05,
+            "log_loss": 0.693318,
+            "ece": 0.017781,
+            "ece_bins": 10
+          }
+        }
+      }
+    }
+  ],
+  "tail_subsample_analysis": {
+    "comparison": "10k classic subsample vs full embargoed context",
+    "high_volatility_stress": {
+      "tabpfn4": {
+        "subject": "tabpfn4_offline_surrogate",
+        "pr_auc_10k": 0.463606,
+        "pr_auc_full": 0.508071,
+        "pr_auc_gain_full_vs_10k": 0.044465,
+        "roc_auc_10k": 0.47,
+        "roc_auc_full": 0.530324,
+        "roc_auc_gain_full_vs_10k": 0.060324,
+        "brier_10k": 0.292218,
+        "brier_full": 0.250707,
+        "brier_gain_full_vs_10k": -0.041511,
+        "bss_10k": -0.171071,
+        "bss_full": -0.003626,
+        "bss_gain_full_vs_10k": 0.167445,
+        "log_loss_10k": 0.792472,
+        "log_loss_full": 0.694593,
+        "log_loss_gain_full_vs_10k": -0.097879,
+        "ece_10k": 0.181877,
+        "ece_full": 0.044262,
+        "ece_gain_full_vs_10k": -0.137615,
+        "brier_reduction_full_vs_10k": 0.041511,
+        "ece_reduction_full_vs_10k": 0.137615
+      },
+      "hist_gradient_boosting": {
+        "subject": "hist_gradient_boosting",
+        "pr_auc_10k": 0.46957,
+        "pr_auc_full": 0.496695,
+        "pr_auc_gain_full_vs_10k": 0.027125,
+        "roc_auc_10k": 0.481754,
+        "roc_auc_full": 0.507563,
+        "roc_auc_gain_full_vs_10k": 0.025809,
+        "brier_10k": 0.305727,
+        "brier_full": 0.255064,
+        "brier_gain_full_vs_10k": -0.050663,
+        "bss_10k": -0.225209,
+        "bss_full": -0.021069,
+        "bss_gain_full_vs_10k": 0.20414,
+        "log_loss_10k": 0.833343,
+        "log_loss_full": 0.703611,
+        "log_loss_gain_full_vs_10k": -0.129732,
+        "ece_10k": 0.200253,
+        "ece_full": 0.066157,
+        "ece_gain_full_vs_10k": -0.134096,
+        "brier_reduction_full_vs_10k": 0.050663,
+        "ece_reduction_full_vs_10k": 0.134096
+      },
+      "logistic_regression": {
+        "subject": "logistic_regression",
+        "pr_auc_10k": 0.45801,
+        "pr_auc_full": 0.472461,
+        "pr_auc_gain_full_vs_10k": 0.014451,
+        "roc_auc_10k": 0.479158,
+        "roc_auc_full": 0.492735,
+        "roc_auc_gain_full_vs_10k": 0.013577,
+        "brier_10k": 0.277242,
+        "brier_full": 0.252607,
+        "brier_gain_full_vs_10k": -0.024635,
+        "bss_10k": -0.111055,
+        "bss_full": -0.011233,
+        "bss_gain_full_vs_10k": 0.099822,
+        "log_loss_10k": 0.762534,
+        "log_loss_full": 0.69844,
+        "log_loss_gain_full_vs_10k": -0.064094,
+        "ece_10k": 0.121393,
+        "ece_full": 0.048078,
+        "ece_gain_full_vs_10k": -0.073315,
+        "brier_reduction_full_vs_10k": 0.024635,
+        "ece_reduction_full_vs_10k": 0.073315
+      }
+    },
+    "normal": {
+      "tabpfn4": {
+        "subject": "tabpfn4_offline_surrogate",
+        "pr_auc_10k": 0.502514,
+        "pr_auc_full": 0.496071,
+        "pr_auc_gain_full_vs_10k": -0.006443,
+        "roc_auc_10k": 0.513502,
+        "roc_auc_full": 0.510888,
+        "roc_auc_gain_full_vs_10k": -0.002614,
+        "brier_10k": 0.266109,
+        "brier_full": 0.250659,
+        "brier_gain_full_vs_10k": -0.01545,
+        "bss_10k": -0.063878,
+        "bss_full": -0.002234,
+        "bss_gain_full_vs_10k": 0.061644,
+        "log_loss_10k": 0.729518,
+        "log_loss_full": 0.694487,
+        "log_loss_gain_full_vs_10k": -0.035031,
+        "ece_10k": 0.100473,
+        "ece_full": 0.030082,
+        "ece_gain_full_vs_10k": -0.070391,
+        "brier_reduction_full_vs_10k": 0.01545,
+        "ece_reduction_full_vs_10k": 0.070391
+      },
+      "hist_gradient_boosting": {
+        "subject": "hist_gradient_boosting",
+        "pr_auc_10k": 0.500591,
+        "pr_auc_full": 0.491882,
+        "pr_auc_gain_full_vs_10k": -0.008709,
+        "roc_auc_10k": 0.514875,
+        "roc_auc_full": 0.505716,
+        "roc_auc_gain_full_vs_10k": -0.009159,
+        "brier_10k": 0.276348,
+        "brier_full": 0.251905,
+        "brier_gain_full_vs_10k": -0.024443,
+        "bss_10k": -0.104814,
+        "bss_full": -0.007216,
+        "bss_gain_full_vs_10k": 0.097598,
+        "log_loss_10k": 0.755833,
+        "log_loss_full": 0.697052,
+        "log_loss_gain_full_vs_10k": -0.058781,
+        "ece_10k": 0.13195,
+        "ece_full": 0.037618,
+        "ece_gain_full_vs_10k": -0.094332,
+        "brier_reduction_full_vs_10k": 0.024443,
+        "ece_reduction_full_vs_10k": 0.094332
+      },
+      "logistic_regression": {
+        "subject": "logistic_regression",
+        "pr_auc_10k": 0.474425,
+        "pr_auc_full": 0.50211,
+        "pr_auc_gain_full_vs_10k": 0.027685,
+        "roc_auc_10k": 0.476966,
+        "roc_auc_full": 0.513047,
+        "roc_auc_gain_full_vs_10k": 0.036081,
+        "brier_10k": 0.257753,
+        "brier_full": 0.250084,
+        "brier_gain_full_vs_10k": -0.007669,
+        "bss_10k": -0.030471,
+        "bss_full": 6.7e-05,
+        "bss_gain_full_vs_10k": 0.030538,
+        "log_loss_10k": 0.709209,
+        "log_loss_full": 0.693318,
+        "log_loss_gain_full_vs_10k": -0.015891,
+        "ece_10k": 0.06963,
+        "ece_full": 0.017781,
+        "ece_gain_full_vs_10k": -0.051849,
+        "brier_reduction_full_vs_10k": 0.007669,
+        "ece_reduction_full_vs_10k": 0.051849
+      }
+    },
+    "headline": "High-vol stress regime: 10k -> full context lifts TabPFN-4 \u00b7 offline demo surrogate PR-AUC from 0.463606 to 0.508071 and BSS from -0.171071 to -0.003626, cuts Brier from 0.292218 to 0.250707 and ECE from 0.181877 to 0.044262."
+  },
+  "reliability_high_vol": {
+    "tabpfn4_offline_surrogate::10k": {
+      "arm_id": "tabpfn4_offline_surrogate",
+      "context_label": "10k",
+      "regime": "high_volatility_stress",
+      "n": 5608,
+      "bins": [
+        {
+          "bin": 1,
+          "count": 935,
+          "mean_predicted": 0.2587,
+          "observed_frequency": 0.4706
+        },
+        {
+          "bin": 2,
+          "count": 934,
+          "mean_predicted": 0.4142,
+          "observed_frequency": 0.5321
+        },
+        {
+          "bin": 3,
+          "count": 935,
+          "mean_predicted": 0.5103,
+          "observed_frequency": 0.5401
+        },
+        {
+          "bin": 4,
+          "count": 934,
+          "mean_predicted": 0.5912,
+          "observed_frequency": 0.4465
+        },
+        {
+          "bin": 5,
+          "count": 935,
+          "mean_predicted": 0.6751,
+          "observed_frequency": 0.4214
+        },
+        {
+          "bin": 6,
+          "count": 935,
+          "mean_predicted": 0.7811,
+          "observed_frequency": 0.4481
+        }
+      ],
+      "ece": 0.181877,
+      "brier": 0.292218,
+      "pr_auc": 0.463606
+    },
+    "hist_gradient_boosting::10k": {
+      "arm_id": "hist_gradient_boosting",
+      "context_label": "10k",
+      "regime": "high_volatility_stress",
+      "n": 5608,
+      "bins": [
+        {
+          "bin": 1,
+          "count": 935,
+          "mean_predicted": 0.2394,
+          "observed_frequency": 0.4663
+        },
+        {
+          "bin": 2,
+          "count": 934,
+          "mean_predicted": 0.4209,
+          "observed_frequency": 0.5107
+        },
+        {
+          "bin": 3,
+          "count": 935,
+          "mean_predicted": 0.548,
+          "observed_frequency": 0.508
+        },
+        {
+          "bin": 4,
+          "count": 934,
+          "mean_predicted": 0.6465,
+          "observed_frequency": 0.4775
+        },
+        {
+          "bin": 5,
+          "count": 935,
+          "mean_predicted": 0.7389,
+          "observed_frequency": 0.4471
+        },
+        {
+          "bin": 6,
+          "count": 935,
+          "mean_predicted": 0.833,
+          "observed_frequency": 0.4492
+        }
+      ],
+      "ece": 0.200253,
+      "brier": 0.305727,
+      "pr_auc": 0.46957
+    },
+    "tabpfn4_offline_surrogate::full": {
+      "arm_id": "tabpfn4_offline_surrogate",
+      "context_label": "full",
+      "regime": "high_volatility_stress",
+      "n": 5608,
+      "bins": [
+        {
+          "bin": 1,
+          "count": 935,
+          "mean_predicted": 0.452,
+          "observed_frequency": 0.4342
+        },
+        {
+          "bin": 2,
+          "count": 934,
+          "mean_predicted": 0.4856,
+          "observed_frequency": 0.4572
+        },
+        {
+          "bin": 3,
+          "count": 933,
+          "mean_predicted": 0.5053,
+          "observed_frequency": 0.4748
+        },
+        {
+          "bin": 4,
+          "count": 936,
+          "mean_predicted": 0.5222,
+          "observed_frequency": 0.485
+        },
+        {
+          "bin": 5,
+          "count": 928,
+          "mean_predicted": 0.5427,
+          "observed_frequency": 0.4838
+        },
+        {
+          "bin": 6,
+          "count": 942,
+          "mean_predicted": 0.5916,
+          "observed_frequency": 0.5234
+        }
+      ],
+      "ece": 0.044262,
+      "brier": 0.250707,
+      "pr_auc": 0.508071
+    },
+    "hist_gradient_boosting::full": {
+      "arm_id": "hist_gradient_boosting",
+      "context_label": "full",
+      "regime": "high_volatility_stress",
+      "n": 5608,
+      "bins": [
+        {
+          "bin": 1,
+          "count": 935,
+          "mean_predicted": 0.4186,
+          "observed_frequency": 0.4749
+        },
+        {
+          "bin": 2,
+          "count": 932,
+          "mean_predicted": 0.4817,
+          "observed_frequency": 0.4903
+        },
+        {
+          "bin": 3,
+          "count": 924,
+          "mean_predicted": 0.5082,
+          "observed_frequency": 0.4729
+        },
+        {
+          "bin": 4,
+          "count": 945,
+          "mean_predicted": 0.5315,
+          "observed_frequency": 0.4497
+        },
+        {
+          "bin": 5,
+          "count": 937,
+          "mean_predicted": 0.5597,
+          "observed_frequency": 0.4397
+        },
+        {
+          "bin": 6,
+          "count": 935,
+          "mean_predicted": 0.6281,
+          "observed_frequency": 0.5316
+        }
+      ],
+      "ece": 0.066157,
+      "brier": 0.255064,
+      "pr_auc": 0.496695
+    }
+  }
+}

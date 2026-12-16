@@ -1,0 +1,463 @@
+{
+  "meta": {
+    "door": "door-10-best-predictive-agent",
+    "execution_mode": "offline_demo",
+    "live_tabpfn_used": false,
+    "engine": "tabpfn4_offline_surrogate",
+    "display_name": "TabPFN-4 \u00b7 offline demo",
+    "calibration": "sigmoid_validation",
+    "seed": 20261216,
+    "task_type": "binary_classification",
+    "primary_task": "Door 08 0DTE breakout probability (calibrated P(target=1))",
+    "action_threshold": 0.58,
+    "sklearn_version": "1.6.1",
+    "python_version": "3.9.6",
+    "runtime_seconds": 0.73,
+    "notes": [
+      "Offline-demo results use a deterministic HistGradientBoosting surrogate (Platt-calibrated on the official validation split) on the official chronological splits; they are not live TabPFN-4 API results.",
+      "Run with --live and an installed tabpfn/tabpfn_client backend to replace the surrogate; --live fails closed if no backend or key is available.",
+      "Target is the MDQO pfn_context binary label y (referred to as breakout probability in the agent UI); the tool is scoped to the official 0dte horizon.",
+      "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN."
+    ]
+  },
+  "dataset": {
+    "id": "door08_tabpfn4_thinking",
+    "path": "shared/datasets/door08_tabpfn4_thinking.parquet",
+    "rows_total": 4344,
+    "feature_count": 26,
+    "all_nan_feature_count": 12,
+    "horizon": "0dte",
+    "rows_in_horizon": 1500,
+    "split_counts": {
+      "train": 1050,
+      "validation": 225,
+      "test": 225
+    },
+    "positive_rate": {
+      "train": 0.4667,
+      "validation": 0.5867,
+      "test": 0.4578
+    },
+    "target_definition": "target = binary context label y from the MDQO pfn_context export (positive rate approx. 0.51 across the nine contexts).",
+    "source_provenance": "shared/datasets/MANIFEST.json",
+    "provenance_source": "shared/datasets/door08_tabpfn4_thinking.parquet"
+  },
+  "preflight_test_slice": {
+    "ok": true,
+    "errors": [],
+    "warnings": [
+      "native_nan_preserved: 49.11% missing feature cells passed through",
+      "all_nan_features: 12 column(s) fully missing (kept for native NaN handling)"
+    ],
+    "checks": {
+      "rows": 225,
+      "features": 26,
+      "task_type": "classification",
+      "target_present": true,
+      "missing_fraction": 0.4911,
+      "all_nan_features": [
+        "net_gex_norm",
+        "spot_flip_dist_pct",
+        "call_wall_dist_pct",
+        "put_wall_dist_pct",
+        "fragility",
+        "atm_spread_bps",
+        "atm_iv",
+        "iv_minus_rv",
+        "skew_25d",
+        "ssvi_residual",
+        "net_vanna",
+        "net_charm"
+      ],
+      "chronology_checked": true
+    }
+  },
+  "models": {
+    "tabpfn4_offline_surrogate": {
+      "display_name": "TabPFN-4 \u00b7 offline demo",
+      "engine": "tabpfn4_offline_surrogate",
+      "calibration": "sigmoid_validation",
+      "n": 225,
+      "positive_rate": 0.4578,
+      "roc_auc": 0.5734,
+      "pr_auc": 0.5238,
+      "brier": 0.2657,
+      "brier_reference": 0.2483,
+      "bss": -0.0702,
+      "log_loss": 0.7482,
+      "ece": 0.1458,
+      "mean_predicted": 0.4775,
+      "accuracy_at_0.5": 0.5378
+    },
+    "logistic_regression": {
+      "display_name": "Logistic Regression baseline",
+      "engine": "sklearn.linear_model.LogisticRegression",
+      "n": 225,
+      "positive_rate": 0.4578,
+      "roc_auc": 0.4606,
+      "pr_auc": 0.428,
+      "brier": 0.2721,
+      "brier_reference": 0.2483,
+      "bss": -0.0958,
+      "log_loss": 0.7456,
+      "ece": 0.1299,
+      "mean_predicted": 0.5012,
+      "accuracy_at_0.5": 0.4578
+    },
+    "hist_gradient_boosting_uncalibrated": {
+      "display_name": "HistGradientBoosting baseline (uncalibrated)",
+      "engine": "sklearn.ensemble.HistGradientBoostingClassifier",
+      "n": 225,
+      "positive_rate": 0.4578,
+      "roc_auc": 0.4266,
+      "pr_auc": 0.4215,
+      "brier": 0.2852,
+      "brier_reference": 0.2483,
+      "bss": -0.1488,
+      "log_loss": 0.7759,
+      "ece": 0.1608,
+      "mean_predicted": 0.5062,
+      "accuracy_at_0.5": 0.4489
+    },
+    "climatology_train_prevalence": {
+      "display_name": "Climatology (train prevalence)",
+      "engine": "constant_train_prevalence",
+      "n": 225,
+      "positive_rate": 0.4578,
+      "roc_auc": 0.5,
+      "pr_auc": 0.4578,
+      "brier": 0.2483,
+      "brier_reference": 0.2483,
+      "bss": 0.0,
+      "log_loss": 0.6897,
+      "ece": 0.0089,
+      "mean_predicted": 0.4667,
+      "accuracy_at_0.5": 0.5422
+    }
+  },
+  "primary_model": "tabpfn4_offline_surrogate",
+  "per_symbol": {
+    "ES": {
+      "n": 75,
+      "positive_rate": 0.4667,
+      "roc_auc": 0.5361,
+      "pr_auc": 0.5052,
+      "brier": 0.2789,
+      "brier_reference": 0.2483,
+      "bss": -0.1232,
+      "log_loss": 0.7868,
+      "ece": 0.1539,
+      "mean_predicted": 0.4583,
+      "accuracy_at_0.5": 0.5333
+    },
+    "SPX": {
+      "n": 75,
+      "positive_rate": 0.44,
+      "roc_auc": 0.5884,
+      "pr_auc": 0.5478,
+      "brier": 0.2545,
+      "brier_reference": 0.2483,
+      "bss": -0.0249,
+      "log_loss": 0.7185,
+      "ece": 0.1619,
+      "mean_predicted": 0.4701,
+      "accuracy_at_0.5": 0.5333
+    },
+    "SPY": {
+      "n": 75,
+      "positive_rate": 0.4667,
+      "roc_auc": 0.5929,
+      "pr_auc": 0.5481,
+      "brier": 0.2638,
+      "brier_reference": 0.2483,
+      "bss": -0.0626,
+      "log_loss": 0.7393,
+      "ece": 0.1293,
+      "mean_predicted": 0.5041,
+      "accuracy_at_0.5": 0.5467
+    }
+  },
+  "lofo_global_drivers": [
+    {
+      "feature": "rv_30m",
+      "mean_abs_delta": 0.0741,
+      "mean_delta": -0.0701,
+      "direction": "decreases"
+    },
+    {
+      "feature": "hy_corr",
+      "mean_abs_delta": 0.0684,
+      "mean_delta": -0.0684,
+      "direction": "decreases"
+    },
+    {
+      "feature": "vix",
+      "mean_abs_delta": 0.058,
+      "mean_delta": -0.0261,
+      "direction": "decreases"
+    },
+    {
+      "feature": "kyle_lambda",
+      "mean_abs_delta": 0.0408,
+      "mean_delta": 0.0317,
+      "direction": "increases"
+    },
+    {
+      "feature": "avwap_dist_pct",
+      "mean_abs_delta": 0.034,
+      "mean_delta": 0.0012,
+      "direction": "increases"
+    },
+    {
+      "feature": "rv_5m",
+      "mean_abs_delta": 0.0269,
+      "mean_delta": -0.0269,
+      "direction": "decreases"
+    },
+    {
+      "feature": "poc_dist_pct",
+      "mean_abs_delta": 0.021,
+      "mean_delta": 0.0076,
+      "direction": "increases"
+    },
+    {
+      "feature": "hurst",
+      "mean_abs_delta": 0.0073,
+      "mean_delta": -0.0073,
+      "direction": "decreases"
+    },
+    {
+      "feature": "macro_opex_flag",
+      "mean_abs_delta": 0.0011,
+      "mean_delta": -0.0011,
+      "direction": "decreases"
+    },
+    {
+      "feature": "minutes_since_rth_open",
+      "mean_abs_delta": 0.0002,
+      "mean_delta": 0.0002,
+      "direction": "increases"
+    }
+  ],
+  "context_windows": [
+    {
+      "label": "SPY 0DTE W2",
+      "symbol": "SPY",
+      "window": 2,
+      "n": 15,
+      "row_order_min": 440,
+      "row_order_max": 454,
+      "probability": 0.6214,
+      "ci_low": 0.4155,
+      "ci_high": 0.8274,
+      "observed_rate": 0.3333,
+      "above_threshold": true
+    },
+    {
+      "label": "SPY 0DTE W1",
+      "symbol": "SPY",
+      "window": 1,
+      "n": 15,
+      "row_order_min": 425,
+      "row_order_max": 439,
+      "probability": 0.6124,
+      "ci_low": 0.4055,
+      "ci_high": 0.8193,
+      "observed_rate": 0.6,
+      "above_threshold": true
+    },
+    {
+      "label": "ES 0DTE W2",
+      "symbol": "ES",
+      "window": 2,
+      "n": 15,
+      "row_order_min": 440,
+      "row_order_max": 454,
+      "probability": 0.571,
+      "ci_low": 0.3608,
+      "ci_high": 0.7812,
+      "observed_rate": 0.2667,
+      "above_threshold": false
+    },
+    {
+      "label": "SPX 0DTE W2",
+      "symbol": "SPX",
+      "window": 2,
+      "n": 15,
+      "row_order_min": 440,
+      "row_order_max": 454,
+      "probability": 0.5642,
+      "ci_low": 0.3536,
+      "ci_high": 0.7748,
+      "observed_rate": 0.3333,
+      "above_threshold": false
+    },
+    {
+      "label": "SPX 0DTE W1",
+      "symbol": "SPX",
+      "window": 1,
+      "n": 15,
+      "row_order_min": 425,
+      "row_order_max": 439,
+      "probability": 0.5543,
+      "ci_low": 0.3432,
+      "ci_high": 0.7654,
+      "observed_rate": 0.5333,
+      "above_threshold": false
+    },
+    {
+      "label": "ES 0DTE W1",
+      "symbol": "ES",
+      "window": 1,
+      "n": 15,
+      "row_order_min": 425,
+      "row_order_max": 439,
+      "probability": 0.5339,
+      "ci_low": 0.322,
+      "ci_high": 0.7457,
+      "observed_rate": 0.5333,
+      "above_threshold": false
+    },
+    {
+      "label": "SPY 0DTE W3",
+      "symbol": "SPY",
+      "window": 3,
+      "n": 15,
+      "row_order_min": 455,
+      "row_order_max": 469,
+      "probability": 0.4834,
+      "ci_low": 0.2711,
+      "ci_high": 0.6956,
+      "observed_rate": 0.4667,
+      "above_threshold": false
+    },
+    {
+      "label": "SPY 0DTE W5",
+      "symbol": "SPY",
+      "window": 5,
+      "n": 15,
+      "row_order_min": 485,
+      "row_order_max": 499,
+      "probability": 0.4758,
+      "ci_low": 0.2637,
+      "ci_high": 0.6879,
+      "observed_rate": 0.6,
+      "above_threshold": false
+    }
+  ],
+  "context_windows_total": 15,
+  "context_windows_above_threshold": 2,
+  "context_window_method": "Per symbol (ES/SPX/SPY), 75 chronological 0dte test rows split into 5 equal windows (n=15 each); 90% CI is the normal approximation for the mean calibrated probability.",
+  "router": {
+    "accuracy": 1.0,
+    "correct": 13,
+    "total": 13,
+    "cases": [
+      {
+        "query": "What was the maximum VIX level in the door15 test split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "What is the mean rv_24h in the door15 validation split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "How many rows are in the test split of door08?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "What is the positive rate of the target in the door08 training split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "Which 0DTE contexts have the highest breakout probability today?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "Rank the ES 0DTE windows by breakout probability and show the top drivers.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "Which ES 0DTE windows rank highest for breakout probability and what drives the top window?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "Predict the breakout probability for 0DTE SPX contexts.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.86,
+        "correct": true
+      },
+      {
+        "query": "Forecast which 0DTE context has the best score this session.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "How does the market look right now?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      },
+      {
+        "query": "Should I trade today?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      },
+      {
+        "query": "Tell me about the market.",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      },
+      {
+        "query": "What is the best setup?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      }
+    ]
+  },
+  "lookup_check": {
+    "query": "What was the maximum VIX level in the door15 test split?",
+    "agent_value": 22.32,
+    "pandas_value": 22.32,
+    "match": true,
+    "rows_in_test_split": 624
+  },
+  "cost": {
+    "runtime_seconds": 0.73,
+    "external_api_calls": 0,
+    "external_tokens": 0,
+    "offline_model_fit": "1x HistGradientBoostingClassifier on 1,050 train rows + Platt calibration on 225 validation rows",
+    "tool_scope": "door08 0dte horizon; 26 PIT features; 225 test rows scored"
+  }
+}
