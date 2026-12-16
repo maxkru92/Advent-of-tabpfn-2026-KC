@@ -155,18 +155,25 @@ def _rc_params(font_scale: float = 1.0) -> Dict[str, Any]:
     }
 
 
+_CMAPS_REGISTERED = False
+
+
 def apply_kc_theme(font_scale: float = 1.0, style: str = "dark_institutional") -> Dict[str, Any]:
     """Apply the KC dark-institutional theme to Matplotlib and (if installed) Seaborn.
 
+    Safe to call repeatedly; colormaps are registered only once.
     Returns the rcParam dictionary that was applied.
     """
+    global _CMAPS_REGISTERED
     rc = _rc_params(font_scale=font_scale)
     if sns is not None:
         sns.set_theme(style="dark", context="notebook", font_scale=font_scale, rc=rc)
     else:
         mpl.rcParams.update(rc)
-    mpl.colormaps.register(kc_colormap(), name="kc_sequential", force=True)
-    mpl.colormaps.register(kc_diverging_colormap(), name="kc_diverging", force=True)
+    if not _CMAPS_REGISTERED:
+        mpl.colormaps.register(kc_colormap(), name="kc_sequential", force=True)
+        mpl.colormaps.register(kc_diverging_colormap(), name="kc_diverging", force=True)
+        _CMAPS_REGISTERED = True
     return rc
 
 
@@ -185,9 +192,8 @@ def style_axes(
     for spine_name in ("left", "bottom"):
         if spine_name in ax.spines:
             ax.spines[spine_name].set_color(KC_BORDER)
-    ax.tick_params(axis="both", colors=KC_MUTED, labelcolor=KC_MUTED)
-    for label in ax.get_xticklabels() + ax.get_yticklabels():
-        label.set_color(KC_TEXT if label in ax.get_xticklabels() else KC_MUTED)
+    ax.tick_params(axis="x", colors=KC_MUTED, labelcolor=KC_TEXT)
+    ax.tick_params(axis="y", colors=KC_MUTED, labelcolor=KC_MUTED)
     if grid_axis:
         ax.grid(True, axis=grid_axis, color=KC_GRID, linewidth=0.7)
         ax.grid(False, axis="x" if grid_axis == "y" else "y")

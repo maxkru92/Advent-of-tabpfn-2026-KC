@@ -111,7 +111,7 @@ _ALLOWED_REFERENCE_PREFIXES = (
 _SECRET_NAME = (
     r"(?:LSE_KEY|LSE_API_KEY|LSE_SECRET|TASTYTRADE_[A-Z0-9_]+|BOT_TOKEN(?:_[A-Z0-9_]+)?|TELEGRAM_BOT_TOKEN|"
     r"KC_DATA_API_KEY|PASSWORD|PASSWD|PASSCODE|API_KEY|API_SECRET|SECRET_KEY|ACCESS_TOKEN|REFRESH_TOKEN|"
-    r"AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY|BOT_TOKEN|"
+    r"AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY|BOT_TOKEN|TOKEN|SECRET|"
     r"[A-Z][A-Z0-9_]*(?:API_KEY|API_SECRET|SECRET_KEY|ACCESS_TOKEN|REFRESH_TOKEN|"
     r"AUTH_TOKEN|CLIENT_SECRET|PRIVATE_KEY|PASSWORD|PASSWD|PASSCODE))"
 )
@@ -130,8 +130,7 @@ _LINE_RULES: List[Tuple[str, re.Pattern]] = [
     ("telegram-bot-token", re.compile(r"\b\d{8,10}:[A-Za-z0-9_-]{35}\b")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b")),
     ("cloudflare-token", re.compile(r"\bcf[a-z]{2}_[A-Za-z0-9_-]{20,}\b")),
-    ("bearer-token", re.compile(r"(?i)\bAuthorization\b\s*[:=]\s*[\"']?Bearer\s+[A-Za-z0-9._~+/=-]{20,}")),
-    ("bare-bearer-token", re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]{25,}={0,2}\b")),
+    ("bearer-token", re.compile(r"(?i)\b(?:Authorization\b\s*[:=]\s*[\"']?)?Bearer\s+[A-Za-z0-9._~+/-]{25,}={0,2}\b")),
     ("stripe-key", re.compile(r"\b(?:sk|rk)_live_[A-Za-z0-9]{16,}\b")),
     ("url-credentials", re.compile(r"\b[a-z][a-z0-9+.-]*://[^/\s:@]+:[^/\s@]+@")),
     (
@@ -147,10 +146,6 @@ _LINE_RULES: List[Tuple[str, re.Pattern]] = [
         re.compile(r"\b" + r"\.".join(("152", "70", "8")) + r"\.\d{1,3}\b"),
     ),
 ]
-
-# Extra dynamic rules can be appended by tests without editing the literals above.
-if os.environ.get("KC_SCAN_EXTRA_IP_REGEX"):
-    _LINE_RULES.append(("banned-infra-ip-extra", re.compile(os.environ["KC_SCAN_EXTRA_IP_REGEX"])))
 
 
 def _mask(value: str) -> str:

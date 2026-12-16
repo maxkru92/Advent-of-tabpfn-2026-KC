@@ -428,7 +428,7 @@ def _build_door01_frame(
     es["spx_basis_pct"] = es["close"] / es["spx_close"] - 1.0
 
     es["minute_et"] = es["minute_et"].astype(float)
-    es["dow"] = pd.to_datetime(es["date_et"], errors="coerce").dt.dayofweek.astype(float)
+    es["dow"] = pd.to_datetime(es["date_et"], errors="coerce").dt.day_of_week.astype(float)
 
     # --- target: direction of the close 15 bars ahead within the same session
     forward_close = es.groupby("date_et", sort=False)["close"].shift(-15)
@@ -684,7 +684,7 @@ def _build_door15_frame(
     out["vix_z_120"] = (out["vix"] - vix_mean) / vix_std.where(vix_std > 0)
     out["iv_rv_ratio"] = (out["vix"] / 100.0) / out["rv_24h"].where(out["rv_24h"] > 0)
     out["hour_utc"] = out["ts"].dt.hour.astype(float)
-    out["dow"] = out["ts"].dt.dayofweek.astype(float)
+    out["dow"] = out["ts"].dt.day_of_week.astype(float)
 
     out["target"] = (out["forward_rv_4h"] > 1.25 * out["rv_24h"]).astype("int8")
     out["split"] = _split_by_row_order(len(out))
@@ -837,7 +837,7 @@ def _describe_dataset(
     }
 
 
-def _clear_target_provenance(mode: str, sources: List[Dict[str, Any]], transformations: str, fallback: Dict[str, Any]) -> Dict[str, Any]:
+def _build_provenance(mode: str, sources: List[Dict[str, Any]], transformations: str, fallback: Dict[str, Any]) -> Dict[str, Any]:
     if mode == "local_cache":
         return {
             "mode": "local_cache",
@@ -885,7 +885,7 @@ def export_all(
         bars_vix = _load_jsonl_gz(bars_dir / "bars_VIX.jsonl.gz")
         bars_spx = _load_jsonl_gz(bars_dir / "bars_SPX.jsonl.gz")
         frame = _build_door01_frame(bars_es, bars_vix, bars_spx)
-        provenance = _clear_target_provenance(
+        provenance = _build_provenance(
             "local_cache",
             [
                 {
@@ -914,7 +914,7 @@ def export_all(
     else:
         bars_es, bars_vix, bars_spx = _make_fallback_door01_bars(SEED + 1)
         frame = _build_door01_frame(bars_es, bars_vix, bars_spx)
-        provenance = _clear_target_provenance(
+        provenance = _build_provenance(
             "fallback_synthetic",
             [],
             "",
@@ -977,7 +977,7 @@ def export_all(
                 "detail": "Feature order, context list and PIT-only missingness contract",
             }
         )
-        provenance08 = _clear_target_provenance(
+        provenance08 = _build_provenance(
             "local_cache",
             door08_sources,
             "Stacked 9 context matrices (ES/SPX/SPY x 0dte/swing_short/swing) with canonical 26-feature order; binary context labels preserved; row order kept chronological per context; NaN features preserved.",
@@ -990,7 +990,7 @@ def export_all(
     else:
         arrays = _make_fallback_door08_arrays(SEED + 2)
         frame08 = _build_door08_frame(arrays, DOOR08_FEATURES)
-        provenance08 = _clear_target_provenance(
+        provenance08 = _build_provenance(
             "fallback_synthetic",
             [],
             "",
@@ -1031,7 +1031,7 @@ def export_all(
         vix3m = _load_hourly_csv(gex_dir / "hourly-vix3m.csv")
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
         gex_rel = gex_dir.relative_to(workspace_root).as_posix()
-        provenance15 = _clear_target_provenance(
+        provenance15 = _build_provenance(
             "local_cache",
             [
                 {
@@ -1066,7 +1066,7 @@ def export_all(
     else:
         es, vix, vix9d, vix3m = _make_fallback_door15_sources(SEED + 3)
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
-        provenance15 = _clear_target_provenance(
+        provenance15 = _build_provenance(
             "fallback_synthetic",
             [],
             "",

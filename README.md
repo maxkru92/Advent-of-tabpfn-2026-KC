@@ -2,7 +2,7 @@
 
 **A public, reproducible hackathon monorepo for TabPFN-4 benchmarks on financial tabular data.**
 
-Nine door folders · three anonymized benchmark datasets · one shared dark-institutional design system · zero secrets.
+Eight door folders · three anonymized benchmark datasets · one shared dark-institutional design system · zero secrets.
 
 ![KC dark-institutional theme preview](shared/assets/kc_theme_preview.png)
 
