@@ -217,14 +217,15 @@ Single query: `python3 -m src.demo_cli --query "What was the maximum VIX level i
   native NaN handling.
 - **Router is rule-based.** The deterministic keyword router handles the 13 labelled test queries
   but can misroute novel paraphrases; vague or mixed questions go to AMBIGUOUS and ask for
-  clarification. LOOKUP supports an enumerated metric list (see schema suggestions) and defaults to
+  clarification. The 13-query suite is self-authored and is a sanity check, not an independent
+  benchmark. LOOKUP supports an enumerated metric list (see schema suggestions) and defaults to
   `split=test`, `dataset=door15_rel_vol_regime` when omitted. Symbols are matched as uppercase
   `ES`/`SPX`/`SPY` (plus `e-mini`, `S&P`).
 - **Tool scope.** The prediction tool is scoped to the `0dte` horizon; other horizons return
   `unsupported_horizon`. No multi-turn state or external LLM planning is used in offline mode.
 - **LOFO is an occlusion heuristic.** Replacing a feature with its train median measures model
   sensitivity, not causality; correlated features share credit.
-- **Cost.** Offline demo: 0 external API calls, 0 tokens, 0.73 s runtime; no latency SLA benchmarked.
+- **Cost.** Offline demo: 0 external API calls, 0 tokens, 0.73 s runtime (single-run measurement; model metrics and transcript are deterministic); no latency SLA benchmarked.
 
 ## Setup
 
@@ -269,7 +270,7 @@ From the door folder:
 python3 src/benchmark_agent.py --offline-demo   # writes results/metrics.json (~0.7 s)
 python3 src/plot_agent_output.py                # writes results/agent_prediction_output.png + .html
 python3 -m src.demo_cli --demo --offline-demo   # writes results/demo_transcript.json
-python3 -m pytest tests -q                      # 22 tests, no network
+python3 -m pytest tests -q                      # 23 tests, no network
 cd .. && python3 shared/security_scan.py        # OK — 0 findings
 ```
 
@@ -294,7 +295,7 @@ door-10-best-predictive-agent/
 │   ├── plot_agent_output.py      # KC Terminal Card chart → results/agent_prediction_output.png/.html
 │   └── demo_cli.py               # interactive CLI with routing trace → results/demo_transcript.json
 ├── tests/
-│   └── test_agent.py             # 22 tests (router, preflight, LOFO, live mock, CLI, outputs)
+│   └── test_agent.py             # 23 tests (router, preflight, LOFO, live mock, CLI, outputs)
 ├── data/.gitkeep                 # local scratch only — raw data is never committed
 ├── results/
 │   ├── metrics.json              # metrics + router suite + LOFO + context windows

@@ -42,11 +42,14 @@ The **Advent of TabPFN-4** is a seasonal research sprint around [TabPFN](https:/
 unit tests under `tests/`, `results/metrics.json`, KC Terminal ECharts PNGs +
 interactive HTMLs, and a final README + 60–120 s video script. All five
 verified submissions were produced on the official chronological splits with
-deterministic **offline-demo surrogates** (`meta.execution_mode =
+seeded **offline-demo surrogates** (`meta.execution_mode =
 "offline_demo"`, `meta.live_tabpfn_used = false`) because no `tabpfn` package or
 `TABPFN_API_KEY` is available in the build environment; every door implements a
 real `--live` TabPFN-4 path that fails closed without credentials and is covered
-by mocked unit tests. "Upcoming" doors keep the scaffold; their brief is
+by mocked unit tests. Model fits, predictions, transcripts and chart layouts are
+deterministic given the seeds and inputs; measured latency/runtime fields in
+`results/metrics.json` vary slightly across reruns (Door 08's Pareto chart plots
+measured latency). "Upcoming" doors keep the scaffold; their brief is
 inserted on opening day using [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
 
 ---
@@ -55,11 +58,11 @@ inserted on opening day using [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PRO
 
 All numbers below are **offline-demo surrogate results on the official test
 splits** (not live TabPFN-4 API results). `python3 shared/security_scan.py --all`
-reports `OK — 0 findings`, and all 77 door unit tests pass.
+reports `OK — 0 findings`, and all 78 door unit tests pass.
 
 | Door | Submission (mode) | Headline test-split result | Artifacts |
 | :---: | --- | --- | --- |
-| **01** | Go Big — embargoed context scaling `2k → 74,969` (HGB surrogate + HGB/LogReg baselines) | Full context PR-AUC **0.5010**, Brier Skill Score **−0.0024**, ECE 0.0295 vs 10k PR-AUC 0.4864 / BSS −0.0986. High-vol stress slice 10k → full: PR-AUC **0.4636 → 0.5081**, BSS **−0.1711 → −0.0036**, ECE **0.1819 → 0.0443**. Baselines: HGB PR-AUC 0.4933, LogReg PR-AUC 0.4894 (best ECE 0.0241). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
+| **01** | Go Big — embargoed context scaling `2k → 74,969` (HGB surrogate + HGB/LogReg baselines) | Full context PR-AUC **0.5010**, Brier Skill Score **−0.0024**, ECE 0.0295 vs 10k PR-AUC 0.4864 / BSS −0.0989. High-vol stress slice 10k → full: PR-AUC **0.4636 → 0.5081**, BSS **−0.1711 → −0.0036**, ECE **0.1819 → 0.0443**. Baselines: HGB PR-AUC 0.4933, LogReg PR-AUC 0.4894 (best ECE 0.0241). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
 | **03** | Track B "In the Wild" — fail-closed data gate + 5-round autofit + OOS gate + dry-run briefing | Champion **R2 Domain Feature Engineering** (R1, R2 pass gate; R3, R4 blocked on validation PR-AUC). Test ROC-AUC **0.6641**, PR-AUC **0.4115**, Brier **0.1691**, BSS **+0.0710**, Log-Loss 0.5185, ECE 0.0435. Dry-run audit hash `0bf4faed…`; latest signal 0.3350 ≥ 0.2647 → ELEVATED. | [`README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) |
 | **08** | TabPFN-4 Thinking — Thinking OFF / ON / Adaptive Hybrid Gate by horizon | OFF / ON / Hybrid: Brier **0.3157 / 0.2854 / 0.3158**, BSS **−0.1613 / −0.0498 / −0.1619**, ROC-AUC **0.3958 / 0.4261 / 0.4082**. Honest negative result: ON gain concentrates in `swing` (+0.098 Brier) while the 0dte-only gate routes 16.5% of ticks and captures none of the pooled gain (90% target not met). p50 latency 0.73 ms OFF vs 28.5 ms ON; hybrid throughput within 200 ms budget. | [`README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`pareto.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) · [`regime_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) |
 | **10** | Predictive Quant Agent — deterministic router (`LOOKUP`/`PREDICTION`/`AMBIGUOUS`) + preflight + explainable TabPFN tool + demo CLI | Router suite **13/13 = 1.00**; 0DTE test slice (n=225) ROC-AUC **0.5734**, PR-AUC **0.5238**, Brier **0.2657**, BSS **−0.0702**, ECE 0.1458. 2/15 0DTE windows clear `P ≥ 0.58`; top **SPY 0DTE W2 P = 0.62** (90% CI 0.42–0.83). Limitation: test Brier is worse than climatology (0.2483) under prevalence drift. | [`README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json) · [`agent_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) |
@@ -278,7 +281,7 @@ door-XX-<name>/
 ├── VIDEO_SCRIPT.md    # 60–120-second demo script with exact results numbers
 ├── pyproject.toml     # door package metadata (+ scikit-learn for verified doors)
 ├── src/               # reproducible code: --offline-demo default + --live adapter
-├── tests/             # pytest suite (offline, deterministic, mocked live path)
+├── tests/             # pytest suite (offline, seeded, mocked live path)
 ├── data/              # .gitkeep — local scratch (Door 15: data/relational/ derived schema)
 └── results/           # metrics.json, results/*.json, results/*.png, results/*.html
 ```
@@ -293,7 +296,7 @@ Shared rules for every submission:
 6. **Datasets stay central.** Door folders reference `shared/datasets/`; do not duplicate raw data into door folders.
 7. **Security scan passes.** `python3 shared/security_scan.py` must print `OK — 0 findings` before every commit; the GitHub Actions workflow `.github/workflows/security-scan.yml` enforces the same gate on every push and pull request to `main`.
 8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–120-second scene plan and only the numbers from `results/`.
-9. **Dual-mode execution.** Every verified door runs `--offline-demo` (deterministic, seeded, < 15 s, sklearn surrogate on the official splits) and `--live` (real TabPFN-4 via `tabpfn`/`tabpfn_client`, fails closed without package/key). `results/metrics.json` declares `meta.execution_mode` and `meta.live_tabpfn_used`; offline numbers are never presented as live TabPFN-4 API results.
+9. **Dual-mode execution.** Every verified door runs `--offline-demo` (seeded, < 15 s, sklearn surrogate on the official splits; model outputs are deterministic, measured latency/runtime fields vary slightly) and `--live` (real TabPFN-4 via `tabpfn`/`tabpfn_client`, fails closed without package/key). `results/metrics.json` declares `meta.execution_mode` and `meta.live_tabpfn_used`; offline numbers are never presented as live TabPFN-4 API results.
 
 ---
 

@@ -93,8 +93,9 @@ handle missing values natively).
 | **Manual Flattening + GBDT** | manual Pandas merges on PK/FK + **18 handcrafted** PIT rolling/join features | HistGradientBoosting | 44 |
 | **TabPFN-Rel** | generic schema-driven PK/FK auto-join of all 4 tables, zero manual features | TabPFN-Rel adapter (offline demo: seeded HistGradientBoosting surrogate) | 31 |
 
-**Modes.** `--offline-demo` (default) is deterministic, seeded, takes ~2 s and
-uses a scikit-learn HistGradientBoosting surrogate for the TabPFN-Rel arm.
+**Modes.** `--offline-demo` (default) is seeded, takes ~2 s (model outputs
+are deterministic; measured milliseconds vary) and uses a scikit-learn
+HistGradientBoosting surrogate for the TabPFN-Rel arm.
 `--live` genuinely loads `tabpfn` / `tabpfn_client` (with `TABPFN_API_KEY`
 from the environment) and exits non-zero if no live backend exists; it never
 fakes live results.
@@ -211,7 +212,7 @@ path (`--live`) should be re-run before any production claim.
 From the repository root:
 
 ```bash
-# 1) Offline demo benchmark (default mode; deterministic, ~2 s; rebuilds data/relational + results/metrics.json)
+# 1) Offline demo benchmark (default mode; seeded, ~2 s; model outputs deterministic, measured ms vary; rebuilds data/relational + results/metrics.json)
 python3 door-15-tabpfn-rel/src/run_relational_benchmark.py --offline-demo
 
 # 2) Render the KC Terminal Card from the saved metrics (1400x820 PNG + interactive HTML)

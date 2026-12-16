@@ -8,12 +8,14 @@ Run from the door folder:
 
 The demo executes four representative queries (1 LOOKUP, 2 PREDICTION,
 1 AMBIGUOUS) end-to-end with a routing trace and writes a deterministic
-transcript to results/demo_transcript.json.
+transcript to results/demo_transcript.json only when every query succeeds
+(a failed --live run never overwrites the committed offline transcript).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -125,30 +127,35 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     if args.demo:
         transcript = run_demo(mode)
-        out_path = Path(args.out) if args.out else (DOOR_DIR / "results" / "demo_transcript.json")
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(transcript, indent=2, allow_nan=False) + "\n", encoding="utf-8")
         for index, item in enumerate(transcript["queries"], start=1):
             print("=== Demo query %d/%d ===" % (index, transcript["summary"]["total"]))
             _print_result(item)
-        print("[door10] transcript written: %s" % out_path)
         if not transcript["summary"]["all_ok"]:
-            print("[door10] ERROR: one or more demo queries failed (mode=%s)" % mode, file=sys.stderr)
+            print(
+                "[door10] ERROR: one or more demo queries failed (mode=%s); transcript not written" % mode,
+                file=sys.stderr,
+            )
             return 2
+        out_path = Path(args.out) if args.out else (DOOR_DIR / "results" / "demo_transcript.json")
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp_path = out_path.with_name(out_path.name + ".tmp")
+        tmp_path.write_text(json.dumps(transcript, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+        os.replace(tmp_path, out_path)
+        print("[door10] transcript written: %s" % out_path)
         return 0
 
     decision = route_query(args.query)
     tool_factory = _make_tool_factory(mode) if decision.intent == "PREDICTION" else None
     result = answer_query(args.query, tool_factory=tool_factory)
     _print_result(result)
-    if args.out:
-        out_path = Path(args.out)
-        out_path.parent.mkdir(parents=True, exist_ok=True)
-        out_path.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     answer = result.get("answer") or {}
     if answer.get("error") == "live_backend_unavailable":
         print("[door10] ERROR: %s" % answer.get("message", ""), file=sys.stderr)
         return 2
+    if args.out:
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
     return 0 if (answer.get("ok") or answer.get("type") == "clarification") else 1
 
 

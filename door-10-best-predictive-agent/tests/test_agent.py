@@ -434,3 +434,21 @@ def test_committed_demo_transcript():
     assert transcript["summary"]["all_ok"] is True
     intents = [item["routing"]["intent"] for item in transcript["queries"]]
     assert intents == ["LOOKUP", "PREDICTION", "PREDICTION", "AMBIGUOUS"]
+
+
+def test_failed_live_demo_preserves_existing_transcript(tmp_path):
+    if importlib.util.find_spec("tabpfn") is not None or importlib.util.find_spec("tabpfn_client") is not None:
+        pytest.skip("TabPFN package installed; live failure cannot be simulated via CLI")
+    out = tmp_path / "transcript.json"
+    sentinel = '{"sentinel": true}\n'
+    out.write_text(sentinel, encoding="utf-8")
+    proc = subprocess.run(
+        [sys.executable, str(DOOR_DIR / "src" / "demo_cli.py"), "--demo", "--live", "--out", str(out)],
+        cwd=str(DOOR_DIR),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+    assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
+    assert out.read_text(encoding="utf-8") == sentinel
+    assert not list(tmp_path.glob("*.tmp"))

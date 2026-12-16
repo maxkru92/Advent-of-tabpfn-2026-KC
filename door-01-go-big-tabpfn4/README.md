@@ -56,8 +56,8 @@ train, valid, test = (df[df["split"] == name] for name in ("train", "validation"
 
 **Execution modes (`src/benchmark_scaling.py`):**
 
-- `--offline-demo` (default): deterministic, CPU-only benchmark on the real
-  official splits. The TabPFN-4 arm is an explicitly labelled **offline
+- `--offline-demo` (default): seeded, CPU-only benchmark on the real
+  official splits (model metrics are deterministic; measured latency varies slightly). The TabPFN-4 arm is an explicitly labelled **offline
   surrogate** (scikit-learn `HistGradientBoostingClassifier` with NaN-native
   inputs and a calibration-oriented configuration). The baseline arms are a
   standard `HistGradientBoostingClassifier` and a median-imputed,

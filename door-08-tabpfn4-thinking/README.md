@@ -12,7 +12,7 @@
 | **Primary metrics** | ROC-AUC, PR-AUC, Brier score, Brier Skill Score, log loss (pooled + per horizon) |
 
 > **Mode note (important):** The numbers in this README and in `results/metrics.json`
-> are from the deterministic **offline demo** (`meta.execution_mode = "offline_demo"`,
+> are from the seeded **offline demo** (model outputs deterministic; measured latency varies slightly) (`meta.execution_mode = "offline_demo"`,
 > `meta.live_tabpfn_used = false`): scikit-learn surrogates on the real official
 > splits, **not live TabPFN-4 API results**. The real TabPFN-4 path is implemented
 > in `src/tabpfn_adapter.py` and `src/benchmark_thinking.py --live`; it fails loudly

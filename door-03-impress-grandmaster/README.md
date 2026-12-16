@@ -21,7 +21,7 @@ deployment gate passes, and emits an auditable institutional pre-market
 briefing.
 
 **Execution mode honesty:** the committed numbers below are **offline-demo
-results** produced by the deterministic, seeded sklearn surrogate labelled
+results** produced by the seeded sklearn surrogate labelled
 `TabPFN-4 · offline demo` (`engine: tabpfn4_offline_surrogate`) on the official
 splits. They are **not** live TabPFN-4 API results. The `--live` path is
 implemented in [`src/model_adapter.py`](src/model_adapter.py) (uses local
@@ -147,6 +147,7 @@ Key findings:
   for the NaN policy comparison.
 - **Runtime:** offline demo end-to-end (gate + 5 rounds + OOF calibration +
   Door 08 check + JSON write) completes in ≈ 2.3 s locally (budget < 15 s).
+  Runtime is a single-run measurement; model metrics are deterministic (seeded).
 
 ## Charts
 
@@ -218,7 +219,7 @@ TOP FEATURE DRIVERS (validation Spearman rho, |rho| descending)
 MODEL SNAPSHOT (official test split, champion round)
   ROC-AUC 0.6641 | PR-AUC 0.4115 | Brier 0.1691 | BSS +0.0710 | Log-Loss 0.5185 | ECE 0.0435
 Provenance: shared/datasets/door15_rel_vol_regime.parquet · 4,164 rows · official chronological 70/15/15 (train/validation/test)
-Engine note: Offline-demo results use the deterministic sklearn surrogate labelled 'TabPFN-4 · offline demo', not the live TabPFN-4 API. Run --live with tabpfn / tabpfn-client to evaluate the real model.
+Engine note: Offline-demo results use the seeded sklearn surrogate labelled 'TabPFN-4 · offline demo', not the live TabPFN-4 API. Run --live with tabpfn / tabpfn-client to evaluate the real model.
 Disclaimer: Offline-demo research output on the official shared dataset split; not investment advice.
 ----------------------------------------------------------------
 Audit SHA-256: 0bf4faedbf334de1e3c13560546169e67b22a0e51d02064cab411cde130dd0bd
@@ -294,7 +295,7 @@ door-03-impress-grandmaster/
 - [x] 5 documented autofit rounds R0–R4 saved in `results/autofit_session_report.json`
 - [x] OOS deployment gate on validation Brier AND PR-AUC; champion recorded per round (R2)
 - [x] ROC-AUC, PR-AUC, Brier, BSS, Log-Loss, ECE reported; climatology + logistic + HGB baselines included
-- [x] Dual-mode `--offline-demo` (≈ 2.3 s, deterministic) and `--live` (fails loudly without backend, mocked test)
+- [x] Dual-mode `--offline-demo` (≈ 2.3 s, seeded; runtime measurement varies slightly) and `--live` (fails loudly without backend, mocked test)
 - [x] Chart rendered with `render_kc_chart(...)` → `results/autofit_progression.png` (1400×820) + `.html`, embedded above
 - [x] Dry-run pre-market briefing deterministic with SHA-256 audit hash and no network/tokens
 - [x] `pytest` 15 passed (from repo root and door folder); `python3 shared/security_scan.py` prints `OK — 0 findings`
