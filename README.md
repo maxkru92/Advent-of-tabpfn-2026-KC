@@ -280,7 +280,7 @@ with the same schema and records `mode: "fallback_synthetic"` in the manifest.
 Test it with:
 
 ```bash
-python3 shared/extract_clean_datasets.py --force-fallback --out-dir /tmp/kc_fallback
+python3 shared/extract_clean_datasets.py --force-fallback --out-dir ./kc_fallback
 ```
 
 ### KC Orderflow Terminal ECharts design system

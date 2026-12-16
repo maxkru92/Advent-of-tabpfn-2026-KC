@@ -322,10 +322,13 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
         },
     ]
     all_values = delta_on + delta_hyb + [0.0]
-    y_min = math.floor((min(all_values) - 0.01) * 100.0) / 100.0
-    y_max = math.ceil((max(all_values) + 0.02) * 100.0) / 100.0
-    if y_max - y_min < 0.04:
-        y_max = y_min + 0.04
+    # Use clean 0.1-step bounds so axis ticks never collide and bar labels have room.
+    y_min = math.floor((min(all_values) - 0.03) * 10.0) / 10.0
+    y_max = math.ceil((max(all_values) + 0.02) * 10.0) / 10.0
+    if y_max - y_min < 0.2:
+        y_max = round(y_min + 0.2, 1)
+    span = y_max - y_min
+    tick_interval = 0.1 if span <= 0.6 else (0.2 if span <= 1.2 else 0.25)
     option: Dict[str, Any] = {
         "grid": {"left": 56, "right": 30, "top": 38, "bottom": 34, "containLabel": False},
         "tooltip": {"trigger": "axis"},
@@ -337,6 +340,7 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
             "nameTextStyle": {"align": "left"},
             "min": round(y_min, 3),
             "max": round(y_max, 3),
+            "interval": tick_interval,
             "splitNumber": 4,
         },
         "series": series,

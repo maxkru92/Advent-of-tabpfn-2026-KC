@@ -163,7 +163,7 @@ in that slice (high-vol Brier 0.2525 vs 0.2551; BSS -0.0109 vs -0.0211; ECE
 
 | Series | ROC-AUC [95% CI] | PR-AUC [95% CI] | Brier [95% CI] | BSS [95% CI] |
 | --- | --- | --- | --- | --- |
-| TabPFN-4 live · 10k | 0.5060 [0.4746, 0.5370] | 0.4961 [0.4531, 0.5393] | 0.2544 [0.2506, 0.2581] | -0.0173 [-0.0319, -0.0025] |
+| TabPFN-4 live · 10k | 0.5060 [0.4746, 0.5370] | 0.4960 [0.4531, 0.5393] | 0.2544 [0.2506, 0.2581] | -0.0173 [-0.0319, -0.0025] |
 | **TabPFN-4 live · full** | **0.5294 [0.5035, 0.5558]** | **0.5013 [0.4639, 0.5370]** | **0.2501 [0.2483, 0.2520]** | **+0.0000 [-0.0074, +0.0069]** |
 | HistGradientBoosting · full | 0.5045 [0.4823, 0.5281] | 0.4933 [0.4593, 0.5261] | 0.2530 [0.2504, 0.2559] | -0.0115 [-0.0231, -0.0011] |
 | Logistic Regression · full | 0.5053 [0.4811, 0.5272] | 0.4894 [0.4510, 0.5244] | 0.2509 [0.2497, 0.2523] | -0.0034 [-0.0087, +0.0014] |
@@ -295,6 +295,9 @@ ECE 0.45).
   download/upload and network for full context), not per-row inference; p50=p99
   because repeat probes were skipped to protect API quota. Local baseline
   latencies are not directly comparable.
+- **Cold-context uploads:** the measured live latencies include cold context
+  uploads on every call. In production serving, these transfer costs can be
+  removed by using `fit_mode="fit_with_cache"` (not used in this benchmark).
 - **Live API dependency & quota:** `--live` needs `tabpfn-client>=0.11.2`
   (Python >= 3.10) and a hosted credential; this run used 207,033 estimated
   credits across 11 calls. Committed predictions are cached in
@@ -376,7 +379,10 @@ door-01-go-big-tabpfn4/
 ├── pyproject.toml         # door package metadata (includes tabpfn-client live extra)
 ├── src/
 │   ├── __init__.py
-│   ├── benchmark_scaling.py   # embargoed scaling, bootstrap, step-15, selective, recency (--live / --offline-demo)
+│   ├── benchmark_scaling.py   # CLI + orchestration (--live / --offline-demo); re-exports all helpers
+│   ├── live_client.py         # live tabpfn-client auth/runner, prediction cache, model-arm factories
+│   ├── metrics_stats.py       # metrics, calibration, bootstrap, step-15, selective, recency, latency
+│   ├── dataset_prep.py        # dataset loading, embargo, context sampling, regime proxy
 │   └── plot_scaling.py        # KC Terminal ECharts from results/metrics.json
 ├── tests/
 │   ├── conftest.py

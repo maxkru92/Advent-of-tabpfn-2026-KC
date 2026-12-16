@@ -126,18 +126,18 @@ The validation gap between micro and mini is only 0.000168 Brier (log loss diffe
 
 ### Per-horizon test split (live)
 
-| Horizon | Rows | Brier OFF | Brier ON | Δ Brier ON (OFF−ON) | Brier Hybrid | ROC-AUC OFF / ON |
+| Horizon | Rows | Brier OFF | Brier ON | Δ Brier ON − OFF (negative = ON better) | Brier Hybrid | ROC-AUC OFF / ON |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `0dte` | 225 | 0.2741 | 0.2677 | **+0.0064** | 0.2741 | 0.4016 / 0.4630 |
-| `short_swing` | 219 | 0.4054 | 0.3133 | **+0.0921** | 0.4054 | 0.3418 / 0.6284 |
-| `swing` | 204 | 0.2878 | 0.5741 | **−0.2863** | 0.2878 | 0.2358 / 0.3576 |
+| `0dte` | 225 | 0.2741 | 0.2677 | **−0.0064** | 0.2741 | 0.4016 / 0.4630 |
+| `short_swing` | 219 | 0.4054 | 0.3133 | **−0.0921** | 0.4054 | 0.3418 / 0.6284 |
+| `swing` | 204 | 0.2878 | 0.5741 | **+0.2863** | 0.2878 | 0.2358 / 0.3576 |
 
-Positive Δ Brier = Thinking ON helps. On test, Thinking ON wins in `0dte` and
+Negative Δ Brier = Thinking ON helps (lower Brier). On test, Thinking ON wins in `0dte` and
 `short_swing` but degrades `swing` sharply; pooled test Brier is worse than OFF.
 
 ### Validation-derived Adaptive Thinking Gate
 
-| Horizon | Val rows | Val Brier OFF | Val Brier ON | Δ Brier ON−OFF (positive = worse) | Gate decision |
+| Horizon | Val rows | Val Brier OFF | Val Brier ON | Δ Brier ON − OFF (positive = worse) | Gate decision |
 | --- | ---: | ---: | ---: | ---: | :---: |
 | `0dte` | 225 | 0.2714 | 0.2871 | +0.0158 | OFF |
 | `short_swing` | 222 | 0.2499 | 0.2664 | +0.0165 | OFF |
@@ -260,8 +260,8 @@ Deployment rule in words:
 - **Severe label drift train → test.** Positive rate drops from 0.546 (train) to 0.284
   (test); every test BSS is negative (OFF −0.187, ON −0.396, Hybrid −0.187).
 - **Validation ↔ test reversals.** On validation ON is worse on every horizon; on test ON
-  improves `0dte` (+0.0064 Brier) and `short_swing` (+0.0921) but degrades `swing`
-  (−0.2863) and loses pooled. With 204–225 test rows per horizon these slices are noisy;
+  improves `0dte` and `short_swing` (Brier gains +0.0064 and +0.0921) but degrades `swing`
+  (gain −0.2863) and loses pooled. With 204–225 test rows per horizon these slices are noisy;
   the test split was not used for tuning.
 - **Effort selection is fragile.** `micro` beat `mini` on validation Brier by 0.000168,
   while `mini` had marginally lower validation log loss and slightly better test Brier
@@ -367,10 +367,13 @@ door-08-tabpfn4-thinking/
 ├── pyproject.toml                # tabpfn-client>=0.11.2, python-dotenv, scikit-learn
 ├── src/
 │   ├── __init__.py
+│   ├── benchmark_thinking.py     # CLI + orchestration (--live | --offline-demo); re-exports all helpers
+│   ├── cache_io.py               # atomic JSON/cache I/O, live-stage cache, API usage snapshot
+│   ├── metrics_stats.py          # evaluation tables, gate block, timing block, gain capture, limitations
+│   ├── models.py                 # offline surrogate estimators, model metadata, NaN ablation
 │   ├── data.py                   # splits, missingness, metrics, cluster bootstrap
 │   ├── adaptive_thinking_gate.py # validation-derived horizon gate
 │   ├── tabpfn_adapter.py         # hosted TabPFN-4 v4_default / Thinking adapter
-│   ├── benchmark_thinking.py     # dual-mode benchmark (--live | --offline-demo)
 │   └── plot_pareto.py            # KC Terminal ECharts from metrics.json + timing.json
 ├── tests/
 │   └── test_thinking.py          # 17 tests, mocked live path, no real API calls

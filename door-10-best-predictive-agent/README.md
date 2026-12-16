@@ -275,7 +275,8 @@ Single query: `.venv/bin/python -m src.demo_cli --query "What was the maximum VI
 - **LOFO is an occlusion heuristic.** Replacing a feature with its train median measures model
   sensitivity, not causality; correlated features share credit.
 - **Cost / latency.** Live benchmark runtime 4.07 s and live demo CLI runtime ~5.2 s are single-run
-  measurements; no latency SLA is benchmarked. Live prediction calls are cached per identical frame
+  measurements; `meta.runtime_seconds` is a single wall-clock measurement and does not flow into
+  any chart. No latency SLA is benchmarked. Live prediction calls are cached per identical frame
   and LOFO is batched; offline-demo check 0.41 s. `results/metrics.json` records
   `api_credits_after = 140845`; an early usage-read bug left `api_credits_before` null in that run (the
   helper now authenticates before reading usage).

@@ -115,9 +115,12 @@ python3 shared/security_scan.py --all
 Execution mode: `live` · `live_tabpfn_used: true` · `tabpfn-client 0.11.6` ·
 `model_path="v4_default"` · seed 42 · official chronological split
 2,915 / 625 / 624. BSS is measured against the training prevalence climatology
-(`BSS = 1 − Brier_model / Brier_climatology`). The deployment gate uses
-**validation** only; test metrics are reported after the champion is fixed.
-Live API credits consumed by the committed run: **60,000** (3 Door 15 rounds ×
+(`BSS = 1 − Brier_model / Brier_climatology`). The loop adapts the locked-split
+and ensemble principle to a single chronological time-series split
+(2,915 / 625 / 624) instead of multi-fold cross-validation, to avoid
+cross-fold leakage. The deployment gate uses **validation** only; test metrics
+are reported after the champion is fixed. Live API credits consumed by the
+committed run: **60,000** (3 Door 15 rounds ×
 fit/predict + 2 Door 08 supporting-benchmark fits; R4 reuses R1–R3 predictions).
 
 | Round | Change | Val Brier | Val PR-AUC | Val BSS | Gate (vs champion) | Test ROC-AUC | Test PR-AUC | Test Brier | Test BSS |
@@ -322,7 +325,10 @@ door-03-impress-grandmaster/
 ├── pyproject.toml                   # door package metadata (tabpfn-client, lightgbm, python-dotenv)
 ├── src/
 │   ├── __init__.py
-│   ├── autofit_pipeline.py          # fail-closed data gate + 5-round loop + Caruana R4 + OOS gate (--offline-demo / --live)
+│   ├── autofit_pipeline.py          # CLI + 5-round orchestration (--offline-demo / --live); re-exports all helpers
+│   ├── data_gate.py                 # fail-closed schema, NaN-drift, PIT and native-NaN data gate
+│   ├── metrics_stats.py             # metrics, calibration, deployment gate, threshold, drivers, Caruana ensemble
+│   ├── live_client.py               # prediction/supporting-benchmark helpers + atomic JSON output layer
 │   ├── model_adapter.py             # live tabpfn-client v4_default adapter + deterministic offline surrogate
 │   ├── plot_autofit.py              # KC Terminal Card via shared render_kc_chart(...)
 │   └── telegram_dispatcher.py       # deterministic dry-run briefing + optional --send
