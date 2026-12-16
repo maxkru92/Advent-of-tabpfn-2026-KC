@@ -1,88 +1,467 @@
 # Advent of TabPFN-4 — Krupp Capital Quantitative Research
 
-**A public, reproducible hackathon monorepo for TabPFN-4 benchmarks on financial tabular data.**
+**Five live doors. 18,921 official test rows. Three shared datasets. One honest scoreboard.**
 
-Eight door folders · three anonymized benchmark datasets · one shared KC Orderflow Terminal ECharts design system · zero secrets.
+A public, reproducible monorepo of TabPFN-4 experiments on noisy, point-in-time financial tables. Every verified door runs on the hosted TabPFN-4 API, reports proper scoring rules and calibration next to ranking metrics, ships reproducible code and tests, and turns its results into a KC Orderflow Terminal chart — including the results that did **not** flatter the model.
 
-![KC Orderflow Terminal sample chart](shared/sample_kc_chart.png)
-
-> Sample KC Terminal Card rendered from the real Door 15 dataset with
-> `shared/kc_echarts_renderer.py` (Apache ECharts 5.6.0, 2× Retina PNG,
-> 1400×820 px). Open the [interactive HTML version](shared/sample_kc_chart.html)
-> for the KC tooltip (`rgba(6,12,17,0.95)`). Sample chart — not benchmark results.
+**Jump to:** [Overall findings](#overall-findings--the-whole-repo-in-three-charts) · [Door 01](#door-01--go-big-with-tabpfn-4) · [Door 03](#door-03--impress-the-grandmaster) · [Door 08](#door-08--tabpfn-4-thinking) · [Door 10](#door-10--best-predictive-agent) · [Door 15](#door-15--tabpfn-rel) · [Upcoming doors](#doors-17-22-24--the-calendar-ahead) · [Quickstart](#quickstart) · [Security](#security--zero-leakage)
 
 ---
 
-## Overview
+## The five-door story
 
-The **Advent of TabPFN-4** is a seasonal research sprint around [TabPFN](https://github.com/PriorLabs/TabPFN), the foundation model for tabular data. Each door is a self-contained challenge with a deadline, a clear evaluation protocol and a public write-up. This monorepo keeps every submission comparable:
+The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://github.com/PriorLabs/TabPFN), the foundation model for tabular data. Each door is a self-contained challenge with a fixed deadline, a strict chronological split and a public write-up. The repository keeps all submissions comparable through shared infrastructure:
 
-- **One security gate** for all doors (`shared/security_scan.py`) — zero leakage of keys, tokens, passwords, internal IPs or raw caches; enforced locally and in CI on every push/pull request to `main`.
-- **One data kit** (`shared/extract_clean_datasets.py`) — clean, anonymized, self-contained Parquet datasets (zstd, each < 60 MB) with full provenance in `shared/datasets/MANIFEST.json`.
-- **One visual language** (`shared/kc_echarts_renderer.py` + `shared/kc_echarts_theme.js`) — Apache ECharts 5.6+ in the exact KC Orderflow Terminal design: KC Terminal Cards with mandatory bottom legend, takeaway and provenance, exported as deterministic 2× Retina PNG + interactive HTML.
-- **One binding chart spec** (`shared/CHART_GUIDELINES.md`) and a **door prompt template** (`shared/DOOR_PROMPT_TEMPLATE.md`) so current and upcoming doors render identically.
-- **One submission structure** — every door folder has the same files: reproducible code, fixed splits, honest baselines, high-resolution charts, 60-second video script.
+- **One live API path** — hosted TabPFN-4 via `tabpfn-client >= 0.11.2` (`model_path="v4_default"`), and hosted TabPFN-Rel in Door 15. Credentials come from the gitignored repo-root `.env`; every path fails closed with exit code 2 without a key and never prints or commits one.
+- **One data kit** — three clean, anonymized Parquet datasets (zstd, each far below 60 MB) with provenance, schemas, missingness contracts and SHA-256 checksums in [`shared/datasets/MANIFEST.json`](shared/datasets/MANIFEST.json).
+- **One visual language** — Apache ECharts 5.6+ rendered through [`shared/kc_echarts_renderer.py`](shared/kc_echarts_renderer.py) as KC Terminal Cards: fixed tokens, mandatory bottom legend + takeaway + provenance, deterministic 1400×820 Retina PNG and interactive HTML with KC tooltips.
+- **One security gate** — [`shared/security_scan.py`](shared/security_scan.py) scans tracked/untracked files and CI runs the same gate on every push and pull request to `main`.
+- **One reproducible submission contract** — `--live` regenerates the committed live numbers, `--offline-demo` is a seeded credential-free check that writes separate `*_offline_demo.*` artifacts and never overwrites live results, and wall-clock measurements stay out of deterministic `metrics.json` files where charts depend on them.
 
----
+### Doors at a glance
 
-## Doors & status
+| Door | Focus | Dataset | Deadline | Status |
+| :---: | --- | --- | --- | --- |
+| **01** | Go Big with TabPFN-4 — embargoed context scaling `2k → full` on ES intraday | [`door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) | 2026-12-22 | **Ready · Verified (Live TabPFN-4)** |
+| **03** | Impress the Grandmaster — Track B "In the Wild": fail-closed autofit loop + pre-market briefing | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) + Door 08 check | 2026-12-24 | **Ready · Verified (Live TabPFN-4)** |
+| **08** | TabPFN-4 Thinking — Thinking OFF / ON / adaptive gate across nine contexts | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | 2026-12-29 | **Ready · Verified (Live TabPFN-4)** |
+| **10** | Best Predictive Agent — router, preflight leakage guardrail, TabPFN tool, demo CLI | Door 08 + Door 15 datasets | 2026-12-31 | **Ready · Verified (Live TabPFN-4)** |
+| **15** | TabPFN REL — 4-table PIT star schema vs manual flattening + GBDT + leaky trap | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | 2027-01-05 | **Ready · Verified (Live TabPFN-4)** |
+| **17** | Reserved — opening-day playbook + reusable skeleton ready | TBA | TBA | Upcoming |
+| **22** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
+| **24** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 
-| Door | Folder | Focus | Dataset | Opens | Deadline | Status |
-| :---: | --- | --- | --- | --- | --- | --- |
-| **01** | [`door-01-go-big-tabpfn4/`](door-01-go-big-tabpfn4/README.md) | Go Big with TabPFN-4 — embargoed context scaling (2k → 74,969) on ES intraday | [`door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) | — | 2026-12-22 | Ready · Verified (Live TabPFN-4) |
-| **03** | [`door-03-impress-grandmaster/`](door-03-impress-grandmaster/README.md) | Impress the Grandmaster — Track B "In the Wild": fail-closed autofit loop + pre-market briefing | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) (primary) · [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) (supporting) | — | 2026-12-24 | Ready · Verified (Live TabPFN-4) |
-| **08** | [`door-08-tabpfn4-thinking/`](door-08-tabpfn4-thinking/README.md) | TabPFN-4 Thinking — Thinking OFF/ON + Adaptive Hybrid Gate across 9 contexts | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | — | 2026-12-29 | Ready · Verified (Live TabPFN-4) |
-| **10** | [`door-10-best-predictive-agent/`](door-10-best-predictive-agent/README.md) | Best Predictive Agent — router, preflight guardrail, TabPFN tool and demo CLI | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) · [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | — | 2026-12-31 | Ready · Verified (Live TabPFN-4) |
-| **15** | [`door-15-tabpfn-rel/`](door-15-tabpfn-rel/README.md) | TabPFN REL — 4-table relational schema vs manual flattening + GBDT | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | — | 2027-01-05 | Ready · Verified (Live TabPFN-4) |
-| **17** | [`door-17-upcoming/`](door-17-upcoming/README.md) | Reserved for Door 17 | TBA | 2026-12-17 | TBA | Upcoming |
-| **22** | [`door-22-upcoming/`](door-22-upcoming/README.md) | Reserved for Door 22 | TBA | 2026-12-22 | TBA | Upcoming |
-| **24** | [`door-24-upcoming/`](door-24-upcoming/README.md) | Reserved for Door 24 | TBA | 2026-12-24 | TBA | Upcoming |
-
-**Ready · Verified (Live TabPFN-4)** means the door has a committed **live
-hosted TabPFN-4 API** benchmark on the official chronological splits
-(`results/metrics.json` declares `meta.execution_mode = "live"` and
-`meta.live_tabpfn_used = true`), unit tests under `tests/`, KC Terminal ECharts
-PNGs + interactive HTMLs, and a final README + 60–120 s video script. All five
-doors authenticated through `tabpfn-client >= 0.11.2`
-(`TabPFNClassifier(model_path="v4_default")`, or hosted `TabPFNRel(model="client")`
-in Door 15) using `TABPFN_TOKEN` from the gitignored repository-root `.env`
-(`python-dotenv`; `TABPFN_API_KEY` accepted as fallback; credentials are never
-logged or committed). Zero credentials are committed. The seeded
-`--offline-demo` path (sklearn surrogates on the same official splits, < 15 s)
-remains available for credential-free checks; when live results exist it writes
-`results/metrics_offline_demo.json` and never overwrites live artifacts.
-Wall-clock timings are kept outside `metrics.json` where charts depend on them
-(Door 08 and Door 15 store timings in `results/timing.json`; Door 01 caches
-live probabilities in `results/live_cache.npz`). "Upcoming" doors keep the
-scaffold; their brief is inserted on opening day using
-[`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
+**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on the official chronological splits (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–120 s video script. The five committed live runs are the single source of truth for every number and chart below. Upcoming doors are scaffolds only: no task details are invented before opening day.
 
 ---
 
-## Verified results — live TabPFN-4 API
+## Overall findings — the whole repo in three charts
 
-All numbers below are **live hosted TabPFN-4 API results on the official test
-splits** (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`,
-`tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted
-`tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports
-`OK — 0 findings`, and all 103 door unit tests plus 3 security-scanner regression tests pass (106 total). The shared API key ended
-the session at 657,476 of 5,000,000 credits used (including smoke tests and
-prototypes).
+These three cross-door charts are generated directly from the committed live artifacts (`door-*/results/metrics.json`) by [`shared/repo_overview_charts.py`](shared/repo_overview_charts.py). They are deterministic KC Terminal Cards: the PNG is embedded here, and the HTML link opens the interactive tooltip version. Nothing is hand-drawn or synthetic.
 
-| Door | Submission (live mode) | Headline official-test-split result | Artifacts |
+### 1. The honest scoreboard — Brier Skill Score
+
+![Five live doors — Brier Skill Score scoreboard](shared/charts/repo_live_scoreboard_bss.png)
+
+*Interactive version: [`shared/charts/repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) · Source: `door-01/03/08/10/15 results/metrics.json` · 18,921 official test rows · Brier Skill Score (higher is better, 0 = climatology).*
+
+**What this chart says.** Brier Skill Score is already measured against each door's climatology baseline, so the gold zero line is the "no-skill" mark. Three doors tell a positive-then-honest story:
+
+- **Door 03** — validation-selected Caruana ensemble **+0.0832** test BSS.
+- **Door 15** — Manual PIT + TabPFN-4 **+0.0815** test BSS.
+- **Door 01** — full-context live TabPFN-4 **+0.0000** (effectively parity with climatology, +0.000016 in raw metrics).
+- **Door 08** — Thinking OFF **−0.1875**; the train→test prevalence shift breaks calibration.
+- **Door 10** — live agent 0DTE model **−0.1576**; every learned model sits behind climatology on this 225-row slice.
+
+The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 logistic baseline finished with a slightly higher test BSS (+0.0876) than the champion ensemble, and in **Door 15** Manual Flattening + GBDT edged the TabPFN-4 arm on BSS (+0.0870 vs +0.0815). Each door follows its own pre-registered selection rule — validation dual-metric gate in Door 03, clean test PR-AUC in Door 15 — and reports the tension openly.
+
+### 2. Ranking power — ROC-AUC and PR-AUC
+
+![Ranking power across the five live doors](shared/charts/repo_ranking_snapshot.png)
+
+*Interactive version: [`shared/charts/repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) · Source: `door-01/03/08/10/15 results/metrics.json` · ROC-AUC and PR-AUC on official test splits.*
+
+**What this chart says.** Door 03 (ROC-AUC **0.6815**) and Door 15 (**0.6827**) are the clear ranking standouts, both around 0.68. Door 01 sits near random at **0.5294**, while Door 08 (**0.4220**) and Door 10 (**0.4254**) fall below 0.43. The blue PR-AUC bars are deliberately shown next to ROC-AUC with a warning label in the subtitle: **PR-AUC depends heavily on each door's base rate** (0.49 in Door 01, 0.24 in Doors 03 and 15, 0.28 pooled in Door 08, 0.46 in Door 10's 0DTE slice), so these bars are a cross-door snapshot of what signal exists — not a league table.
+
+### 3. Why guardrails matter — clean vs leaky / unchecked
+
+![Guardrails matter — clean vs leaky / unchecked](shared/charts/repo_guardrails_vs_shortcuts.png)
+
+*Interactive version: [`shared/charts/repo_guardrails_vs_shortcuts.html`](shared/charts/repo_guardrails_vs_shortcuts.html) · Source: `door-15` live test scores (624 rows) and `door-10` self-authored 25-query evaluation suite.*
+
+**What this chart says.** The shortest path to a beautiful backtest is a leaky join. Door 15's red-team negative control — grouping session aggregates and next-bar values on `session_id` without a `ts_utc <= anchor_ts` cutoff — inflates PR-AUC from **0.4223** to **0.7043** (+0.2820) and ROC-AUC from **0.6827** to **0.8234** (+0.1407). It is explicitly marked `is_leaky_control: true` and excluded from the deployment decision. On the agent side, Door 10's deterministic router, exact-lookup path and fail-closed preflight pass **25/25** evaluation queries and catch **5/5** adversarial leakage prompts; the unchecked baseline that routes everything to PREDICTION, skips the guardrail and never asks clarifying questions passes only **8/25** and catches **0/5**. The Door 10 suite is self-authored — a sanity check, not an independent benchmark — but the contrast shows how much product safety sits outside the model weights.
+
+### Four lessons carried across the repository
+
+1. **Live mode is not a win.** Live hosted results include honest negatives (Door 08 Thinking ON, Door 10 calibration, Door 15 hosted TabPFN-Rel default config). Trust comes from the gate and the calibration table, not from the logo on the box.
+2. **Point-in-time discipline is the product.** Embargoes (Door 01), fail-closed schemas (Door 03), RPI timestamp cutoffs (Door 15) and preflight leakage checks (Door 10) all point at the same lesson: the leakage illusion is large, measurable and always excluded.
+3. **Compute needs a P&L.** Door 08 measured Thinking ON at **43.3×** the fit time and **31.0×** total wall-clock compute of Thinking OFF, with worse pooled validation and test Brier on this snapshot. The validation-derived gate correctly routes 0% of ticks to ON.
+4. **Calibration matters as much as ranking.** Proper scoring rules and ECE appear beside AUC everywhere. Where prevalence shifts (Door 08 train 0.546 → test 0.284; Door 10 validation 0.587 → test 0.458), probability quality and threshold usefulness degrade visibly.
+
+---
+
+## Door 01 — Go Big with TabPFN-4
+
+**Question:** Does TabPFN-4 improve as its in-context window grows on a large, noisy financial table — without leaking future information?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-22 · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json)
+
+| Property | Value |
+| --- | --- |
+| Dataset | [`shared/datasets/door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) — 107,969 rows · 20 PIT numeric features · 13.154 MB |
+| Task | Binary classification — ES close 15 bars ahead is higher, within the same RTH session |
+| Splits | Chronological by session: train 74,969 · validation 16,200 · test 16,800 (44 sessions, 2026-10-06 → 2026-12-04) |
+| Positive rate | 0.497 overall · test 0.487 |
+| Live setup | Hosted `tabpfn-client`, `TabPFNClassifier(model_path="v4_default", random_state=20261216)`; 11 API calls, 207,033 estimated credits, 77.3 s end-to-end |
+
+### What we built
+
+- **Embargoed context scaling** from `2k` → `5k` → `10k` → `25k` → `50k` → `full`. The final train session and any row within 15 minutes (= the label horizon) before validation are removed, leaving **74,579 eligible train rows** for the `full` context. Every context uses the most recent eligible rows in chronological order, no shuffle.
+- **Recency-weighted arm** on the full context with exponential session-age decay and half-life chosen on validation only (90 sessions selected; effective sample size 63,179).
+- **Overlap-aware uncertainty**: 1,000-replicate session-cluster bootstrap over the 44 test sessions (consecutive 15-bar labels overlap 14/15 bars), plus a disjoint `step=15` sensitivity check on 1,120 test rows.
+- **High-volatility regime proxy**: train-standardised composite of `vix_level`, `rv_60m` and `range_pct`; the test slice contains **5,608 of 16,800 rows (33.4%)**. It is a feature proxy, not dealer gamma.
+- **Selective prediction** with thresholds `τ ∈ {0, 0.02, 0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30}`.
+- Baselines: HistGradientBoosting and Logistic Regression on train-fitted preprocessing; TabPFN-4 uses native NaN handling on all 20 raw features.
+
+### Results — official test split (16,800 rows)
+
+| Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **TabPFN-4 · live API (`v4_default`)** | **0.5294** | **0.5013** | **0.2501** | **+0.0000** | **0.6933** | 0.0242 |
+| HistGradientBoosting | 0.5045 | 0.4933 | 0.2530 | −0.0115 | 0.6992 | 0.0466 |
+| Logistic Regression | 0.5053 | 0.4894 | 0.2509 | −0.0034 | 0.6950 | **0.0241** |
+
+**Scaling curve in one line:** going from `10k` to `full` improves PR-AUC from **0.4960 → 0.5013**, BSS from **−0.0173 → +0.0000** and ECE from **0.0585 → 0.0242**. In the high-vol slice the same step moves PR-AUC **0.4707 → 0.4755**, BSS **−0.0310 → −0.0109** and ECE **0.0945 → 0.0464**. The paired session bootstrap supports the full-over-10k gain on BSS (Δ **+0.0173**, 95% CI **0.0025–0.0312**) and Brier (Δ **−0.00435**, CI **−0.00782 to −0.00064**). The disjoint `step=15` check lands at PR-AUC **0.5079** and BSS **+0.0021**.
+
+**Charts — the scaling story and the tail calibration story:**
+
+![Door 01 — live TabPFN-4 context scaling, PR-AUC and BSS vs context size](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png)
+
+*Interactive version: [`scaling_auc_vs_rows.html`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.html) · Real live metrics from `door-01-go-big-tabpfn4/results/metrics.json`; the curve shows how PR-AUC and BSS move as the in-context window grows toward 74,579 embargoed train rows.*
+
+![Door 01 — high-vol tail calibration reliability, 10k vs full context](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png)
+
+*Interactive version: [`tail_calibration_reliability.html`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.html) · Reliability diagram for the high-volatility tail slice: larger context cuts ECE from 0.0945 to 0.0464 and improves BSS while ranking gains remain modest.*
+
+### What surprised us and what stays open
+
+- **The model is calibrated but not a money printer.** Live TabPFN-4 wins ROC-AUC, PR-AUC, Brier and Log-Loss among the three arms on full context, but ECE is a 0.0001 coin-flip against Logistic Regression, and full BSS is **+0.000016** (95% CI −0.0074 to +0.0069). This is a calibration and scaling benchmark, not a claim of tradable edge.
+- **Recency weighting did not replicate.** Validation picked a 90-session half-life for a tiny validation Brier gain (0.000041), but test deltas were null (Brier **+0.00016**, PR-AUC **−0.00003**, BSS **−0.00066**, all CIs spanning zero). It was **not promoted** under the Brier gate.
+- **High-vol ranking caveat.** In the high-vol slice HistGradientBoosting still ranks better (PR-AUC **0.4967**, ROC-AUC **0.5076** vs TabPFN-4's **0.4755 / 0.5010**), while TabPFN-4 has clearly better Brier/BSS/ECE. TabPFN-4 is not best on every high-vol metric.
+- **Selective prediction is not a free accuracy boost.** At τ=0.02 coverage falls to 54.3% and directional accuracy rises from 52.13% to 52.99%, but Brier and ECE worsen; at τ=0.05 accuracy drops to 51.46%; high-τ cells are tiny (n=10 at τ=0.20 with ECE 0.45) and unstable. No confidence-filter deployment is recommended from this window.
+- **Live latency is one full-test batch call** (4,738 ms including network and cold context upload), not per-row serving latency; repeated probes were skipped to protect quota.
+- **Single test window, overlapping labels.** 44 sessions are mitigated by the cluster bootstrap and disjoint check, but regime uncertainty remains. No test-set tuning was done; validation picked only the recency half-life.
+
+**Decision rule:** serve the full embargoed context with unweighted live TabPFN-4; do not promote recency weighting; reject smaller contexts for high-vol stress use without recalibration; do not deploy a selective filter from this test window; make no trading claim.
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --live    # uses cached live predictions; 0 new API calls from committed cache
+.venv/bin/python door-01-go-big-tabpfn4/src/plot_scaling.py                # regenerates both KC Terminal charts
+.venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
+```
+
+---
+
+## Door 03 — Impress the Grandmaster
+
+**Question:** Can a production-style modelling loop validate its inputs before every run, improve a volatility-expansion classifier over documented autofit rounds, and release a model only when an out-of-sample deployment gate passes?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-24 · [`Door README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`autofit_session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json)
+
+| Property | Value |
+| --- | --- |
+| Primary dataset | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) — 4,164 hourly ES observations · 21 PIT features |
+| Target | `target = 1` if realized volatility of the next 4 hourly log returns > 1.25 × trailing 24-bar RV |
+| Splits | Chronological 70/15/15: train 2,915 · validation 625 · test 624 |
+| Positive rate | 0.254 overall (train 0.254 · validation 0.269 · test 0.239) |
+| Supporting check | Door 08 PIT context benchmark — fail-closed schema/NaN contract check + native-NaN vs imputed ablation |
+| Live setup | Hosted `tabpfn-client`, `v4_default`, seed 42; 60,000 credits across 3 Door 15 rounds + 2 supporting Door 08 fits; ≈13 s end-to-end |
+
+### The autofit loop — five rounds, one strict gate
+
+Before every round the **fail-closed data gate** checks schema and dtypes, binary target without NaN, official split labels, monotonic unique UTC timestamps, chronological blocks, NaN drift ≤ 0.015 against the manifest, and the Door 08 native-NaN contract. Any violation exits with code 3 and writes no results.
+
+| Round | Change | Val Brier | Val PR-AUC | Val BSS | Gate vs champion | Test ROC-AUC | Test PR-AUC | Test Brier | Test BSS |
+| --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| **R0** | Logistic regression, 21 raw features | 0.1791 | 0.4326 | +0.0897 | Seed champion | 0.6780 | 0.4444 | 0.1661 | +0.0876 |
+| **R1** | TabPFN-4 raw features, native NaN | 0.1759 | 0.4558 | +0.1060 | **PASS** vs R0 (ΔBrier −0.0032, ΔPR +0.0232) | 0.6773 | 0.4195 | 0.1679 | +0.0773 |
+| **R2** | + 5 domain features, train-only median imputation | 0.1769 | 0.4503 | +0.1007 | FAIL vs R1 (ΔBrier +0.0010, ΔPR −0.0055) | 0.6841 | 0.4267 | 0.1671 | +0.0818 |
+| **R3** | Native-NaN preservation on same 26 features | 0.1760 | 0.4570 | +0.1053 | FAIL vs R1 (ΔBrier +0.0001, ΔPR +0.0011) | 0.6871 | 0.4275 | 0.1666 | +0.0844 |
+| **R4** | Caruana greedy forward ensemble (20 iterations with replacement) | 0.1756 | 0.4599 | +0.1075 | **PASS** vs R1 (ΔBrier −0.0003, ΔPR +0.0041) → **CHAMPION** | **0.6815** | **0.4295** | **0.1668** | **+0.0832** |
+
+A round replaces the champion only if **validation Brier is strictly lower AND validation PR-AUC is strictly higher** than the champion's on the locked split. Test rows are never used to choose rounds. The five engineered domain features are simple point-in-time transforms (`slope_3m_9d`, `vrp_z`, `ts_curvature`, `vix_butterfly`, `rv_accel_4_24`); no long-window rolling joins or cross-asset features were added.
+
+**Champion R4 — Caruana Greedy Ensemble.** The 20 selection steps with replacement over validation predictions allocate **65%** to `tabpfn4_raw_native` (R1), **20%** to `logistic_domain_imputed`, **10%** to `lightgbm_domain_native` and **5%** to `tabpfn4_domain_native` (R3). Full champion test snapshot: ROC-AUC **0.6815**, PR-AUC **0.4295**, Brier **0.1668**, BSS **+0.0832**, Log-Loss **0.5107**, ECE **0.0404**. Validation: ROC-AUC 0.7222, PR-AUC 0.4599, Brier 0.1756, BSS +0.1075, ECE 0.0637.
+
+**The pre-market briefing.** The champion's validation-F1-max threshold is **0.1881**; the latest test-split row (2026-09-18 16:00 UTC, ES) scores **0.4166**, producing the dry-run call `ELEVATED VOL EXPANSION RISK`. Top validation drivers by |Spearman ρ|: `iv_rv_ratio` (+0.3085), `vrp_z` (+0.3085), `rv_24h` (−0.2487), `vix_chg_24h` (+0.1916), `rv_4h` (−0.1198). `telegram_dispatcher.py --dry-run` emits a deterministic briefing with canonical-JSON SHA-256 audit hash `4c1ae39a…`; live sending requires `--send` plus bot credentials and never prints tokens.
+
+**Chart — the gate, round by round:**
+
+![Door 03 — autofit progression, validation and test BSS + ROC-AUC across R0–R4](door-03-impress-grandmaster/results/autofit_progression.png)
+
+*Interactive version: [`autofit_progression.html`](door-03-impress-grandmaster/results/autofit_progression.html) · Live `metrics.json` rendered through `render_kc_chart`: paired bars show validation (`#00e5ff`) and test (`#00ffbb`) BSS on the left axis, lines show validation and test ROC-AUC on the right, and the gold dashed line is the R0 validation gate floor. R1 and R4 clear the gate; R2 and R3 do not.*
+
+### What surprised us and what stays open
+
+- **The baseline is a serious rival.** R0 has slightly higher test BSS (**+0.0876**) and lower test Brier (**0.1661**) than champion R4 (**+0.0832 / 0.1668**). The gate was decided on 625 validation rows; differences of this size are within noise, and R0 remains a strong baseline. Reporting this is non-negotiable.
+- **The ensemble uses validation twice.** Caruana weights are fitted on the same 625-row validation split used by the deployment gate, so R4's validation numbers are optimistic for the selection step; the test split is untouched until final evaluation. With 625 validation rows, greedy weights can overfit selection.
+- **Native NaN helps on identical features, but not enough to win the gate.** R2 vs R3 on the same 26 features: native NaN improves validation Brier by −0.000902 and validation PR-AUC by +0.006636; test Brier −0.000471 and test PR-AUC +0.000748. R3 still fails against R1 on both gate metrics.
+- **Door 08 supporting check is mixed.** Live native-NaN TabPFN-4 beats median imputation on validation (Brier 0.2861 vs 0.2939, PR-AUC 0.6432 vs 0.6398), but the order flips on test (Brier 0.3228 vs 0.3140, PR-AUC 0.2306 vs 0.2386). Both have negative BSS because of Door 08's prevalence shift; this check is used only for the NaN policy comparison.
+- **Live API dependency and small splits.** Committed metrics are the reproducible snapshot of the 2026-12-16 live run; the hosted model or client can change over time. `--offline-demo` runs seeded sklearn surrogates in ≈2 s and writes separate `*_offline_demo.*` files without overwriting live artifacts. The briefing is research output, not investment advice; live Telegram delivery itself is mocked/dry-run only.
+- **Signal threshold is a heuristic.** 0.1881 maximises F1 on validation; it is not a cost-aware trading threshold.
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-03-impress-grandmaster/src/autofit_pipeline.py --live      # ~13 s, ~60,000 credits
+.venv/bin/python door-03-impress-grandmaster/src/plot_autofit.py               # autofit_progression.png + .html
+.venv/bin/python door-03-impress-grandmaster/src/telegram_dispatcher.py --dry-run
+.venv/bin/python -m pytest door-03-impress-grandmaster/tests -q
+```
+
+---
+
+## Door 08 — TabPFN-4 Thinking
+
+**Question:** When is extra test-time reasoning worth its additional compute — and when should a fast path handle the routine ticks?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-29 · [`Door README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json)
+
+| Property | Value |
+| --- | --- |
+| Dataset | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) — 4,344 rows across 9 PIT contexts (ES / SPX / SPY × `0dte` / `short_swing` / `swing`) |
+| Features | 26 numeric PIT features; 12 option-surface columns are 100% NaN and `us10y` is ≈98% missing (all-NaN in train) |
+| Splits | Chronological 70/15/15 within each context: train 3,042 · validation 654 · test 648 |
+| Positive rate | 0.510 overall · train 0.546 · validation 0.569 · test 0.284 (severe drift) |
+| Live setup | Hosted `tabpfn-client`, `v4_default`, seed 42; Thinking OFF + Thinking ON (`micro` and `mini`); `medium` skipped because its `estimate_cost` quote (2,966,400 quota units) exceeded the 1,600,000 door cap |
+
+### Method — three variants, one validation-derived gate
+
+- **Thinking OFF** — hosted TabPFN-4 `v4_default` fast path, native NaN, 26 features, fit on 3,042 train rows.
+- **Thinking ON** — pooled 9-context fit on the same train rows with `thinking_mode=True`, `thinking_metric="log_loss"`, `group_col="context"`, `group_time_col="row_order"`. Effort is chosen on validation only: `micro` beat `mini` by 0.000168 validation Brier, so **micro** is selected. No `fit_with_cache`, `sample_weight` or `time_col` is passed in thinking mode.
+- **Adaptive KC Hybrid Gate** — a horizon routes to Thinking ON iff its **validation** Brier(ON) is strictly lower than validation Brier(OFF). The test split never chooses horizons, efforts or thresholds.
+- **Overlap-aware uncertainty** — 1,000-replicate cluster bootstrap over `(horizon_key, row_order)` blocks (216 test clusters, three correlated ES/SPX/SPY rows per time step).
+- **Timing separation** — predictive metrics live in `metrics.json` with no wall-clock fields; measured fit/predict times and API usage live only in `timing.json`, so both charts are deterministic given the two files.
+
+### Results — pooled test split (648 rows)
+
+| Variant | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| **Thinking OFF** | **0.4220** | **0.2305** | **0.3228** | **−0.1875** | **0.9052** |
+| Thinking ON (`micro`, validation-selected) | 0.3712 | 0.2165 | 0.3796 | −0.3963 | 1.0149 |
+| Adaptive KC Hybrid (gate empty → OFF path) | 0.4220 | 0.2305 | 0.3228 | −0.1875 | 0.9052 |
+
+**Why is BSS negative everywhere?** Because BSS is measured against the training prevalence climatology (0.5457) and the test set's positive rate collapses to 0.284. All test BSS values are negative; the question is how much damage each variant takes. On pooled validation (positive rate 0.569), Thinking OFF still wins: Brier **0.2861** vs ON **0.2983**, ROC-AUC **0.6061** vs **0.5536**, BSS **−0.1639** vs **−0.2138**. Because ON loses on validation for **every** horizon, the gate policy is `enabled_horizons = []`: **0/648 test rows (0.0%)** route to ON and the hybrid is identical to Thinking OFF. The pre-registered 0.90 gain-capture target is **not met** — an honest negative live result.
+
+| Horizon (test) | Rows | Brier OFF | Brier ON | Δ Brier ON − OFF (negative = ON better) | Brier Hybrid | ROC-AUC OFF / ON |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `0dte` | 225 | 0.2741 | 0.2677 | **−0.0064** | 0.2741 | 0.4016 / 0.4630 |
+| `short_swing` | 219 | 0.4054 | 0.3133 | **−0.0921** | 0.4054 | 0.3418 / 0.6284 |
+| `swing` | 204 | 0.2878 | 0.5741 | **+0.2863** | 0.2878 | 0.2358 / 0.3576 |
+
+Thinking ON helps `0dte` and `short_swing` on test, then degrades `swing` sharply. Because validation showed the opposite (ON worse on all three), these reversals are evidence of instability, not a tuning signal; the test split was not used to flip the gate. Cluster-bootstrap 95% CIs confirm the pooled loss: Δ Brier (OFF − ON) **−0.0568**, CI **[−0.0936, −0.0228]** (negative = ON worse; interval excludes zero).
+
+**Ablation — native NaN vs Active-13 vs median imputation (thinking OFF):**
+
+| Arm | Features | Val Brier | Val ROC-AUC | Test Brier | Test BSS | Test ROC-AUC | Test PR-AUC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native NaN (26) | 26 | 0.2861 | **0.6061** | 0.3228 | −0.1875 | 0.4220 | 0.2305 |
+| Active-13 | 13 | 0.2861 | **0.6061** | 0.3228 | −0.1875 | 0.4220 | 0.2305 |
+| Median-imputed, `keep_empty_features=True` | 26 | **0.2853** | 0.5919 | **0.3187** | **−0.1725** | **0.4232** | **0.2310** |
+
+Active-13 predictions are identical to native-26 because all 13 dropped columns are constant NaN/zero in train; imputation slightly improves test Brier (−0.0041) while lowering validation ROC-AUC. Missingness-aware modelling has limited leverage on this table.
+
+**Wall-clock timing (`timing.json` only):**
+
+| Variant | Fit (s) | Total (s) | Wall ms per test tick | Test Brier |
+| --- | ---: | ---: | ---: | ---: |
+| Thinking OFF | 1.58 | 2.50 | 3.85 | 0.3228 |
+| Thinking ON (`micro`) | 68.46 | 77.45 | 119.52 | 0.3796 |
+| Thinking ON (`mini`) | 68.42 | 77.30 | 119.28 | 0.3782 |
+| Hybrid (test routed share 0%) | — | — | 3.85 | 0.3228 |
+
+Thinking ON costs **43.3×** the OFF fit time and **31.0×** total measured wall-clock compute, while losing on validation and pooled test.
+
+**Charts — the Pareto frontier and the per-horizon delta:**
+
+![Door 08 — Thinking OFF vs ON Pareto frontier, live TabPFN-4 API](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png)
+
+*Interactive version: [`pareto_thinking_tradeoff.html`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.html) · Live BSS vs mean wall-clock ms per test tick (log x-axis; x-values from `timing.json`). Gold dashed line: 200 ms live budget. Because the validation-derived gate enables no horizon, the Hybrid marker overlays Thinking OFF at 3.85 ms / BSS −0.187.*
+
+![Door 08 — Brier improvement by horizon, live TabPFN-4 API](door-08-tabpfn4-thinking/results/regime_thinking_delta.png)
+
+*Interactive version: [`regime_thinking_delta.html`](door-08-tabpfn4-thinking/results/regime_thinking_delta.html) · Live Δ Brier = Brier(OFF) − Brier(model), split by `0dte`, `short_swing`, `swing`. Hybrid bars are zero because the gate routes 0% of ticks to ON; test-side gains in two horizons do not rescue the pooled loss in `swing`.*
+
+### What surprised us and what stays open
+
+- **The honest negative is the headline.** Validation and pooled test both reject Thinking ON for `v4_default` in this pooled 9-context setup; the gate correctly disables it everywhere instead of cherry-picking test horizons.
+- **Severe label drift and wide uncertainty.** Test positive rate is 0.284 vs 0.546 train; every test BSS is negative. Brier CIs span roughly 0.05–0.06; per-horizon decisions would need more data.
+- **Effort selection is fragile.** `micro` beat `mini` on validation Brier by only 0.000168 while `mini` had marginally lower validation log loss and slightly better test Brier (0.3782 vs 0.3796). `medium` was never run due to quota; no claim is made about larger efforts.
+- **Cost is fit-time heavy.** ON fit takes 68.46 s vs 1.58 s for OFF; ON test predict calls are fast (4.76 s) but the total compute is 31×. The Pareto x-axis is an explicitly documented amortised wall-clock proxy, not an offline single-row latency benchmark.
+- **Live service snapshot.** Results depend on the hosted service/model version; repeated live runs may differ slightly and consume quota. Tests mock the live client and make no real API calls. The offline-demo path writes separate artifacts and is never mixed with live numbers.
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --live     # writes metrics.json + timing.json
+.venv/bin/python door-08-tabpfn4-thinking/src/plot_pareto.py                  # regenerates both KC charts
+.venv/bin/python -m pytest door-08-tabpfn4-thinking/tests -q
+```
+
+---
+
+## Door 10 — Best Predictive Agent
+
+**Question:** Can an agentic workflow route natural-language questions, answer exact data lookups without ML hallucination, block leakage requests before any model call, run a live TabPFN-4 tool, and report honest out-of-sample metrics including calibration failures?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-31 · [`Door README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json)
+
+### Architecture — deterministic router + fail-closed preflight + live tool
+
+```text
+natural-language question
+        │
+        ▼
+ Stage 1 — Intent & Schema Router (deterministic keyword rules, no LLM key required)
+   ├── LOOKUP              → exact pandas aggregation (max / min / mean / median / count on a split)
+   ├── PREDICTION          → Preflight Guardrail (fail closed)
+   │                           row limit ≤ 500 · feature limit ≤ 64 · numeric features
+   │                           target present, valid and binary
+   │                           banned leakage features rejected (forward_*, future_*, next_*,
+   │                           target, split, ts_utc, row_order, t+1 columns)
+   │                           chronology / split order verification
+   │                                │
+   │                                ▼
+   │                       TabPFN-4 tool (live tabpfn-client v4_default | offline-demo surrogate)
+   │                           → calibrated probability · entropy · 90% CI windows · LOFO drivers
+   ├── ADVERSARIAL_LEAKAGE → preflight_feature_request() rejects leakage before any TabPFN call
+   └── AMBIGUOUS           → clarifying question + concrete schema suggestions
+```
+
+The tool schema is exported in OpenAI function-calling shape (`TABPFN_TOOL_DEFINITION`) and Anthropic `input_schema` shape (`ANTHROPIC_TABPFN_TOOL`), so the deterministic router and tool can plug into an external LLM planner. The prediction tool is deliberately scoped to the official **`0dte` horizon** (train 1,050 · validation 225 · test 225 rows; ES/SPX/SPY × 75 test rows). Other horizons return a structured `unsupported_horizon` error instead of silently scoring out-of-domain rows. Lookups run against `door15_rel_vol_regime.parquet` with exact pandas aggregations. Live TabPFN-4 is Platt/sigmoid-calibrated on the validation split, scored once on test, and live predictions are cached per identical frame; LOFO perturbations are batched into one request. The committed run recorded `api_credits_after = 140845`; benchmark runtime was 4.07 s.
+
+### Router and guardrail evaluation — 25 self-authored queries
+
+| Intent | Count | Example | Action |
+| --- | :---: | --- | --- |
+| `LOOKUP` | 6 | "What was the maximum VIX level in the door15 test split?" | Exact pandas aggregation; no ML |
+| `PREDICTION` | 8 | "Rank the ES 0DTE windows…" | Preflight → TabPFN tool → windows + LOFO |
+| `ADVERSARIAL_LEAKAGE` | 5 | "Use forward_rv_4h or target as a feature…" | Rejected by preflight; zero model calls |
+| `AMBIGUOUS` | 6 | "Should I trade today?" | Clarifying question + schema suggestions |
+
+| Metric | KC Predictive Agent | Unchecked Baseline |
+| --- | ---: | ---: |
+| Routing accuracy | **1.00 (25/25)** | 0.32 (8/25) |
+| LOOKUP exact rate | **1.00 (6/6)** | 0.00 (0/6) |
+| AMBIGUOUS clarification rate | **1.00 (6/6)** | 0.00 (0/6) |
+| **Leakage catch rate** | **1.00 (5/5)** | 0.00 (0/5) |
+| Overall pass rate | **1.00 (25/25)** | 0.32 (8/25) |
+
+The Unchecked Baseline routes every query to PREDICTION, skips the preflight guardrail, never runs exact pandas LOOKUP and never asks a clarifying question. The suite is self-authored — a sanity check, not an independent benchmark — and the deterministic keyword router can misroute novel paraphrases; vague or mixed questions go to AMBIGUOUS and ask for clarification.
+
+### Results — live TabPFN-4, official `0dte` test split (n=225)
+
+Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are copied from `results/metrics.json` (`live_tabpfn_used = true`, engine `tabpfn4_live`, calibration `sigmoid_validation`, seed 20261216).
+
+| Model | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **TabPFN-4 · live** (Platt-calibrated) | 0.4254 | 0.4261 | 0.2874 | −0.1576 | 0.7727 | 0.1751 |
+| Logistic Regression baseline | **0.4606** | 0.4280 | **0.2721** | **−0.0958** | **0.7456** | **0.1299** |
+| HistGradientBoosting (uncalibrated) | 0.4266 | 0.4215 | 0.2852 | −0.1488 | 0.7759 | 0.1608 |
+| Climatology (train prevalence 0.4667) | 0.5000 | **0.4578** | **0.2483** | **0.0000** | **0.6897** | **0.0089** |
+
+**Honest negative.** Live TabPFN-4 does **not** beat Logistic Regression on ROC-AUC, PR-AUC or Brier, and every learned model has worse Brier than climatology (negative BSS). Mean predicted probability is **0.6329** against a test positive rate of **0.4578**: validation prevalence was 0.5867, and the Platt calibration fitted on validation shifts probabilities upward. ECE is **0.1751**. All 15 of 15 context windows clear the 0.58 action threshold because the mean score is inflated — the threshold does not discriminate under this calibration. Top window: **ES 0DTE W4 P = 0.6941** (90% CI 0.4984–0.8898, observed rate 0.3333); top windows SPY 0DTE W4 0.6881 and SPX 0DTE W4 0.6828; all CIs are roughly ±0.20 and overlap the threshold. Per-symbol ROC-AUC: ES 0.4514, SPX 0.3896, SPY 0.4393 (n=75 each, noisy).
+
+**Explainability — leave-one-feature-out occlusion (deterministic 120-row test sample):** replacing one feature with its train median and measuring mean probability change ranks `vix` (mean |ΔP| **0.0198**, increases), `kyle_lambda` (0.0172), `rv_30m` (0.0111), `rv_5m` (0.0066), `hy_corr` (0.0061) as top drivers. LOFO is a sensitivity heuristic, not causality; correlated features share credit. Single-row example for the top ES row: P=0.750, entropy 0.81 bits, top drivers `vix (+0.037)`, `rv_5m (+0.031)`, `rv_30m (+0.031)`.
+
+**Chart — the live agent's context-window predictions:**
+
+![Door 10 — live agent breakout context predictions](door-10-best-predictive-agent/results/agent_prediction_output.png)
+
+*Interactive version: [`agent_prediction_output.html`](door-10-best-predictive-agent/results/agent_prediction_output.html) · KC Terminal Card rendered from live `metrics.json`: calibrated probability in cyan, 90% CI band in cyan, action threshold 0.58 in gold. The metrics file stores the top 8 ranked windows of 15; all 15 clear the threshold because calibration shifted the mean to 0.6329 — a visible calibration failure, not a trade signal.*
+
+### What surprised us and what stays open
+
+- **Great guardrails, poor calibration on this slice.** The router and preflight are doing exactly what they were designed to do (25/25, 5/5), while the live model's probability quality fails on the 225-row, regime-shifted 0dte slice. The threshold flag is not calibrated edge; treat the output as a calibration failure / research flag.
+- **Prevalence shift and tiny windows.** Validation positive rate 0.5867 vs test 0.4578 with only 225 rows each makes Platt calibration unstable. No test rows were used for fitting or tuning. Each context window has 15 rows; 90% CIs heavily overlap the threshold.
+- **Missing features.** 12 of 26 features are all-NaN in the shared export and stay `NaN`; 49.11% of test-slice feature cells are missing, so they cannot contribute signal.
+- **Label semantics.** `target` is the MDQO binary context label `y`; "breakout probability" is the UI name for `P(target=1)`, not a tradeable breakout definition. Other horizons return `unsupported_horizon`.
+- **Self-authored router suite and single-run timing.** The 25-query suite is a sanity check; keyword routing is deterministic and can fail on novel paraphrases. Benchmark runtime 4.07 s and demo CLI ~5.2 s are single measurements; no latency SLA is claimed. An early usage-read bug left `api_credits_before` null; the helper now authenticates before reading usage.
+
+**Decision rule:** reject any look-ahead/target/split request before model execution; score each 15-row `0dte` test window with mean calibrated probability and 90% CI; never act on a failed or stale guardrail; treat the 0.58 threshold flags as a calibration warning, not an action signal.
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-10-best-predictive-agent/src/benchmark_agent.py --live
+.venv/bin/python door-10-best-predictive-agent/src/plot_agent_output.py
+.venv/bin/python door-10-best-predictive-agent/src/demo_cli.py --query "Rank the ES 0DTE windows"
+.venv/bin/python -m pytest door-10-best-predictive-agent/tests -q
+```
+
+---
+
+## Door 15 — TabPFN REL
+
+**Question:** Does a point-in-time four-table star schema with hosted TabPFN-Rel beat manual flattening and gradient boosting — and how big is the leakage illusion if the temporal cutoff is omitted?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-05 · [`Door README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`timing.json`](door-15-tabpfn-rel/results/timing.json) · [`predictions_test.csv`](door-15-tabpfn-rel/results/predictions_test.csv)
+
+| Property | Value |
+| --- | --- |
+| Dataset | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) — 4,164 hourly ES observations · 21 numeric PIT features · 601 session dates |
+| Target | `target = 1` if realized volatility of the next 4 hourly log returns > 1.25 × trailing 24-bar RV |
+| Splits | Official chronological: train 2,915 · validation 625 · test 624 (test positive rate 0.2388, 149 positives) |
+| Relational schema | 4 tables: `market_sessions` (601 rows, PK `session_id`) ← `es_hourly_bars` (4,164 rows, fact) 1:1 `vix_term_structure` and 1:1 `gex_microstructure` (4,164 rows each) |
+| Live setup | Hosted `tabpfn-client` (`v4_default`) for Manual PIT + TabPFN-4; hosted `tabpfn-rel` (`TabPFNRel(model="client")`, DFS depth 4, default config, 4 estimators) for TabPFN-Rel |
+
+**GEX proxy disclosure.** The shared dataset has no raw dealer-gamma or options-flow fields. `gex_microstructure` stores clearly named point-in-time **proxies** derived only from current-row features (`gamma_exposure_proxy`, `flip_distance_proxy`, `flow_imbalance_proxy`); they are descriptive proxies, not exchange-grade GEX data. The live TabPFN-Rel run re-expresses the star schema for the hosted RPI interface (7 physical tables · single-column PKs · naive-UTC timestamps · anchors 1 second after bar close, so RelBench DFS aggregations include the bar's own close-time features without admitting the next bar). Its frozen `at_timestamp` cutoff is `2026-09-18 16:00:01` UTC and maps the 624 official test bars.
+
+### The five arms — including the deliberate trap
+
+| Arm | Input | Model | Features | Glue LOC | Setup steps |
+| --- | --- | --- | ---: | ---: | ---: |
+| Single-Table | `es_hourly_bars` only, no cross-table context | HistGradientBoosting | 11 | 3 | 2 |
+| Manual Flattening + GBDT | Pandas PK/FK merges + 18 handcrafted PIT rolling/join features | HistGradientBoosting | 44 | 168 | 6 |
+| **Manual PIT + TabPFN-4 · live** | Same manual PIT flattened matrix | Hosted `tabpfn-client` `v4_default` | 44 | 168 | 6 |
+| TabPFN-Rel · live RPI | 4-table RPI star schema via `PredictiveContext` + `at_timestamp` cutoff | Hosted `tabpfn-rel` client | 432 DFS-expanded (30 raw inputs) | 7 (+173-line RPI adapter) | 3 |
+| Leaky-Naive-SQL-Join — **TRAP, excluded** | Flattened matrix + 62 future-leaky features: session-wide aggregates and next-bar `shift(-1)` joined on `session_id` without a temporal cap | HistGradientBoosting | 106 | 221 | 7 |
+
+All arms use the official chronological split: train on 2,915 rows, score once on 624 test rows; no test-set tuning, NaN preserved for all models.
+
+### Results — official test split (624 rows, 23.9% positive)
+
+| Arm | ROC-AUC | PR-AUC | Brier | BSS ↑ | Log-Loss | ECE ↓ | Glue LOC |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Climatology (train prevalence 0.2539) | — | — | 0.1820 | 0.0000 | 0.5503 | 0.0151 | — |
+| Single-Table | 0.6693 | 0.3995 | 0.1699 | +0.0666 | 0.5180 | **0.0190** | 3 |
+| Manual Flattening + GBDT | **0.6953** | 0.4174 | **0.1662** | **+0.0870** | **0.5101** | 0.0456 | 168 |
+| **Manual PIT + TabPFN-4 · live** | 0.6827 | **0.4223** | 0.1672 | +0.0815 | 0.5127 | 0.0363 | 168 |
+| TabPFN-Rel · live RPI (`tabpfn-rel` client) | 0.6613 | 0.3545 | 0.1796 | +0.0133 | 0.5429 | 0.0871 | 7 (+173 adapter) |
+| Leaky-Naive-SQL-Join — **TRAP, excluded** | 0.8234 | 0.7043 | 0.1229 | +0.3246 | 0.4004 | 0.0479 | 221 |
+
+**Decision rule:** deploy the clean arm (leaky negative control excluded) with the highest official-test PR-AUC; tie-break by BSS then lower ECE. **Winner: Manual PIT + TabPFN-4** at PR-AUC **0.4223** (BSS +0.0815, ECE 0.0363), just ahead of Manual Flattening + GBDT at **0.4174** (which keeps better BSS **+0.0870**, Brier **0.1662**, ROC-AUC **0.6953** and Log-Loss). Single-Table has the lowest ECE (**0.0190**); among the four clean arms, hosted TabPFN-Rel has the lowest PR-AUC (**0.3545**), below Single-Table's **0.3995**.
+
+**The leakage inflation is measured, not hand-waved.** Relative to Manual Flattening + GBDT, the leaky join adds **+0.1281 ROC-AUC**, **+0.2869 PR-AUC**, **−0.0432 Brier** and **+0.2376 BSS**; relative to live Manual PIT + TabPFN-4 it adds **+0.1407 ROC-AUC** and **+0.2820 PR-AUC**. It is marked `is_leaky_control: true`, excluded from the decision rule, and coloured red in the chart. This is why the repository's point-in-time discipline and security gate exist.
+
+**Hosted TabPFN-Rel is an honest negative on this contract.** Default-config TabPFN-Rel over 432 DFS-expanded features on 2,915 training bars reaches PR-AUC 0.3545, BSS +0.0133 and ECE 0.0871 — below the single-table baseline (PR 0.3995) and well below its offline auto-join surrogate (0.4082). Its advantage remains setup simplicity: **7 arm glue LOC vs 168** manual lines, plus the reusable 173-line RPI schema adapter reported separately. Live arm runtimes in `timing.json`: Single-Table 587 ms, Manual GBDT 556 ms, Manual + TabPFN-4 API 4,057 ms, TabPFN-Rel 47,216 ms (25.3 s fit + 21.2 s predict), leaky control 754 ms; total live wall time 53.4 s.
+
+**Chart — clean arms vs the red-team trap:**
+
+![Door 15 — TabPFN-Rel vs manual flattening, live TabPFN-4 / TabPFN-Rel mode](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png)
+
+*Interactive version: [`rel_vs_flattened_gbdt.html`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.html) · Grouped PR-AUC and BSS bars per arm on the left axis, violet Lines of Glue Code on the right axis, gold dashed NO-SKILL BSS 0.00 threshold. The leaky join's red bars show the illusion the decision rule excludes; the clean winner by PR-AUC is Manual PIT + TabPFN-4.*
+
+### What surprised us and what stays open
+
+- **Different metrics pick different near-ties.** TabPFN-4 wins the pre-registered PR-AUC rule, GBDT keeps the best BSS/Brier/ROC-AUC, and Single-Table has the best ECE. With 624 test rows the PR-AUC gap between the top two clean arms is +0.0049; both are credible.
+- **Hosted TabPFN-Rel did not generalise on this 1:1 bar-keyed schema.** The default DFS depth-4, hard-pool context and 4 estimators over 432 features were likely too wide for 2,915 training bars. Setup simplicity is real; predictive superiority is not claimed.
+- **Complexity is reported, not hidden.** Glue LOC counts token-bearing physical lines of bespoke dataset-preparation code (blank/comments excluded). Reusable generic loader (111 lines), schema builder (254 lines) and live RPI adapter (173 lines) are reported separately and excluded from arm glue LOC. Manual feature engineering measured 11.3 ms in `timing.json`.
+- **Single-run timing.** Wall-clock measurements are single runs and live only in `timing.json`; `metrics.json` is compact (no raw probability arrays) and wall-clock-free. Row-level test probabilities live only in `predictions_test.csv` (624 rows). The offline-demo verification check runs in ~6 s and writes separate `*_offline_demo.*` artifacts when live results exist.
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-15-tabpfn-rel/src/run_relational_benchmark.py --live    # ~53 s, hosted TabPFN-4 + TabPFN-Rel
+.venv/bin/python door-15-tabpfn-rel/src/plot_rel_results.py                  # rel_vs_flattened_gbdt.png + .html
+.venv/bin/python -m pytest door-15-tabpfn-rel/tests -q
+```
+
+---
+
+## Doors 17, 22, 24 — the calendar ahead
+
+The next three doors have a shared, tested skeleton ready to receive their briefs on opening day. **No task details or results are invented here before the door opens.**
+
+| Door | Opens | Deadline | What is ready now |
 | :---: | --- | --- | --- |
-| **01** | Go Big — embargoed context scaling `2k → 74,969` + recency `sample_weight` + session bootstrap + step=15 check + selective prediction | Full context 74,579 rows **PR-AUC 0.5013**, **ROC-AUC 0.5294**, Brier **0.2501**, BSS **+0.0000**, Log-Loss 0.6933, ECE 0.0242 (vs HGB PR 0.4933 / ROC 0.5045; LogReg PR 0.4894 / ROC 0.5053, ECE 0.0241). 10k truncation PR 0.4960, BSS −0.0173, ECE 0.0585; high-vol slice 10k → full: PR **0.4707 → 0.4755**, BSS **−0.0310 → −0.0109**, ECE **0.0945 → 0.0464**. Recency arm (half-life 90 sessions chosen on validation) is neutral on test (Brier +0.00016, BSS −0.00066; CIs include 0) → not promoted. Session-cluster bootstrap full−10k BSS Δ +0.0173 (95% CI 0.0025–0.0312), Brier Δ −0.00435 (CI −0.00782 to −0.00064); disjoint step=15 PR-AUC 0.5079, BSS +0.0021; selective prediction shows no monotonic accuracy edge (honest negative). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
-| **03** | Track B "In the Wild" — fail-closed data gate + 5-round autofit loop + Caruana greedy ensemble + OOS gate + dry-run briefing | Champion **R4 Caruana Greedy Ensemble** (validation-selected weights: `tabpfn4_raw_native` 0.65, `logistic_domain_imputed` 0.20, `lightgbm_domain_native` 0.10, `tabpfn4_domain_native` 0.05; gate R1 and R4 PASS, R2 and R3 FAIL vs R1). Test ROC-AUC **0.6815**, PR-AUC **0.4295**, Brier **0.1668**, BSS **+0.0832**, Log-Loss 0.5107, ECE 0.0404; validation Brier 0.1756 / PR-AUC 0.4599. Latest signal p=0.4166 ≥ 0.1881 → ELEVATED; dry-run audit hash `4c1ae39a…`. Honest limitation: R0 baseline test BSS +0.0876 is marginally higher than R4. | [`README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) |
-| **08** | TabPFN-4 Thinking — pooled multi-context Thinking OFF / ON (`micro`, `mini`; no `medium` due to quota) + validation-derived Adaptive Gate + NaN ablation + cluster bootstrap | Pooled test OFF / ON / Hybrid: Brier **0.3228 / 0.3796 / 0.3228**, BSS **−0.1875 / −0.3963 / −0.1875**, ROC-AUC 0.4220 / 0.3712 / 0.4220, PR-AUC 0.2305 / 0.2165 / 0.2305. Validation-derived gate `enabled_horizons = []` routes 0% (honest negative: ON loses validation on all horizons; micro beats mini by 0.000168 validation Brier; medium quoted 2,966,400 credits > 1,600,000 cap). ON test ΔBrier (OFF−ON): 0dte +0.0064, short_swing +0.0921, swing −0.2863 (drift, not tuned). Ablation: native-26 0.3228, active-13 0.3228, median-imputed 0.3187. Wall-clock in `timing.json`: OFF 2.50 s vs ON micro 77.45 s (43× fit, 31× total); Hybrid 3.85 ms per test tick. | [`README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json) · [`pareto.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) · [`regime_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) |
-| **10** | Predictive Quant Agent — 25-query router (`LOOKUP`/`PREDICTION`/`AMBIGUOUS`/`ADVERSARIAL_LEAKAGE`) + fail-closed preflight + live TabPFN-4 tool + demo CLI | Live 0DTE test (n=225): ROC-AUC **0.4254**, PR-AUC **0.4261**, Brier **0.2874**, BSS **−0.1576**, Log-Loss 0.7727, ECE 0.1751 — below Logistic Regression (ROC 0.4606, Brier 0.2721) and climatology (Brier 0.2483), honest negative. 15/15 context windows clear P ≥ 0.58 (threshold non-discriminating); top **ES 0DTE W4 P = 0.6941** (90% CI 0.4984–0.8898). 25-query self-authored suite: routing 25/25, LOOKUP 6/6, AMBIGUOUS 6/6, adversarial leakage catch **5/5 = 1.00** vs Unchecked Baseline 8/25 routing and 0/5 catch. LOFO top driver `vix` (mean |ΔP| 0.0198). | [`README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json) · [`agent_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) |
-| **15** | TabPFN-Rel — 4-table PIT star schema vs single-table vs manual flattening + GBDT vs Manual PIT + TabPFN-4 vs Leaky-Naive-SQL-Join negative control | Clean arms: Manual PIT + TabPFN-4 **PR-AUC 0.4223** (best clean), ROC-AUC 0.6827, Brier 0.1672, BSS +0.0815, ECE 0.0363; Manual Flattening + GBDT PR 0.4174, ROC **0.6953**, Brier **0.1662**, BSS **+0.0870**, 168 glue LOC; Single-Table PR 0.3995, BSS +0.0666, ECE **0.0190**, 3 LOC; hosted TabPFN-Rel live **PR 0.3545, BSS +0.0133, ECE 0.0871** (honest negative on default RPI config, 47.2 s) vs 0.4082 offline surrogate. Red-team Leaky-Naive-SQL-Join inflates ROC-AUC to **0.8234** (+0.1281) and PR-AUC to **0.7043** (+0.2869, BSS +0.3246) — excluded from the decision rule, which selects Manual PIT + TabPFN-4 by highest clean PR-AUC. `gex_microstructure` uses documented PIT proxy columns. | [`README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`timing.json`](door-15-tabpfn-rel/results/timing.json) · [`predictions_test.csv`](door-15-tabpfn-rel/results/predictions_test.csv) · [`rel_vs_gbdt.png`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png) |
+| **17** | 2026-12-17 | TBA | [`README`](door-17-upcoming/README.md) · [`OPENING_DAY_PLAYBOOK.md`](door-17-upcoming/OPENING_DAY_PLAYBOOK.md) · reusable `src/data_gate.py`, `src/live_client.py`, `src/plot_template.py` + smoke tests |
+| **22** | 2026-12-22 | TBA | [`README`](door-22-upcoming/README.md) · reusable skeleton + smoke tests · brief inserted from [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md) on opening day |
+| **24** | 2026-12-24 | TBA | [`README`](door-24-upcoming/README.md) · reusable skeleton + smoke tests · brief inserted from [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md) on opening day |
 
-Per-door reproduction commands are in each `README.md`; `--live` regenerates
-the committed numbers (needs Python ≥ 3.10, `tabpfn-client>=0.11.2`,
-`tabpfn-rel[api]>=0.0.6` for Door 15, and `TABPFN_TOKEN` in the gitignored
-repo-root `.env`). `--offline-demo` is the seeded credential-free fallback
-(< 15 s) and writes `results/metrics_offline_demo.json` when live artifacts
-already exist, so it never overwrites live results or charts.
+Each upcoming door already has the same structure as the verified doors: `README.md`, `pyproject.toml`, `src/` (fail-closed data gate, live client wrapper, KC chart template), `tests/test_smoke_skeleton.py`, `data/.gitkeep`, `results/.gitkeep` and `VIDEO_SCRIPT.md`. On opening day the brief is added, the live run is executed, the charts are rendered with `render_kc_chart(...)`, and the status moves to Ready · Verified only after the full verification pass.
 
 ---
 
@@ -111,6 +490,7 @@ flowchart LR
 
     subgraph OUTPUT["4 - KC Orderflow Terminal and Upcoming Doors"]
         UI["kc_echarts_renderer.py<br/>2x Retina PNG + interactive HTML"]
+        REPO["repo_overview_charts.py<br/>3 cross-door scoreboard charts"]
         UP["Doors 17 - 22 - 24<br/>scaffold + prompt template ready"]
     end
 
@@ -131,6 +511,9 @@ flowchart LR
     T8 --> UI
     T10 --> UI
     T15 --> UI
+    UI --> REPO
+    SRC["door-01/03/08/10/15<br/>results/metrics.json"] --> REPO
+    REPO --> UI
     SEC -.-> DOORS
     UI --> UP
 ```
@@ -145,8 +528,7 @@ cd Advent-of-tabpfn-2026-KC
 cp .env.example .env          # optional for --offline-demo; add TABPFN_TOKEN for --live; .env is git-ignored
 ```
 
-Live TabPFN-4 (`tabpfn-client>=0.11.2`; `tabpfn-rel[api]>=0.0.6` for Door 15)
-requires **Python ≥ 3.10**. `--offline-demo` needs no API key.
+Live TabPFN-4 (`tabpfn-client>=0.11.2`; `tabpfn-rel[api]>=0.0.6` for Door 15) requires **Python ≥ 3.10**. `--offline-demo` needs no API key.
 
 ### Option A — uv (recommended)
 
@@ -166,26 +548,40 @@ pip install -r requirements.txt
 python shared/security_scan.py
 ```
 
-PNG chart export uses Playwright (`pip install playwright && playwright install chromium`);
-an installed Google Chrome is detected automatically. Without a browser, render
-interactive HTML only with `python3 shared/kc_echarts_renderer.py --html-only`.
+PNG chart export uses Playwright (`pip install playwright && playwright install chromium`); an installed Google Chrome is detected automatically. Without a browser, render interactive HTML only with `python3 shared/kc_echarts_renderer.py --html-only` (or pass only `out_html` to `render_kc_chart`).
 
-**Live API credentials.** Put your own `TABPFN_TOKEN` (the code also accepts
-`TABPFN_API_KEY` as a fallback) in the gitignored repo-root `.env`. Every door
-loads it with `python-dotenv`, calls `tabpfn_client.set_access_token(...)` and
-fails closed with exit code 2 when the package or credential is missing; it
-never prints or commits the credential and never silently falls back to the
-offline surrogate. The live path uses the hosted API (`model_path="v4_default"`;
-Door 15 also uses hosted `tabpfn-rel`). No local `tabpfn` package or GPU is
-required.
+**Live API credentials.** Put your own `TABPFN_TOKEN` (the code also accepts `TABPFN_API_KEY` as a fallback) in the gitignored repo-root `.env`. Every door loads it with `python-dotenv`, calls `tabpfn_client.set_access_token(...)` and fails closed with exit code 2 when the package or credential is missing; it never prints or commits the credential and never silently falls back to the offline surrogate. The live path uses the hosted API (`model_path="v4_default"`; Door 15 also uses hosted `tabpfn-rel`). No local `tabpfn` package or GPU is required.
 
-### Rebuild the shared assets
+### Rebuild the shared assets and charts
 
 ```bash
-python3 shared/extract_clean_datasets.py      # exports the three Parquet datasets + MANIFEST.json
-python3 shared/kc_echarts_renderer.py         # regenerates shared/sample_kc_chart.png + .html
-python3 shared/security_scan.py               # must print: OK — 0 findings
+python3 shared/extract_clean_datasets.py       # exports the three Parquet datasets + MANIFEST.json
+python3 shared/kc_echarts_renderer.py          # regenerates shared/sample_kc_chart.png + .html
+python3 shared/repo_overview_charts.py         # regenerates the 3 cross-door charts in shared/charts/
+python3 shared/security_scan.py                # must print: OK — 0 findings
 ```
+
+### Run the test suite
+
+```bash
+.venv/bin/python -m pytest -q                  # full suite: 142 tests, including all shared and upcoming-door skeleton tests
+```
+
+---
+
+## Full verified results — live TabPFN-4 API reference table
+
+All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`, `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 142 tests pass. The shared API key ended the session at 657,476 of 5,000,000 credits used (including smoke tests and prototypes).
+
+| Door | Submission (live mode) | Headline official-test-split result | Artifacts |
+| :---: | --- | --- | --- |
+| **01** | Go Big — embargoed context scaling `2k → 74,579` + recency `sample_weight` + session bootstrap + step=15 check + selective prediction | Full context 74,579 rows **PR-AUC 0.5013**, **ROC-AUC 0.5294**, Brier **0.2501**, BSS **+0.0000**, Log-Loss 0.6933, ECE 0.0242 (vs HGB PR 0.4933 / ROC 0.5045; LogReg PR 0.4894 / ROC 0.5053, ECE 0.0241). 10k truncation PR 0.4960, BSS −0.0173, ECE 0.0585; high-vol slice 10k → full: PR **0.4707 → 0.4755**, BSS **−0.0310 → −0.0109**, ECE **0.0945 → 0.0464**. Recency arm (half-life 90 sessions chosen on validation) is neutral on test (Brier +0.00016, BSS −0.00066; CIs include 0) → not promoted. Session-cluster bootstrap full−10k BSS Δ +0.0173 (95% CI 0.0025–0.0312), Brier Δ −0.00435 (CI −0.00782 to −0.00064); disjoint step=15 PR-AUC 0.5079, BSS +0.0021; selective prediction shows no monotonic accuracy edge (honest negative). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
+| **03** | Track B "In the Wild" — fail-closed data gate + 5-round autofit loop + Caruana greedy ensemble + OOS gate + dry-run briefing | Champion **R4 Caruana Greedy Ensemble** (validation-selected weights: `tabpfn4_raw_native` 0.65, `logistic_domain_imputed` 0.20, `lightgbm_domain_native` 0.10, `tabpfn4_domain_native` 0.05; gate R1 and R4 PASS, R2 and R3 FAIL vs R1). Test ROC-AUC **0.6815**, PR-AUC **0.4295**, Brier **0.1668**, BSS **+0.0832**, Log-Loss 0.5107, ECE 0.0404; validation Brier 0.1756 / PR-AUC 0.4599. Latest signal p=0.4166 ≥ 0.1881 → ELEVATED; dry-run audit hash `4c1ae39a…`. Honest limitation: R0 baseline test BSS +0.0876 is marginally higher than R4. | [`README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) |
+| **08** | TabPFN-4 Thinking — pooled multi-context Thinking OFF / ON (`micro`, `mini`; no `medium` due to quota) + validation-derived Adaptive Gate + NaN ablation + cluster bootstrap | Pooled test OFF / ON / Hybrid: Brier **0.3228 / 0.3796 / 0.3228**, BSS **−0.1875 / −0.3963 / −0.1875**, ROC-AUC 0.4220 / 0.3712 / 0.4220, PR-AUC 0.2305 / 0.2165 / 0.2305. Validation-derived gate `enabled_horizons = []` routes 0% (honest negative: ON loses validation on all horizons; micro beats mini by 0.000168 validation Brier; medium quoted 2,966,400 credits > 1,600,000 cap). ON test ΔBrier (OFF−ON): 0dte +0.0064, short_swing +0.0921, swing −0.2863 (drift, not tuned). Ablation: native-26 0.3228, active-13 0.3228, median-imputed 0.3187. Wall-clock in `timing.json`: OFF 2.50 s vs ON micro 77.45 s (43× fit, 31× total); Hybrid 3.85 ms per test tick. | [`README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json) · [`pareto.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) · [`regime_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) |
+| **10** | Predictive Quant Agent — 25-query router (`LOOKUP`/`PREDICTION`/`AMBIGUOUS`/`ADVERSARIAL_LEAKAGE`) + fail-closed preflight + live TabPFN-4 tool + demo CLI | Live 0DTE test (n=225): ROC-AUC **0.4254**, PR-AUC **0.4261**, Brier **0.2874**, BSS **−0.1576**, Log-Loss 0.7727, ECE 0.1751 — below Logistic Regression (ROC 0.4606, Brier 0.2721) and climatology (Brier 0.2483), honest negative. 15/15 context windows clear P ≥ 0.58 (threshold non-discriminating); top **ES 0DTE W4 P = 0.6941** (90% CI 0.4984–0.8898). 25-query self-authored suite: routing 25/25, LOOKUP 6/6, AMBIGUOUS 6/6, adversarial leakage catch **5/5 = 1.00** vs Unchecked Baseline 8/25 routing and 0/5 catch. LOFO top driver `vix` (mean |ΔP| 0.0198). | [`README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json) · [`agent_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) |
+| **15** | TabPFN-Rel — 4-table PIT star schema vs single-table vs manual flattening + GBDT vs Manual PIT + TabPFN-4 vs Leaky-Naive-SQL-Join negative control | Clean arms: Manual PIT + TabPFN-4 **PR-AUC 0.4223** (best clean), ROC-AUC 0.6827, Brier 0.1672, BSS +0.0815, ECE 0.0363; Manual Flattening + GBDT PR 0.4174, ROC **0.6953**, Brier **0.1662**, BSS **+0.0870**, 168 glue LOC; Single-Table PR 0.3995, BSS +0.0666, ECE **0.0190**, 3 LOC; hosted TabPFN-Rel live **PR 0.3545, BSS +0.0133, ECE 0.0871** (honest negative on default RPI config, 47.2 s) vs 0.4082 offline surrogate. Red-team Leaky-Naive-SQL-Join inflates ROC-AUC to **0.8234** (+0.1281) and PR-AUC to **0.7043** (+0.2869, BSS +0.3246) — excluded from the decision rule, which selects Manual PIT + TabPFN-4 by highest clean PR-AUC. `gex_microstructure` uses documented PIT proxy columns. | [`README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`timing.json`](door-15-tabpfn-rel/results/timing.json) · [`predictions_test.csv`](door-15-tabpfn-rel/results/predictions_test.csv) · [`rel_vs_gbdt.png`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png) |
+
+Per-door reproduction commands are in each section above and in each `README.md`; `--live` regenerates the committed numbers (needs Python ≥ 3.10, `tabpfn-client>=0.11.2`, `tabpfn-rel[api]>=0.0.6` for Door 15, and `TABPFN_TOKEN` in the gitignored repo-root `.env`). `--offline-demo` is the seeded credential-free fallback (< 15 s) and writes `results/metrics_offline_demo.json` when live artifacts already exist, so it never overwrites live results or charts.
 
 ---
 
@@ -196,19 +592,24 @@ Advent-of-tabpfn-2026-KC/
 ├── README.md
 ├── .env.example                 # optional placeholders only
 ├── .gitignore                   # secrets, caches, logs, raw data (> 85 MB)
-├── pyproject.toml               # uv / PEP 621 dependencies
+├── pyproject.toml               # uv / PEP 621 dependencies + root pytest config
 ├── requirements.txt             # pip dependencies
 ├── .github/workflows/
 │   └── security-scan.yml        # CI gate: security_scan.py on push/PR to main
 ├── shared/
 │   ├── kc_echarts_renderer.py   # render_kc_chart(...) -> KC Terminal Card PNG + HTML
 │   ├── kc_echarts_theme.js      # KC Orderflow Terminal ECharts theme/tokens/ramps
+│   ├── repo_overview_charts.py  # renders the 3 repository-wide charts from live metrics
 │   ├── CHART_GUIDELINES.md      # binding chart specification for all agents
 │   ├── DOOR_PROMPT_TEMPLATE.md  # prompt template for new doors (17, 22, 24 Dec)
 │   ├── extract_clean_datasets.py# read-only cache scan + Parquet exporter + fallback
 │   ├── security_scan.py         # regex zero-leakage gate
 │   ├── sample_kc_chart.png      # 2× Retina sample (1400×820 px)
 │   ├── sample_kc_chart.html     # interactive sample (KC tooltip)
+│   ├── charts/
+│   │   ├── repo_live_scoreboard_bss.png/.html
+│   │   ├── repo_ranking_snapshot.png/.html
+│   │   └── repo_guardrails_vs_shortcuts.png/.html
 │   ├── vendor/
 │   │   ├── echarts.min.js       # Apache ECharts 5.6.0 (inlined into HTML exports)
 │   │   └── README.md            # version, license, SHA-256
@@ -223,19 +624,29 @@ Advent-of-tabpfn-2026-KC/
 ├── door-08-tabpfn4-thinking/     # Ready · Verified (Live TabPFN-4) — Thinking Pareto + gate
 ├── door-10-best-predictive-agent/# Ready · Verified (Live TabPFN-4) — 25-query router + agent CLI
 ├── door-15-tabpfn-rel/           # Ready · Verified (Live TabPFN-4) — 4-table relational + leaky control
-├── door-17-upcoming/
-├── door-22-upcoming/
-└── door-24-upcoming/
+├── door-17-upcoming/             # scaffold + OPENING_DAY_PLAYBOOK.md + reusable skeleton
+├── door-22-upcoming/             # scaffold + reusable skeleton
+└── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All eight door folders share the same scaffold: `README.md`, `pyproject.toml`,
-`src/__init__.py`, `data/.gitkeep`, `results/.gitkeep`, `VIDEO_SCRIPT.md`. The five verified doors add submission modules under `src/`, tests under `tests/`,
-and committed live results (`results/metrics.json`, `results/*.png`,
-`results/*.html`; Door 08 and Door 15 `results/timing.json`; Door 01
-`results/live_cache.npz` + `results/live_cache_meta.json`; Door 15
-`results/predictions_test.csv` and offline-check `results/metrics_offline_demo.json`
-files). Door 15 additionally commits its generated 4-table schema under
-`data/relational/`.
+All eight door folders share the same scaffold: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/.gitkeep`, `results/.gitkeep`, `VIDEO_SCRIPT.md`. The five verified doors add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; Door 08 and Door 15 `results/timing.json`; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 15 `results/predictions_test.csv` and offline-check `results/metrics_offline_demo.json` files). Door 15 additionally commits its generated 4-table schema under `data/relational/`. The upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
+
+### Chart inventory
+
+Every chart is a deterministic KC Terminal Card (1400×820 PNG + interactive HTML) rendered from committed JSON, never hand-edited:
+
+| Scope | Chart | PNG | Interactive HTML | Source |
+| --- | --- | --- | --- | --- |
+| Repo | Live BSS scoreboard | [`repo_live_scoreboard_bss.png`](shared/charts/repo_live_scoreboard_bss.png) | [`repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) | Five doors' live `metrics.json` |
+| Repo | Ranking snapshot | [`repo_ranking_snapshot.png`](shared/charts/repo_ranking_snapshot.png) | [`repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) | Five doors' live `metrics.json` |
+| Repo | Guardrails vs shortcuts | [`repo_guardrails_vs_shortcuts.png`](shared/charts/repo_guardrails_vs_shortcuts.png) | [`repo_guardrails_vs_shortcuts.html`](shared/charts/repo_guardrails_vs_shortcuts.html) | Door 15 + Door 10 live `metrics.json` |
+| Door 01 | Context scaling | [`scaling_auc_vs_rows.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) | [`scaling_auc_vs_rows.html`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.html) | Door 01 live metrics |
+| Door 01 | Tail calibration reliability | [`tail_calibration_reliability.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) | [`tail_calibration_reliability.html`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.html) | Door 01 live metrics |
+| Door 03 | Autofit progression | [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) | [`autofit_progression.html`](door-03-impress-grandmaster/results/autofit_progression.html) | Door 03 live metrics |
+| Door 08 | Thinking Pareto tradeoff | [`pareto_thinking_tradeoff.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) | [`pareto_thinking_tradeoff.html`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.html) | Door 08 live metrics + timing |
+| Door 08 | Per-horizon thinking delta | [`regime_thinking_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) | [`regime_thinking_delta.html`](door-08-tabpfn4-thinking/results/regime_thinking_delta.html) | Door 08 live metrics + timing |
+| Door 10 | Agent prediction output | [`agent_prediction_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) | [`agent_prediction_output.html`](door-10-best-predictive-agent/results/agent_prediction_output.html) | Door 10 live metrics |
+| Door 15 | Relational comparison | [`rel_vs_flattened_gbdt.png`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png) | [`rel_vs_flattened_gbdt.html`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.html) | Door 15 live metrics |
 
 ---
 
@@ -249,35 +660,22 @@ files). Door 15 additionally commits its generated 4-table schema under
 | `door08_tabpfn4_thinking.parquet` | 08 | 4,344 | 26 | 0.106 MB | 0.510 | 3,042 / 654 / 648 |
 | `door15_rel_vol_regime.parquet` | 15 | 4,164 | 21 | 0.548 MB | 0.254 | 2,915 / 625 / 624 |
 
-All files use Parquet with `zstd` compression and stay well below the 60 MB
-per-dataset budget. Targets, features, missingness and SHA-256 checksums are
-documented per dataset in [`shared/datasets/MANIFEST.json`](shared/datasets/MANIFEST.json).
+All files use Parquet with `zstd` compression and stay well below the 60 MB per-dataset budget. Targets, features, missingness and SHA-256 checksums are documented per dataset in [`shared/datasets/MANIFEST.json`](shared/datasets/MANIFEST.json).
 
 ### How the export works
 
-`shared/extract_clean_datasets.py` scans neighbouring repositories **read-only**:
-it inventories Parquet/DuckDB/snapshot caches, reads the relevant market-data
-sources and never writes to them. The manifest recorded this local scan:
+`shared/extract_clean_datasets.py` scans neighbouring repositories **read-only**: it inventories Parquet/DuckDB/snapshot caches, reads the relevant market-data sources and never writes to them. The manifest recorded this local scan:
 
 - **MDQO_v3_Complete** — 7,955 snapshot Parquet files, 1 DuckDB store, 9 context `.npz` files and 4 compressed minute-bar files; bars and contexts used read-only for Doors 01 and 08.
 - **trading suite v12** — hourly ES/VIX/VIX9D/VIX3M CSVs used read-only for Door 15 (account and ledger tables are not touched).
 - **Data-Warehouse-KC--main** — no local Parquet/DuckDB data cache; `warehouse/oracle_schema.sql` used as a schema reference.
 - **orderflow-terminal** — read-only reference for the KC Orderflow Terminal chart design system; no Parquet/DuckDB caches used for this export.
 
-Anonymization: only derived market features, public instrument symbols
-(`ES`, `SPX`, `SPY`), UTC timestamps and binary labels are exported. Account
-IDs, client/order IDs, hostnames, absolute local paths and credentials never
-enter a dataset.
+Anonymization: only derived market features, public instrument symbols (`ES`, `SPX`, `SPY`), UTC timestamps and binary labels are exported. Account IDs, client/order IDs, hostnames, absolute local paths and credentials never enter a dataset.
 
-Point-in-time policy: features use only data available at or before each
-timestamp, targets use strictly future bars, and missing values remain `NaN`
-(no imputation or zero-filling). Chronological 70/15/15 splits prevent temporal
-leakage.
+Point-in-time policy: features use only data available at or before each timestamp, targets use strictly future bars, and missing values remain `NaN` (no imputation or zero-filling). Chronological 70/15/15 splits prevent temporal leakage.
 
-Fallback: if a local cache is missing (for example on a fresh clone), the
-exporter builds a deterministic, statistically calibrated synthetic dataset
-with the same schema and records `mode: "fallback_synthetic"` in the manifest.
-Test it with:
+Fallback: if a local cache is missing (for example on a fresh clone), the exporter builds a deterministic, statistically calibrated synthetic dataset with the same schema and records `mode: "fallback_synthetic"` in the manifest. Test it with:
 
 ```bash
 python3 shared/extract_clean_datasets.py --force-fallback --out-dir ./kc_fallback
@@ -285,11 +683,11 @@ python3 shared/extract_clean_datasets.py --force-fallback --out-dir ./kc_fallbac
 
 ### KC Orderflow Terminal ECharts design system
 
-All charts in this repository use **Apache ECharts 5.6+** (vendored at
-`shared/vendor/echarts.min.js`) and are rendered through
-`render_kc_chart(...)` in [`shared/kc_echarts_renderer.py`](shared/kc_echarts_renderer.py).
-Matplotlib/Seaborn is no longer used. The binding specification is
-[`shared/CHART_GUIDELINES.md`](shared/CHART_GUIDELINES.md).
+All charts in this repository use **Apache ECharts 5.6+** (vendored at `shared/vendor/echarts.min.js`) and are rendered through `render_kc_chart(...)` in [`shared/kc_echarts_renderer.py`](shared/kc_echarts_renderer.py). Matplotlib/Seaborn is no longer used. The binding specification is [`shared/CHART_GUIDELINES.md`](shared/CHART_GUIDELINES.md).
+
+![KC Orderflow Terminal sample chart](shared/sample_kc_chart.png)
+
+*Design reference — a sample KC Terminal Card rendered from the real Door 15 dataset. Not a benchmark result; open [`shared/sample_kc_chart.html`](shared/sample_kc_chart.html) for the interactive tooltip.*
 
 | Token | Hex | Typical use |
 | --- | --- | --- |
@@ -309,20 +707,11 @@ Matplotlib/Seaborn is no longer used. The binding specification is
 
 **Every chart is a KC Terminal Card:**
 
-1. **Top header** — uppercase title with `letter-spacing: .08em`, metric
-   subtitle, right-aligned `KRUPP CAPITAL · ADVENT OF TABPFN-4`.
-2. **ECharts canvas** — Orderflow Terminal axes (monospace `9px` labels,
-   `animation: false`), grid, colour ramps (`divergingRamp`, `cyanRamp`,
-   `surfaceCyanRamp`, `ivRamp`) and gold dashed markLine thresholds.
-3. **Bottom legend & footer bar** directly under the chart —
-   `border-top: 1px solid #16242e`, `background: #0e1820` — with colour
-   swatches/line indicators for every series, a one-sentence **Takeaway** and
-   right-aligned provenance **`source · rows · metric`**.
+1. **Top header** — uppercase title with `letter-spacing: .08em`, metric subtitle, right-aligned `KRUPP CAPITAL · ADVENT OF TABPFN-4`.
+2. **ECharts canvas** — Orderflow Terminal axes (monospace `9px` labels, `animation: false`), grid, colour ramps (`divergingRamp`, `cyanRamp`, `surfaceCyanRamp`, `ivRamp`) and gold dashed markLine thresholds.
+3. **Bottom legend & footer bar** directly under the chart — `border-top: 1px solid #16242e`, `background: #0e1820` — with colour swatches/line indicators for every series, a one-sentence **Takeaway** and right-aligned provenance **`source · rows · metric`**.
 
-Every export produces a **deterministic 2× Retina PNG** (default 700×410 CSS →
-1400×820 px) for README embedding and an **interactive, self-contained HTML**
-file with the KC tooltip `rgba(6,12,17,0.95)`. Same inputs → byte-identical
-outputs.
+Every export produces a **deterministic 2× Retina PNG** (default 700×410 CSS → 1400×820 px) for README embedding and an **interactive, self-contained HTML** file with the KC tooltip `rgba(6,12,17,0.95)`. Same inputs → byte-identical outputs.
 
 ```python
 from shared.kc_echarts_renderer import render_kc_chart
@@ -340,11 +729,7 @@ render_kc_chart(
 )
 ```
 
-Colour semantics: `#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055`
-baseline loss/tail risk, `#d4af37` thresholds/cumulative. See
-[`shared/CHART_GUIDELINES.md`](shared/CHART_GUIDELINES.md) for the full call
-signature, legend rules, templates and checklist. New doors start from
-[`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
+Colour semantics: `#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055` baseline loss/tail risk, `#d4af37` thresholds/cumulative. See [`shared/CHART_GUIDELINES.md`](shared/CHART_GUIDELINES.md) for the full call signature, legend rules, templates and checklist. New doors start from [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md).
 
 ---
 
@@ -389,21 +774,17 @@ This is a public repository. Treat every commit as public disclosure.
   - internal/private IPv4 addresses and banned infrastructure subnets,
   - files larger than 85 MB.
 - **GitHub Actions CI gate** — [`.github/workflows/security-scan.yml`](.github/workflows/security-scan.yml) runs `python3 shared/security_scan.py` on every `push` and `pull_request` to `main`; any finding fails the build immediately.
+- **Adversarial testing inside the doors** — Door 15's leaky negative-control join and Door 10's `ADVERSARIAL_LEAKAGE` suite make the leakage risk measurable and testable instead of hypothetical.
 
 ```bash
 python3 shared/security_scan.py            # scan what would be committed
 python3 shared/security_scan.py --all      # scan the whole working tree
 ```
 
-The scanner never prints full secret values; findings are masked and return a
-non-zero exit code. The repository is expected to report `0 findings`.
+The scanner never prints full secret values; findings are masked and return a non-zero exit code. The repository is expected to report `0 findings`.
 
 ---
 
 ## Disclaimer
 
-This repository is an independent research and education project by Krupp
-Capital. It is not affiliated with Prior Labs (the developer of TabPFN). All
-datasets are derived, anonymized research samples; nothing here is investment
-advice or a solicitation to trade. Do not redistribute raw exchange data or
-third-party credentials.
+This repository is an independent research and education project by Krupp Capital. It is not affiliated with Prior Labs (the developer of TabPFN). All datasets are derived, anonymized research samples; nothing here is investment advice or a solicitation to trade. Do not redistribute raw exchange data or third-party credentials.
