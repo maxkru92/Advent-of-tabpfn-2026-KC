@@ -1,0 +1,23 @@
+[project]
+name = "door-24-upcoming"
+version = "0.1.0"
+description = "Advent of TabPFN-4 2026 — Door 24 (upcoming, opens 2026-12-24)"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=15.0",
+]
+
+[project.optional-dependencies]
+# Charts: the KC Orderflow Terminal renderer needs Playwright for PNG export.
+charts = ["playwright>=1.40"]
+# Install TabPFN-4 per its official instructions when the door needs inference.
+tabpfn = ["tabpfn"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

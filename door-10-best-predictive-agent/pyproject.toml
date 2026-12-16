@@ -1,0 +1,23 @@
+[project]
+name = "door-10-best-predictive-agent"
+version = "0.1.0"
+description = "Advent of TabPFN-4 2026 — Door 10: Best Predictive Agent"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=15.0",
+]
+
+[project.optional-dependencies]
+# Charts: the KC Orderflow Terminal renderer needs Playwright for PNG export.
+charts = ["playwright>=1.40"]
+# Install TabPFN-4 per its official instructions when the door needs inference.
+tabpfn = ["tabpfn"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

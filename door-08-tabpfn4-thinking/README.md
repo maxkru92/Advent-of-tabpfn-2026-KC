@@ -1,9 +1,12 @@
 # Door 08 — TabPFN-4 Thinking
 
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 08 of 8 · Status: **Open** · Deadline: **2026-12-29**
+
 | | |
 | --- | --- |
-| **Deadline** | 2026-12-29 (29 December 2026) |
 | **Status** | Open — scaffold ready, submission code pending |
+| **Opens** | Open now (scaffold published) |
+| **Deadline** | 2026-12-29 (29 December 2026) |
 | **Dataset** | [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) |
 | **Task** | Binary classification across nine in-context market windows |
 | **Primary metrics** | ROC-AUC, Brier score, log loss (per context + macro mean) |
@@ -57,17 +60,77 @@ features = [c for c in df.columns if c not in {"context", "symbol", "horizon", "
 3. Ablate feature groups (`rough_vol_macro`, `microstructure`, `session_horizon`).
 4. Report calibration (Brier, reliability diagram) for every context, not only pooled metrics.
 
+## Setup
+
+Run from the repository root:
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate   # Python >= 3.9
+pip install -r requirements.txt                       # numpy, pandas, pyarrow, playwright
+pip install playwright && playwright install chromium # optional: only for PNG chart export (Google Chrome is auto-detected)
+pip install tabpfn                                    # official TabPFN-4 instructions, if model inference is needed
+```
+
+Rebuild shared assets (already committed; only needed after changes):
+
+```bash
+python3 shared/extract_clean_datasets.py   # shared/datasets/*.parquet + MANIFEST.json
+python3 shared/security_scan.py            # zero-leakage gate -> OK — 0 findings
+```
+
+Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code goes into [`src/`](src/__init__.py).
+
+## Charts
+
+All charts in this door use the **Krupp Capital Orderflow Terminal** ECharts 5.6+ design — no Matplotlib/Seaborn.
+
+- **Renderer:** [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) — call `render_kc_chart(option, *, title, subtitle, takeaway, source, rows, metric, out_png, out_html, legend=None)`. It wraps the option in a KC Terminal Card (top header with `KRUPP CAPITAL · ADVENT OF TABPFN-4`, ECharts canvas, mandatory bottom legend + takeaway + provenance) and exports a deterministic 2× Retina PNG plus an interactive HTML file (tooltip `rgba(6,12,17,0.95)`).
+- **Binding spec:** [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) — tokens, axis/tooltip styling, color semantics (`#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055` baseline loss/tail risk, `#d4af37` thresholds/cumulative), legend and provenance rules.
+- **Reference:** [`../shared/sample_kc_chart.png`](../shared/sample_kc_chart.png) · [`../shared/sample_kc_chart.html`](../shared/sample_kc_chart.html)
+
+```python
+from shared.kc_echarts_renderer import render_kc_chart
+
+render_kc_chart(
+    option,
+    title="Door 08 · Context benchmark",
+    subtitle="Brier score by context · official test split (9 contexts)",
+    takeaway="<one-sentence core message>",
+    source="shared/datasets/door08_tabpfn4_thinking.parquet",
+    rows=4344,
+    metric="Brier score (test, macro mean)",
+    out_png="door-08-tabpfn4-thinking/results/context_benchmark.png",
+    out_html="door-08-tabpfn4-thinking/results/context_benchmark.html",
+)
+```
+
+**Results placeholder:** `results/*.png` — until results exist, `results/` contains only `.gitkeep`. Every chart is committed as a deterministic 2× Retina PNG (default 700×410 CSS → 1400×820 px) named `results/*.png`, paired with `results/*.html` and embedded in this README.
+
 ## Submission layout
 
 ```text
 door-08-tabpfn4-thinking/
-├── README.md
-├── submission/            # reproducible notebook/script
-└── results/               # metrics.json + benchmark.png
+├── README.md          # brief, setup, charts, protocol
+├── pyproject.toml     # door package metadata
+├── src/__init__.py    # submission code lives in src/
+├── data/.gitkeep      # local scratch only — raw data is never committed
+├── results/.gitkeep   # metrics.json, results/*.png, results/*.html
+└── VIDEO_SCRIPT.md    # 60-second demo script
 ```
 
-Checklist: official split only, fixed seeds, baseline included, charts via
-`kc_plot_theme`, `python3 shared/security_scan.py` → `0 findings`.
+Checklist before opening a pull request:
+
+- [ ] Reproducible code in `src/` with fixed seeds and documented runtime
+- [ ] Metrics only from the official `split` (per context + macro mean)
+- [ ] At least one baseline and calibration metrics (Brier, log loss, reliability) reported
+- [ ] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded in this README
+- [ ] `VIDEO_SCRIPT.md` finalized and consistent with the reported numbers
+- [ ] `python3 shared/security_scan.py` prints `OK — 0 findings`
+- [ ] No raw caches, credentials, tokens or absolute local paths committed
+
+## Video script
+
+[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 60-second demo script (hook, dataset, method, result, takeaway); fill in the final numbers once results exist.
 
 **Status note:** Dataset and brief are ready. Submission code and results are
 not yet present in this folder.

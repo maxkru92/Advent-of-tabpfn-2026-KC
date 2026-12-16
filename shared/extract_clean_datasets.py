@@ -837,14 +837,16 @@ def _describe_dataset(
     }
 
 
-def _build_provenance(mode: str, sources: List[Dict[str, Any]], transformations: str, fallback: Dict[str, Any]) -> Dict[str, Any]:
-    if mode == "local_cache":
-        return {
-            "mode": "local_cache",
-            "read_only_sources": True,
-            "sources": sources,
-            "transformations": transformations,
-        }
+def _provenance_local(sources: List[Dict[str, Any]], transformations: str) -> Dict[str, Any]:
+    return {
+        "mode": "local_cache",
+        "read_only_sources": True,
+        "sources": sources,
+        "transformations": transformations,
+    }
+
+
+def _provenance_fallback(calibration: Dict[str, Any]) -> Dict[str, Any]:
     return {
         "mode": "fallback_synthetic",
         "read_only_sources": True,
@@ -854,8 +856,135 @@ def _build_provenance(mode: str, sources: List[Dict[str, Any]], transformations:
                 "kind": "deterministic_seeded_generator",
             }
         ],
-        "calibration": fallback,
+        "calibration": calibration,
     }
+
+
+def _build_door01_provenance(
+    use_cache: bool,
+    rows_es: int = 0,
+    rows_vix: int = 0,
+    rows_spx: int = 0,
+) -> Dict[str, Any]:
+    if not use_cache:
+        return _provenance_fallback(
+            {
+                "seed": SEED + 1,
+                "sessions": 280,
+                "bars_per_session": 390,
+                "model": "GARCH(1,1)-style per-minute returns with Student-t(5) shocks, U-shaped intraday vol, EWMA-driven VIX and noisy ES/SPX basis",
+                "reference_statistics": "minute sigma 0.055%, hourly VIX range 9-65, ES level ~6800",
+            }
+        )
+    return _provenance_local(
+        [
+            {
+                "repository": "MDQO_v3_Complete",
+                "path": "data/pfn_context/bars_ES.jsonl.gz",
+                "rows_read": int(rows_es),
+                "detail": "ES 1-minute bars, RTH filter 570-959 ET minutes",
+            },
+            {
+                "repository": "MDQO_v3_Complete",
+                "path": "data/pfn_context/bars_VIX.jsonl.gz",
+                "rows_read": int(rows_vix),
+                "detail": "VIX close aligned backward via as-of join (max staleness 30 min)",
+            },
+            {
+                "repository": "MDQO_v3_Complete",
+                "path": "data/pfn_context/bars_SPX.jsonl.gz",
+                "rows_read": int(rows_spx),
+                "detail": "SPX cash close aligned backward via as-of join (max staleness 5 min) for basis feature",
+            },
+        ],
+        "RTH rows (minute_et 570-959) with complete forward label; log returns per session; rolling volatility, volume z-score, SMA gaps, VIX level/changes, ES-SPX basis; chronological split by session date.",
+    )
+
+
+def _build_door08_provenance(
+    use_cache: bool,
+    row_counts: Optional[Dict[str, Tuple[int, int]]] = None,
+) -> Dict[str, Any]:
+    if not use_cache:
+        return _provenance_fallback(
+            {
+                "seed": SEED + 2,
+                "contexts": DOOR08_CONTEXTS,
+                "rows_per_context": DOOR08_FALLBACK_ROWS,
+                "model": "Calibrated normal/lognormal marginals matching source means/stds; same missingness mask (12 features fully NaN, us10y ~2% non-null); synthetic signal from rv_5m, vix and avwap_dist_pct.",
+            }
+        )
+    sources: List[Dict[str, Any]] = []
+    counts = row_counts or {}
+    for context_id in DOOR08_CONTEXTS:
+        if context_id in counts:
+            rows, features = counts[context_id]
+            sources.append(
+                {
+                    "repository": "MDQO_v3_Complete",
+                    "path": "data/pfn_context/context_%s.npz" % context_id,
+                    "rows_read": int(rows),
+                    "features": int(features),
+                }
+            )
+    sources.append(
+        {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/manifest.json",
+            "detail": "Feature order, context list and PIT-only missingness contract",
+        }
+    )
+    return _provenance_local(
+        sources,
+        "Stacked 9 context matrices (ES/SPX/SPY x 0dte/swing_short/swing) with canonical 26-feature order; binary context labels preserved; row order kept chronological per context; NaN features preserved.",
+    )
+
+
+def _build_door15_provenance(
+    use_cache: bool,
+    gex_rel: str = "",
+    row_counts: Optional[Dict[str, int]] = None,
+) -> Dict[str, Any]:
+    if not use_cache:
+        return _provenance_fallback(
+            {
+                "seed": SEED + 3,
+                "business_days": 600,
+                "hours_per_day": 8,
+                "model": "GARCH(1,1) hourly returns with Student-t(5) shocks; EWMA-driven VIX with noisy VIX9D/VIX3M term structure",
+                "reference_statistics": "hourly sigma ~0.22%, VIX range 9-70, ES level ~5200",
+            }
+        )
+    counts = row_counts or {}
+    return _provenance_local(
+        [
+            {
+                "repository": "trading suite v12",
+                "path": gex_rel + "/hourly-es_future.csv",
+                "rows_read": int(counts.get("es", 0)),
+                "detail": "Hourly ES futures OHLCV",
+            },
+            {
+                "repository": "trading suite v12",
+                "path": gex_rel + "/hourly-vix.csv",
+                "rows_read": int(counts.get("vix", 0)),
+                "detail": "Hourly VIX close, joined as-of backward (max staleness 90 min)",
+            },
+            {
+                "repository": "trading suite v12",
+                "path": gex_rel + "/hourly-vix9d.csv",
+                "rows_read": int(counts.get("vix9d", 0)),
+                "detail": "Hourly VIX9D close, joined as-of backward (max staleness 90 min)",
+            },
+            {
+                "repository": "trading suite v12",
+                "path": gex_rel + "/hourly-vix3m.csv",
+                "rows_read": int(counts.get("vix3m", 0)),
+                "detail": "Hourly VIX3M close, joined as-of backward (max staleness 90 min)",
+            },
+        ],
+        "Filtered to hours with complete VIX/VIX9D/VIX3M term structure and a valid forward label; ES hourly returns, realized volatility, volume z-score, VIX term-structure slopes, contango, VIX z-score and IV/RV ratio; chronological split by timestamp.",
+    )
 
 
 def export_all(
@@ -885,47 +1014,12 @@ def export_all(
         bars_vix = _load_jsonl_gz(bars_dir / "bars_VIX.jsonl.gz")
         bars_spx = _load_jsonl_gz(bars_dir / "bars_SPX.jsonl.gz")
         frame = _build_door01_frame(bars_es, bars_vix, bars_spx)
-        provenance = _build_provenance(
-            "local_cache",
-            [
-                {
-                    "repository": "MDQO_v3_Complete",
-                    "path": "data/pfn_context/bars_ES.jsonl.gz",
-                    "rows_read": int(len(bars_es)),
-                    "detail": "ES 1-minute bars, RTH filter 570-959 ET minutes",
-                },
-                {
-                    "repository": "MDQO_v3_Complete",
-                    "path": "data/pfn_context/bars_VIX.jsonl.gz",
-                    "rows_read": int(len(bars_vix)),
-                    "detail": "VIX close aligned backward via as-of join (max staleness 30 min)",
-                },
-                {
-                    "repository": "MDQO_v3_Complete",
-                    "path": "data/pfn_context/bars_SPX.jsonl.gz",
-                    "rows_read": int(len(bars_spx)),
-                    "detail": "SPX cash close aligned backward via as-of join (max staleness 5 min) for basis feature",
-                },
-            ],
-            "RTH rows (minute_et 570-959) with complete forward label; log returns per session; rolling volatility, volume z-score, SMA gaps, VIX level/changes, ES-SPX basis; chronological split by session date.",
-            {},
-        )
+        provenance = _build_door01_provenance(True, len(bars_es), len(bars_vix), len(bars_spx))
         notes = "Real local cache export. Label uses the close 15 bars ahead within the same session; the last 15 bars of each session have no label and are dropped."
     else:
         bars_es, bars_vix, bars_spx = _make_fallback_door01_bars(SEED + 1)
         frame = _build_door01_frame(bars_es, bars_vix, bars_spx)
-        provenance = _build_provenance(
-            "fallback_synthetic",
-            [],
-            "",
-            {
-                "seed": SEED + 1,
-                "sessions": 280,
-                "bars_per_session": 390,
-                "model": "GARCH(1,1)-style per-minute returns with Student-t(5) shocks, U-shaped intraday vol, EWMA-driven VIX and noisy ES/SPX basis",
-                "reference_statistics": "minute sigma 0.055%, hourly VIX range 9-65, ES level ~6800",
-            },
-        )
+        provenance = _build_door01_provenance(False)
         notes = "Deterministic synthetic fallback (real MDQO bars cache not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
     path01 = out_dir / "door01_go_big.parquet"
     _write_parquet(frame, path01, "door01_go_big")
@@ -946,7 +1040,6 @@ def export_all(
     )
 
     # ------------------------------ Door 08 ------------------------------
-    door08_sources = []
     if not force_fallback and bars_dir is not None:
         context_files = sorted(bars_dir.glob("context_*.npz"))
         if len(context_files) == len(DOOR08_CONTEXTS) and (bars_dir / "manifest.json").is_file():
@@ -960,29 +1053,12 @@ def export_all(
         if feature_names != DOOR08_FEATURES:
             raise ValueError("Source feature order differs from canonical DOOR08_FEATURES")
         frame08 = _build_door08_frame(arrays, feature_names)
-        for context_id in DOOR08_CONTEXTS:
-            if context_id in arrays:
-                door08_sources.append(
-                    {
-                        "repository": "MDQO_v3_Complete",
-                        "path": "data/pfn_context/context_%s.npz" % context_id,
-                        "rows_read": int(arrays[context_id][0].shape[0]),
-                        "features": int(arrays[context_id][0].shape[1]),
-                    }
-                )
-        door08_sources.append(
-            {
-                "repository": "MDQO_v3_Complete",
-                "path": "data/pfn_context/manifest.json",
-                "detail": "Feature order, context list and PIT-only missingness contract",
-            }
-        )
-        provenance08 = _build_provenance(
-            "local_cache",
-            door08_sources,
-            "Stacked 9 context matrices (ES/SPX/SPY x 0dte/swing_short/swing) with canonical 26-feature order; binary context labels preserved; row order kept chronological per context; NaN features preserved.",
-            {},
-        )
+        door08_counts = {
+            context_id: (int(arrays[context_id][0].shape[0]), int(arrays[context_id][0].shape[1]))
+            for context_id in DOOR08_CONTEXTS
+            if context_id in arrays
+        }
+        provenance08 = _build_door08_provenance(True, door08_counts)
         notes08 = (
             "Real local cache export. The source manifest follows the PIT_ONLY_NO_LOOK_AHEAD law: 12 option-surface "
             "features are fully missing and us10y is present in ~2% of rows; NaN values are intentionally kept."
@@ -990,17 +1066,7 @@ def export_all(
     else:
         arrays = _make_fallback_door08_arrays(SEED + 2)
         frame08 = _build_door08_frame(arrays, DOOR08_FEATURES)
-        provenance08 = _build_provenance(
-            "fallback_synthetic",
-            [],
-            "",
-            {
-                "seed": SEED + 2,
-                "contexts": DOOR08_CONTEXTS,
-                "rows_per_context": DOOR08_FALLBACK_ROWS,
-                "model": "Calibrated normal/lognormal marginals matching source means/stds; same missingness mask (12 features fully NaN, us10y ~2% non-null); synthetic signal from rv_5m, vix and avwap_dist_pct.",
-            },
-        )
+        provenance08 = _build_door08_provenance(False)
         notes08 = "Deterministic synthetic fallback (real MDQO pfn_context cache not found or --force-fallback was set). Same schema and missingness contract as the local-cache export."
     path08 = out_dir / "door08_tabpfn4_thinking.parquet"
     _write_parquet(frame08, path08, "door08_tabpfn4_thinking")
@@ -1031,53 +1097,13 @@ def export_all(
         vix3m = _load_hourly_csv(gex_dir / "hourly-vix3m.csv")
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
         gex_rel = gex_dir.relative_to(workspace_root).as_posix()
-        provenance15 = _build_provenance(
-            "local_cache",
-            [
-                {
-                    "repository": "trading suite v12",
-                    "path": gex_rel + "/hourly-es_future.csv",
-                    "rows_read": int(len(es)),
-                    "detail": "Hourly ES futures OHLCV",
-                },
-                {
-                    "repository": "trading suite v12",
-                    "path": gex_rel + "/hourly-vix.csv",
-                    "rows_read": int(len(vix)),
-                    "detail": "Hourly VIX close, joined as-of backward (max staleness 90 min)",
-                },
-                {
-                    "repository": "trading suite v12",
-                    "path": gex_rel + "/hourly-vix9d.csv",
-                    "rows_read": int(len(vix9d)),
-                    "detail": "Hourly VIX9D close, joined as-of backward (max staleness 90 min)",
-                },
-                {
-                    "repository": "trading suite v12",
-                    "path": gex_rel + "/hourly-vix3m.csv",
-                    "rows_read": int(len(vix3m)),
-                    "detail": "Hourly VIX3M close, joined as-of backward (max staleness 90 min)",
-                },
-            ],
-            "Filtered to hours with complete VIX/VIX9D/VIX3M term structure and a valid forward label; ES hourly returns, realized volatility, volume z-score, VIX term-structure slopes, contango, VIX z-score and IV/RV ratio; chronological split by timestamp.",
-            {},
-        )
+        door15_counts = {"es": len(es), "vix": len(vix), "vix9d": len(vix9d), "vix3m": len(vix3m)}
+        provenance15 = _build_door15_provenance(True, gex_rel, door15_counts)
         notes15 = "Real local cache export. Only market OHLCV/volatility CSVs are read; account/ledger tables are not used."
     else:
         es, vix, vix9d, vix3m = _make_fallback_door15_sources(SEED + 3)
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
-        provenance15 = _build_provenance(
-            "fallback_synthetic",
-            [],
-            "",
-            {
-                "seed": SEED + 3,
-                "business_days": 600,
-                "hours_per_day": 8,
-                "model": "GARCH(1,1) hourly returns with Student-t(5) shocks; EWMA-driven VIX with noisy VIX9D/VIX3M term structure",
-                "reference_statistics": "hourly sigma ~0.22%, VIX range 9-70, ES level ~5200",
-            },
-        )
+        provenance15 = _build_door15_provenance(False)
         notes15 = "Deterministic synthetic fallback (real trading-suite-v12 GEX CSVs not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
     path15 = out_dir / "door15_rel_vol_regime.parquet"
     _write_parquet(frame15, path15, "door15_rel_vol_regime")
