@@ -77,14 +77,21 @@ render_kc_chart(
 
 ## Submission layout
 
+Reusable opening-day routine and skeleton contract: see [`../door-17-upcoming/OPENING_DAY_PLAYBOOK.md`](../door-17-upcoming/OPENING_DAY_PLAYBOOK.md).
+
 ```text
 door-24-upcoming/
-├── README.md          # brief, setup, charts, protocol
-├── pyproject.toml     # door package metadata
-├── src/__init__.py    # submission code lives in src/
-├── data/.gitkeep      # local scratch only — raw data is never committed
-├── results/.gitkeep   # metrics.json, results/*.png, results/*.html
-└── VIDEO_SCRIPT.md    # 60-second demo script
+├── README.md              # brief, setup, charts, protocol
+├── pyproject.toml         # door package metadata
+├── src/
+│   ├── __init__.py
+│   ├── data_gate.py       # reusable fail-closed schema / split / leakage gate
+│   ├── live_client.py     # fail-closed live TabPFN-4 + --offline-demo fallback
+│   └── plot_template.py   # KC ECharts template via shared/kc_echarts_renderer.py
+├── tests/test_smoke_skeleton.py # split, leakage, schema and skeleton checks
+├── data/.gitkeep          # local scratch only — raw data is never committed
+├── results/.gitkeep       # metrics.json, results/*.png, results/*.html
+└── VIDEO_SCRIPT.md        # 60-second demo script
 ```
 
 ## Opening-day checklist
@@ -93,7 +100,8 @@ door-24-upcoming/
 - [ ] Rename the folder/package if the final track slug is known; update the root `README.md` door row (Status Open, opens/deadline, dataset)
 - [ ] Document the official dataset (splits, schema, provenance) in `shared/datasets/MANIFEST.json`
 - [ ] Update [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) with the final scenes and numbers
-- [ ] Reproducible code in `src/` with fixed seeds, at least one naive baseline and one calibration metric
+- [ ] Reproducible code in `src/` with fixed seeds, at least one naive baseline, one GBDT baseline and a calibration metric (Brier/BSS/ECE)
+- [ ] Reusable skeleton gates pass: `pytest door-24-upcoming/tests -q` and `data_gate.py --validate <dataset_id>`
 - [ ] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded in this README
 - [ ] `python3 shared/security_scan.py` prints `OK — 0 findings`
 - [ ] No raw caches, credentials, tokens or absolute local paths committed

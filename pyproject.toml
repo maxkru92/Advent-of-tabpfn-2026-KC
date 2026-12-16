@@ -25,3 +25,7 @@ tabpfn = ["tabpfn-client>=0.11.2", "tabpfn-rel[api]>=0.0.6", "python-dotenv>=1.0
 
 [tool.uv]
 package = false
+
+[tool.pytest.ini_options]
+# Door tests share the required basename test_smoke_skeleton.py across upcoming folders.
+addopts = "--import-mode=importlib"
