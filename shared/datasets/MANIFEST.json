@@ -1,0 +1,517 @@
+{
+  "manifest_version": "1.0.0",
+  "pipeline": "shared/extract_clean_datasets.py",
+  "seed": 20261216,
+  "compression": "zstd",
+  "max_dataset_size_mb": 60,
+  "anonymization": "Only derived market features, public instrument symbols (ES/SPX/SPY), timestamps and binary labels are exported. Account IDs, order/fill IDs, client identifiers, hostnames, absolute local paths and credentials are never written.",
+  "point_in_time_policy": "Features use only information available at or before each timestamp; targets use strictly future bars; missing values remain NaN (no imputation, no zero-filling).",
+  "local_cache_scan": {
+    "mode": "read_only",
+    "repositories": [
+      {
+        "repository": "Data-Warehouse-KC--main",
+        "present": true,
+        "parquet_files": 0,
+        "duckdb_files": 0,
+        "schema_reference": "warehouse/oracle_schema.sql",
+        "used_for_export": false,
+        "note": "Schema contract reviewed; no local parquet/duckdb data cache found in scanned folders."
+      },
+      {
+        "repository": "MDQO_v3_Complete",
+        "present": true,
+        "parquet_files": 7955,
+        "duckdb_files": 1,
+        "npz_contexts": 9,
+        "compressed_bars": 4,
+        "used_for_export": true,
+        "note": "Snapshot parquet files (payload JSON) inventoried; bars_*.jsonl.gz and context_*.npz used read-only for Doors 01 and 08."
+      },
+      {
+        "repository": "trading suite v12",
+        "present": true,
+        "gex_csv_files": 10,
+        "used_for_export": true,
+        "note": "Hourly ES/VIX/VIX9D/VIX3M CSVs used read-only for Door 15; account/ledger files are not touched."
+      },
+      {
+        "repository": "orderflow-terminal",
+        "present": true,
+        "parquet_files": 0,
+        "duckdb_files": 0,
+        "used_for_export": false,
+        "note": "Scanned read-only for parquet/duckdb caches; none used for the current export."
+      }
+    ],
+    "summary": {
+      "parquet_files_seen": 7955,
+      "duckdb_files_seen": 1,
+      "npz_contexts_seen": 9
+    }
+  },
+  "datasets": [
+    {
+      "id": "door01_go_big",
+      "door": "door-01-go-big-tabpfn4",
+      "file": "door01_go_big.parquet",
+      "title": "Go Big TabPFN-4: ES intraday market-state panel",
+      "mode": "local_cache",
+      "rows": 107969,
+      "feature_count": 20,
+      "features": [
+        "ret_1m",
+        "ret_5m",
+        "ret_15m",
+        "ret_30m",
+        "ret_60m",
+        "rv_5m",
+        "rv_15m",
+        "rv_60m",
+        "range_pct",
+        "close_loc",
+        "log_volume",
+        "volume_z_60",
+        "sma_gap_15",
+        "sma_gap_60",
+        "vix_level",
+        "vix_chg_15m",
+        "vix_chg_60m",
+        "spx_basis_pct",
+        "minute_et",
+        "dow"
+      ],
+      "meta_columns": [
+        "ts_utc",
+        "symbol"
+      ],
+      "target": {
+        "name": "target",
+        "type": "binary",
+        "positive_rate": 0.496726,
+        "definition": "target = 1 if the ES close 15 bars ahead within the same RTH session is greater than the current close, else 0."
+      },
+      "split": {
+        "policy": "Chronological 70/15/15 split on unique ET session dates (train earliest, test latest).",
+        "counts": {
+          "train": 74969,
+          "validation": 16200,
+          "test": 16800
+        }
+      },
+      "missing_policy": "NaN values are preserved as-is (no imputation); features are strictly point-in-time and missing data stays missing.",
+      "missing_fraction_by_feature": {
+        "ret_1m": 0.0,
+        "ret_5m": 0.0,
+        "ret_15m": 0.0,
+        "ret_30m": 0.0,
+        "ret_60m": 0.0,
+        "rv_5m": 0.0,
+        "rv_15m": 0.0,
+        "rv_60m": 0.0,
+        "range_pct": 0.0,
+        "close_loc": 0.000148,
+        "log_volume": 0.0,
+        "volume_z_60": 0.0,
+        "sma_gap_15": 0.0,
+        "sma_gap_60": 0.0,
+        "vix_level": 0.00426,
+        "vix_chg_15m": 0.008864,
+        "vix_chg_60m": 0.008947,
+        "spx_basis_pct": 0.015579,
+        "minute_et": 0.0,
+        "dow": 0.0
+      },
+      "provenance": {
+        "mode": "local_cache",
+        "read_only_sources": true,
+        "sources": [
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/bars_ES.jsonl.gz",
+            "rows_read": 386817,
+            "detail": "ES 1-minute bars, RTH filter 570-959 ET minutes"
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/bars_VIX.jsonl.gz",
+            "rows_read": 181075,
+            "detail": "VIX close aligned backward via as-of join (max staleness 30 min)"
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/bars_SPX.jsonl.gz",
+            "rows_read": 107276,
+            "detail": "SPX cash close aligned backward via as-of join (max staleness 5 min) for basis feature"
+          }
+        ],
+        "transformations": "RTH rows (minute_et 570-959) with complete forward label; log returns per session; rolling volatility, volume z-score, SMA gaps, VIX level/changes, ES-SPX basis; chronological split by session date."
+      },
+      "notes": "Real local cache export. Label uses the close 15 bars ahead within the same session; the last 15 bars of each session have no label and are dropped.",
+      "parquet": {
+        "compression": "zstd",
+        "bytes": 13792996,
+        "size_mb": 13.154,
+        "sha256": "e8c4a6da2636d29893de4472a8a6607b37a34e933d5bfb56a0e0c8973f4a9ef0",
+        "schema": {
+          "ts_utc": "datetime64[ns, UTC]",
+          "symbol": "object",
+          "ret_1m": "float64",
+          "ret_5m": "float64",
+          "ret_15m": "float64",
+          "ret_30m": "float64",
+          "ret_60m": "float64",
+          "rv_5m": "float64",
+          "rv_15m": "float64",
+          "rv_60m": "float64",
+          "range_pct": "float64",
+          "close_loc": "float64",
+          "log_volume": "float64",
+          "volume_z_60": "float64",
+          "sma_gap_15": "float64",
+          "sma_gap_60": "float64",
+          "vix_level": "float64",
+          "vix_chg_15m": "float64",
+          "vix_chg_60m": "float64",
+          "spx_basis_pct": "float64",
+          "minute_et": "float64",
+          "dow": "float64",
+          "target": "int8",
+          "split": "object"
+        }
+      }
+    },
+    {
+      "id": "door08_tabpfn4_thinking",
+      "door": "door-08-tabpfn4-thinking",
+      "file": "door08_tabpfn4_thinking.parquet",
+      "title": "TabPFN-4 Thinking: 26-feature PIT context benchmark",
+      "mode": "local_cache",
+      "rows": 4344,
+      "feature_count": 26,
+      "features": [
+        "hurst",
+        "rv_5m",
+        "rv_30m",
+        "vix",
+        "us10y",
+        "hy_corr",
+        "net_gex_norm",
+        "spot_flip_dist_pct",
+        "call_wall_dist_pct",
+        "put_wall_dist_pct",
+        "kyle_lambda",
+        "fragility",
+        "atm_spread_bps",
+        "avwap_dist_pct",
+        "poc_dist_pct",
+        "atm_iv",
+        "iv_minus_rv",
+        "skew_25d",
+        "ssvi_residual",
+        "net_vanna",
+        "net_charm",
+        "horizon_0dte",
+        "horizon_short_swing",
+        "horizon_swing",
+        "minutes_since_rth_open",
+        "macro_opex_flag"
+      ],
+      "meta_columns": [
+        "context",
+        "symbol",
+        "horizon",
+        "row_order"
+      ],
+      "target": {
+        "name": "target",
+        "type": "binary",
+        "positive_rate": 0.510129,
+        "definition": "target = binary context label y from the MDQO pfn_context export (positive rate approx. 0.51 across the nine contexts)."
+      },
+      "split": {
+        "policy": "Chronological 70/15/15 split on row order within each context (rows follow source time order; context first/last dates 2025-12-08 to 2026-12-04 per source manifest).",
+        "counts": {
+          "train": 3042,
+          "validation": 654,
+          "test": 648
+        }
+      },
+      "missing_policy": "NaN values are preserved as-is (no imputation); features are strictly point-in-time and missing data stays missing.",
+      "missing_fraction_by_feature": {
+        "hurst": 0.020718,
+        "rv_5m": 0.000691,
+        "rv_30m": 0.000691,
+        "vix": 0.0,
+        "us10y": 0.981123,
+        "hy_corr": 0.009208,
+        "net_gex_norm": 1.0,
+        "spot_flip_dist_pct": 1.0,
+        "call_wall_dist_pct": 1.0,
+        "put_wall_dist_pct": 1.0,
+        "kyle_lambda": 0.0,
+        "fragility": 1.0,
+        "atm_spread_bps": 1.0,
+        "avwap_dist_pct": 0.0,
+        "poc_dist_pct": 0.0,
+        "atm_iv": 1.0,
+        "iv_minus_rv": 1.0,
+        "skew_25d": 1.0,
+        "ssvi_residual": 1.0,
+        "net_vanna": 1.0,
+        "net_charm": 1.0,
+        "horizon_0dte": 0.0,
+        "horizon_short_swing": 0.0,
+        "horizon_swing": 0.0,
+        "minutes_since_rth_open": 0.0,
+        "macro_opex_flag": 0.0
+      },
+      "provenance": {
+        "mode": "local_cache",
+        "read_only_sources": true,
+        "sources": [
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_ES_0dte.npz",
+            "rows_read": 500,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_ES_swing.npz",
+            "rows_read": 458,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_ES_swing_short.npz",
+            "rows_read": 490,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPX_0dte.npz",
+            "rows_read": 500,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPX_swing.npz",
+            "rows_read": 458,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPX_swing_short.npz",
+            "rows_read": 490,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPY_0dte.npz",
+            "rows_read": 500,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPY_swing.npz",
+            "rows_read": 458,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/context_SPY_swing_short.npz",
+            "rows_read": 490,
+            "features": 26
+          },
+          {
+            "repository": "MDQO_v3_Complete",
+            "path": "data/pfn_context/manifest.json",
+            "detail": "Feature order, context list and PIT-only missingness contract"
+          }
+        ],
+        "transformations": "Stacked 9 context matrices (ES/SPX/SPY x 0dte/swing_short/swing) with canonical 26-feature order; binary context labels preserved; row order kept chronological per context; NaN features preserved."
+      },
+      "notes": "Real local cache export. The source manifest follows the PIT_ONLY_NO_LOOK_AHEAD law: 12 option-surface features are fully missing and us10y is present in ~2% of rows; NaN values are intentionally kept.",
+      "parquet": {
+        "compression": "zstd",
+        "bytes": 111201,
+        "size_mb": 0.106,
+        "sha256": "ea32b06b90d5a403ae7f625f9fa512a0b9e2820461c0cb7ada4f8091da9bb529",
+        "schema": {
+          "context": "object",
+          "symbol": "object",
+          "horizon": "object",
+          "row_order": "int32",
+          "hurst": "float64",
+          "rv_5m": "float64",
+          "rv_30m": "float64",
+          "vix": "float64",
+          "us10y": "float64",
+          "hy_corr": "float64",
+          "net_gex_norm": "float64",
+          "spot_flip_dist_pct": "float64",
+          "call_wall_dist_pct": "float64",
+          "put_wall_dist_pct": "float64",
+          "kyle_lambda": "float64",
+          "fragility": "float64",
+          "atm_spread_bps": "float64",
+          "avwap_dist_pct": "float64",
+          "poc_dist_pct": "float64",
+          "atm_iv": "float64",
+          "iv_minus_rv": "float64",
+          "skew_25d": "float64",
+          "ssvi_residual": "float64",
+          "net_vanna": "float64",
+          "net_charm": "float64",
+          "horizon_0dte": "float64",
+          "horizon_short_swing": "float64",
+          "horizon_swing": "float64",
+          "minutes_since_rth_open": "float64",
+          "macro_opex_flag": "float64",
+          "target": "int8",
+          "split": "object"
+        }
+      }
+    },
+    {
+      "id": "door15_rel_vol_regime",
+      "door": "door-15-tabpfn-rel",
+      "file": "door15_rel_vol_regime.parquet",
+      "title": "TabPFN REL: hourly volatility-regime reliability benchmark",
+      "mode": "local_cache",
+      "rows": 4164,
+      "feature_count": 21,
+      "features": [
+        "ret_1h",
+        "ret_4h",
+        "ret_24h",
+        "rv_4h",
+        "rv_24h",
+        "rv_72h",
+        "range_pct",
+        "log_volume",
+        "volume_z_120",
+        "vix",
+        "vix9d",
+        "vix3m",
+        "vix_chg_1h",
+        "vix_chg_24h",
+        "vix_term_9d",
+        "vix_term_3m",
+        "vix_contango",
+        "vix_z_120",
+        "iv_rv_ratio",
+        "hour_utc",
+        "dow"
+      ],
+      "meta_columns": [
+        "ts_utc",
+        "symbol"
+      ],
+      "target": {
+        "name": "target",
+        "type": "binary",
+        "positive_rate": 0.253842,
+        "definition": "target = 1 if forward 4-bar realized volatility (std of next four hourly log returns) is greater than 1.25 x trailing 24-bar realized volatility, else 0."
+      },
+      "split": {
+        "policy": "Chronological 70/15/15 split on timestamp (train earliest, test latest).",
+        "counts": {
+          "train": 2915,
+          "validation": 625,
+          "test": 624
+        }
+      },
+      "missing_policy": "NaN values are preserved as-is (no imputation); features are strictly point-in-time and missing data stays missing.",
+      "missing_fraction_by_feature": {
+        "ret_1h": 0.0,
+        "ret_4h": 0.0,
+        "ret_24h": 0.001201,
+        "rv_4h": 0.0,
+        "rv_24h": 0.0,
+        "rv_72h": 0.001201,
+        "range_pct": 0.0,
+        "log_volume": 0.0,
+        "volume_z_120": 0.001201,
+        "vix": 0.0,
+        "vix9d": 0.0,
+        "vix3m": 0.0,
+        "vix_chg_1h": 0.005764,
+        "vix_chg_24h": 0.21854,
+        "vix_term_9d": 0.0,
+        "vix_term_3m": 0.0,
+        "vix_contango": 0.0,
+        "vix_z_120": 0.006964,
+        "iv_rv_ratio": 0.0,
+        "hour_utc": 0.0,
+        "dow": 0.0
+      },
+      "provenance": {
+        "mode": "local_cache",
+        "read_only_sources": true,
+        "sources": [
+          {
+            "repository": "trading suite v12",
+            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-es_future.csv",
+            "rows_read": 13730,
+            "detail": "Hourly ES futures OHLCV"
+          },
+          {
+            "repository": "trading suite v12",
+            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix.csv",
+            "rows_read": 9961,
+            "detail": "Hourly VIX close, joined as-of backward (max staleness 90 min)"
+          },
+          {
+            "repository": "trading suite v12",
+            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix9d.csv",
+            "rows_read": 4889,
+            "detail": "Hourly VIX9D close, joined as-of backward (max staleness 90 min)"
+          },
+          {
+            "repository": "trading suite v12",
+            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix3m.csv",
+            "rows_read": 4889,
+            "detail": "Hourly VIX3M close, joined as-of backward (max staleness 90 min)"
+          }
+        ],
+        "transformations": "Filtered to hours with complete VIX/VIX9D/VIX3M term structure and a valid forward label; ES hourly returns, realized volatility, volume z-score, VIX term-structure slopes, contango, VIX z-score and IV/RV ratio; chronological split by timestamp."
+      },
+      "notes": "Real local cache export. Only market OHLCV/volatility CSVs are read; account/ledger tables are not used.",
+      "parquet": {
+        "compression": "zstd",
+        "bytes": 574487,
+        "size_mb": 0.548,
+        "sha256": "55a21c7ce4b4d55f48549916ea5814e7733c7d259f719765b2839d69b6053790",
+        "schema": {
+          "ts_utc": "datetime64[ns, UTC]",
+          "symbol": "object",
+          "ret_1h": "float64",
+          "ret_4h": "float64",
+          "ret_24h": "float64",
+          "rv_4h": "float64",
+          "rv_24h": "float64",
+          "rv_72h": "float64",
+          "range_pct": "float64",
+          "log_volume": "float64",
+          "volume_z_120": "float64",
+          "vix": "float64",
+          "vix9d": "float64",
+          "vix3m": "float64",
+          "vix_chg_1h": "float64",
+          "vix_chg_24h": "float64",
+          "vix_term_9d": "float64",
+          "vix_term_3m": "float64",
+          "vix_contango": "float64",
+          "vix_z_120": "float64",
+          "iv_rv_ratio": "float64",
+          "hour_utc": "float64",
+          "dow": "float64",
+          "target": "int8",
+          "split": "object"
+        }
+      }
+    }
+  ]
+}

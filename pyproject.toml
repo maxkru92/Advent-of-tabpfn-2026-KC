@@ -1,0 +1,21 @@
+[project]
+name = "advent-of-tabpfn-2026-kc"
+version = "0.1.0"
+description = "Advent of TabPFN-4 — Krupp Capital Quantitative Research"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "pyarrow>=15.0",
+    "matplotlib>=3.8",
+    "seaborn>=0.13",
+]
+
+[project.optional-dependencies]
+# Install TabPFN-4 separately according to its official instructions if your
+# door submission needs model inference: uv pip install tabpfn
+tabpfn = ["tabpfn"]
+
+[tool.uv]
+package = false
