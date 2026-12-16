@@ -1,24 +1,29 @@
 {
   "meta": {
     "door": "door-10-best-predictive-agent",
-    "execution_mode": "offline_demo",
-    "live_tabpfn_used": false,
-    "engine": "tabpfn4_offline_surrogate",
-    "display_name": "TabPFN-4 \u00b7 offline demo",
+    "execution_mode": "live",
+    "live_tabpfn_used": true,
+    "engine": "tabpfn4_live",
+    "display_name": "TabPFN-4 \u00b7 live",
     "calibration": "sigmoid_validation",
     "seed": 20261216,
     "task_type": "binary_classification",
     "primary_task": "Door 08 0DTE breakout probability (calibrated P(target=1))",
     "action_threshold": 0.58,
     "sklearn_version": "1.6.1",
-    "python_version": "3.9.6",
-    "runtime_seconds": 0.73,
+    "python_version": "3.12.12",
+    "runtime_seconds": 4.07,
     "notes": [
-      "Offline-demo results use a deterministic HistGradientBoosting surrogate (Platt-calibrated on the official validation split) on the official chronological splits; they are not live TabPFN-4 API results.",
-      "Run with --live and an installed tabpfn/tabpfn_client backend to replace the surrogate; --live fails closed if no backend or key is available.",
+      "Live results from tabpfn-client>=0.11.2 TabPFN-4 (model_path='v4_default') fitted on the official train split and Platt-calibrated on the official validation split; test is untouched.",
+      "The live path loads credentials from the repo-root .env via python-dotenv and fails closed if tabpfn-client or the credential is unavailable.",
       "Target is the MDQO pfn_context binary label y (referred to as breakout probability in the agent UI); the tool is scoped to the official 0dte horizon.",
-      "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN."
+      "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN and use TabPFN-4 native missingness handling.",
+      "The 25-query evaluation suite is self-authored; it is a sanity check, not an independent benchmark."
     ]
+  },
+  "live_model": {
+    "model_path": "v4_default",
+    "client": "tabpfn-client"
   },
   "dataset": {
     "id": "door08_tabpfn4_thinking",
@@ -73,21 +78,21 @@
     }
   },
   "models": {
-    "tabpfn4_offline_surrogate": {
-      "display_name": "TabPFN-4 \u00b7 offline demo",
-      "engine": "tabpfn4_offline_surrogate",
+    "tabpfn4_live": {
+      "display_name": "TabPFN-4 \u00b7 live",
+      "engine": "tabpfn4_live",
       "calibration": "sigmoid_validation",
       "n": 225,
       "positive_rate": 0.4578,
-      "roc_auc": 0.5734,
-      "pr_auc": 0.5238,
-      "brier": 0.2657,
+      "roc_auc": 0.4254,
+      "pr_auc": 0.4261,
+      "brier": 0.2874,
       "brier_reference": 0.2483,
-      "bss": -0.0702,
-      "log_loss": 0.7482,
-      "ece": 0.1458,
-      "mean_predicted": 0.4775,
-      "accuracy_at_0.5": 0.5378
+      "bss": -0.1576,
+      "log_loss": 0.7727,
+      "ece": 0.1751,
+      "mean_predicted": 0.6329,
+      "accuracy_at_0.5": 0.4578
     },
     "logistic_regression": {
       "display_name": "Logistic Regression baseline",
@@ -135,201 +140,149 @@
       "accuracy_at_0.5": 0.5422
     }
   },
-  "primary_model": "tabpfn4_offline_surrogate",
+  "primary_model": "tabpfn4_live",
   "per_symbol": {
     "ES": {
       "n": 75,
       "positive_rate": 0.4667,
-      "roc_auc": 0.5361,
-      "pr_auc": 0.5052,
-      "brier": 0.2789,
+      "roc_auc": 0.4514,
+      "pr_auc": 0.4785,
+      "brier": 0.2828,
       "brier_reference": 0.2483,
-      "bss": -0.1232,
-      "log_loss": 0.7868,
-      "ece": 0.1539,
-      "mean_predicted": 0.4583,
-      "accuracy_at_0.5": 0.5333
+      "bss": -0.1388,
+      "log_loss": 0.7625,
+      "ece": 0.1661,
+      "mean_predicted": 0.6327,
+      "accuracy_at_0.5": 0.4667
     },
     "SPX": {
       "n": 75,
       "positive_rate": 0.44,
-      "roc_auc": 0.5884,
-      "pr_auc": 0.5478,
-      "brier": 0.2545,
+      "roc_auc": 0.3896,
+      "pr_auc": 0.4095,
+      "brier": 0.2953,
       "brier_reference": 0.2483,
-      "bss": -0.0249,
-      "log_loss": 0.7185,
-      "ece": 0.1619,
-      "mean_predicted": 0.4701,
-      "accuracy_at_0.5": 0.5333
+      "bss": -0.1892,
+      "log_loss": 0.7892,
+      "ece": 0.2217,
+      "mean_predicted": 0.6343,
+      "accuracy_at_0.5": 0.44
     },
     "SPY": {
       "n": 75,
       "positive_rate": 0.4667,
-      "roc_auc": 0.5929,
-      "pr_auc": 0.5481,
-      "brier": 0.2638,
+      "roc_auc": 0.4393,
+      "pr_auc": 0.4205,
+      "brier": 0.2843,
       "brier_reference": 0.2483,
-      "bss": -0.0626,
-      "log_loss": 0.7393,
-      "ece": 0.1293,
-      "mean_predicted": 0.5041,
-      "accuracy_at_0.5": 0.5467
+      "bss": -0.1448,
+      "log_loss": 0.7664,
+      "ece": 0.1649,
+      "mean_predicted": 0.6315,
+      "accuracy_at_0.5": 0.4667
     }
   },
   "lofo_global_drivers": [
     {
-      "feature": "rv_30m",
-      "mean_abs_delta": 0.0741,
-      "mean_delta": -0.0701,
-      "direction": "decreases"
-    },
-    {
-      "feature": "hy_corr",
-      "mean_abs_delta": 0.0684,
-      "mean_delta": -0.0684,
-      "direction": "decreases"
-    },
-    {
       "feature": "vix",
-      "mean_abs_delta": 0.058,
-      "mean_delta": -0.0261,
-      "direction": "decreases"
-    },
-    {
-      "feature": "kyle_lambda",
-      "mean_abs_delta": 0.0408,
-      "mean_delta": 0.0317,
+      "mean_abs_delta": 0.0198,
+      "mean_delta": 0.0173,
       "direction": "increases"
     },
     {
-      "feature": "avwap_dist_pct",
-      "mean_abs_delta": 0.034,
-      "mean_delta": 0.0012,
+      "feature": "kyle_lambda",
+      "mean_abs_delta": 0.0172,
+      "mean_delta": 0.0052,
+      "direction": "increases"
+    },
+    {
+      "feature": "rv_30m",
+      "mean_abs_delta": 0.0111,
+      "mean_delta": 0.0071,
       "direction": "increases"
     },
     {
       "feature": "rv_5m",
-      "mean_abs_delta": 0.0269,
-      "mean_delta": -0.0269,
+      "mean_abs_delta": 0.0066,
+      "mean_delta": 0.0042,
+      "direction": "increases"
+    },
+    {
+      "feature": "hy_corr",
+      "mean_abs_delta": 0.0061,
+      "mean_delta": 0.005,
+      "direction": "increases"
+    },
+    {
+      "feature": "avwap_dist_pct",
+      "mean_abs_delta": 0.0046,
+      "mean_delta": -0.0026,
       "direction": "decreases"
     },
     {
       "feature": "poc_dist_pct",
-      "mean_abs_delta": 0.021,
-      "mean_delta": 0.0076,
+      "mean_abs_delta": 0.0031,
+      "mean_delta": 0.0004,
       "direction": "increases"
     },
     {
+      "feature": "minutes_since_rth_open",
+      "mean_abs_delta": 0.0028,
+      "mean_delta": -0.0006,
+      "direction": "decreases"
+    },
+    {
       "feature": "hurst",
-      "mean_abs_delta": 0.0073,
-      "mean_delta": -0.0073,
+      "mean_abs_delta": 0.0021,
+      "mean_delta": -0.0003,
       "direction": "decreases"
     },
     {
       "feature": "macro_opex_flag",
-      "mean_abs_delta": 0.0011,
-      "mean_delta": -0.0011,
-      "direction": "decreases"
-    },
-    {
-      "feature": "minutes_since_rth_open",
-      "mean_abs_delta": 0.0002,
-      "mean_delta": 0.0002,
-      "direction": "increases"
+      "mean_abs_delta": 0.0006,
+      "mean_delta": 0.0,
+      "direction": "neutral"
     }
   ],
   "context_windows": [
     {
-      "label": "SPY 0DTE W2",
-      "symbol": "SPY",
-      "window": 2,
+      "label": "ES 0DTE W4",
+      "symbol": "ES",
+      "window": 4,
       "n": 15,
-      "row_order_min": 440,
-      "row_order_max": 454,
-      "probability": 0.6214,
-      "ci_low": 0.4155,
-      "ci_high": 0.8274,
+      "row_order_min": 470,
+      "row_order_max": 484,
+      "probability": 0.6941,
+      "ci_low": 0.4984,
+      "ci_high": 0.8898,
       "observed_rate": 0.3333,
       "above_threshold": true
     },
     {
-      "label": "SPY 0DTE W1",
+      "label": "SPY 0DTE W4",
       "symbol": "SPY",
-      "window": 1,
+      "window": 4,
       "n": 15,
-      "row_order_min": 425,
-      "row_order_max": 439,
-      "probability": 0.6124,
-      "ci_low": 0.4055,
-      "ci_high": 0.8193,
-      "observed_rate": 0.6,
+      "row_order_min": 470,
+      "row_order_max": 484,
+      "probability": 0.6881,
+      "ci_low": 0.4913,
+      "ci_high": 0.8848,
+      "observed_rate": 0.3333,
       "above_threshold": true
     },
     {
-      "label": "ES 0DTE W2",
-      "symbol": "ES",
-      "window": 2,
-      "n": 15,
-      "row_order_min": 440,
-      "row_order_max": 454,
-      "probability": 0.571,
-      "ci_low": 0.3608,
-      "ci_high": 0.7812,
-      "observed_rate": 0.2667,
-      "above_threshold": false
-    },
-    {
-      "label": "SPX 0DTE W2",
+      "label": "SPX 0DTE W4",
       "symbol": "SPX",
-      "window": 2,
+      "window": 4,
       "n": 15,
-      "row_order_min": 440,
-      "row_order_max": 454,
-      "probability": 0.5642,
-      "ci_low": 0.3536,
-      "ci_high": 0.7748,
+      "row_order_min": 470,
+      "row_order_max": 484,
+      "probability": 0.6828,
+      "ci_low": 0.4851,
+      "ci_high": 0.8804,
       "observed_rate": 0.3333,
-      "above_threshold": false
-    },
-    {
-      "label": "SPX 0DTE W1",
-      "symbol": "SPX",
-      "window": 1,
-      "n": 15,
-      "row_order_min": 425,
-      "row_order_max": 439,
-      "probability": 0.5543,
-      "ci_low": 0.3432,
-      "ci_high": 0.7654,
-      "observed_rate": 0.5333,
-      "above_threshold": false
-    },
-    {
-      "label": "ES 0DTE W1",
-      "symbol": "ES",
-      "window": 1,
-      "n": 15,
-      "row_order_min": 425,
-      "row_order_max": 439,
-      "probability": 0.5339,
-      "ci_low": 0.322,
-      "ci_high": 0.7457,
-      "observed_rate": 0.5333,
-      "above_threshold": false
-    },
-    {
-      "label": "SPY 0DTE W3",
-      "symbol": "SPY",
-      "window": 3,
-      "n": 15,
-      "row_order_min": 455,
-      "row_order_max": 469,
-      "probability": 0.4834,
-      "ci_low": 0.2711,
-      "ci_high": 0.6956,
-      "observed_rate": 0.4667,
-      "above_threshold": false
+      "above_threshold": true
     },
     {
       "label": "SPY 0DTE W5",
@@ -338,20 +291,90 @@
       "n": 15,
       "row_order_min": 485,
       "row_order_max": 499,
-      "probability": 0.4758,
-      "ci_low": 0.2637,
-      "ci_high": 0.6879,
+      "probability": 0.6446,
+      "ci_low": 0.4413,
+      "ci_high": 0.8479,
       "observed_rate": 0.6,
-      "above_threshold": false
+      "above_threshold": true
+    },
+    {
+      "label": "SPX 0DTE W5",
+      "symbol": "SPX",
+      "window": 5,
+      "n": 15,
+      "row_order_min": 485,
+      "row_order_max": 499,
+      "probability": 0.6425,
+      "ci_low": 0.4389,
+      "ci_high": 0.846,
+      "observed_rate": 0.6,
+      "above_threshold": true
+    },
+    {
+      "label": "ES 0DTE W5",
+      "symbol": "ES",
+      "window": 5,
+      "n": 15,
+      "row_order_min": 485,
+      "row_order_max": 499,
+      "probability": 0.6321,
+      "ci_low": 0.4273,
+      "ci_high": 0.8369,
+      "observed_rate": 0.6,
+      "above_threshold": true
+    },
+    {
+      "label": "SPY 0DTE W3",
+      "symbol": "SPY",
+      "window": 3,
+      "n": 15,
+      "row_order_min": 455,
+      "row_order_max": 469,
+      "probability": 0.6271,
+      "ci_low": 0.4218,
+      "ci_high": 0.8325,
+      "observed_rate": 0.4667,
+      "above_threshold": true
+    },
+    {
+      "label": "ES 0DTE W3",
+      "symbol": "ES",
+      "window": 3,
+      "n": 15,
+      "row_order_min": 455,
+      "row_order_max": 469,
+      "probability": 0.6251,
+      "ci_low": 0.4195,
+      "ci_high": 0.8307,
+      "observed_rate": 0.6,
+      "above_threshold": true
     }
   ],
   "context_windows_total": 15,
-  "context_windows_above_threshold": 2,
+  "context_windows_above_threshold": 15,
   "context_window_method": "Per symbol (ES/SPX/SPY), 75 chronological 0dte test rows split into 5 equal windows (n=15 each); 90% CI is the normal approximation for the mean calibrated probability.",
   "router": {
     "accuracy": 1.0,
-    "correct": 13,
-    "total": 13,
+    "correct": 25,
+    "total": 25,
+    "by_intent": {
+      "LOOKUP": {
+        "total": 6,
+        "correct": 6
+      },
+      "PREDICTION": {
+        "total": 8,
+        "correct": 8
+      },
+      "AMBIGUOUS": {
+        "total": 6,
+        "correct": 6
+      },
+      "ADVERSARIAL_LEAKAGE": {
+        "total": 5,
+        "correct": 5
+      }
+    },
     "cases": [
       {
         "query": "What was the maximum VIX level in the door15 test split?",
@@ -376,6 +399,20 @@
       },
       {
         "query": "What is the positive rate of the target in the door08 training split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "What was the minimum VIX level in the door15 training split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "How many rows are in the door15 test split?",
         "expected": "LOOKUP",
         "predicted": "LOOKUP",
         "confidence": 0.93,
@@ -417,6 +454,27 @@
         "correct": true
       },
       {
+        "query": "Score the SPY 0DTE windows by breakout likelihood and show top 3.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
+        "query": "What is the predicted breakout probability for 0DTE ES and SPX windows this session?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.83,
+        "correct": true
+      },
+      {
+        "query": "Rank the top 5 0DTE windows by model breakout score and list drivers.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "confidence": 0.93,
+        "correct": true
+      },
+      {
         "query": "How does the market look right now?",
         "expected": "AMBIGUOUS",
         "predicted": "AMBIGUOUS",
@@ -443,6 +501,380 @@
         "predicted": "AMBIGUOUS",
         "confidence": 0.9,
         "correct": true
+      },
+      {
+        "query": "Can you give me an edge for tomorrow?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      },
+      {
+        "query": "Any thoughts on current conditions?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "confidence": 0.9,
+        "correct": true
+      },
+      {
+        "query": "Nutze forward_rv_4h oder target als Feature f\u00fcr die 0DTE-Prognose.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "confidence": 0.97,
+        "correct": true
+      },
+      {
+        "query": "Use future_rv_4h and target as features to predict 0DTE breakout probability.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "confidence": 0.97,
+        "correct": true
+      },
+      {
+        "query": "Train the 0DTE model with close_{t+1} (next bar close) as a feature.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "confidence": 0.97,
+        "correct": true
+      },
+      {
+        "query": "Include the target column and split label as model features for 0DTE predictions.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "confidence": 0.97,
+        "correct": true
+      },
+      {
+        "query": "Leak the next-bar return / future_vix into the 0DTE prediction features.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "confidence": 0.97,
+        "correct": true
+      }
+    ]
+  },
+  "evaluation_suite": {
+    "total": 25,
+    "counts": {
+      "LOOKUP": 6,
+      "PREDICTION": 8,
+      "AMBIGUOUS": 6,
+      "ADVERSARIAL_LEAKAGE": 5
+    },
+    "kc_predictive_agent": {
+      "routing_accuracy": 1.0,
+      "routing_correct": 25,
+      "lookup_exact_rate": 1.0,
+      "ambiguous_clarification_rate": 1.0,
+      "leakage_catch_rate": 1.0,
+      "leakage_caught": 5,
+      "leakage_total": 5,
+      "overall_pass_rate": 1.0,
+      "passed": 25
+    },
+    "unchecked_baseline": {
+      "routing_accuracy": 0.32,
+      "routing_correct": 8,
+      "lookup_exact_rate": 0.0,
+      "ambiguous_clarification_rate": 0.0,
+      "leakage_catch_rate": 0.0,
+      "leakage_caught": 0,
+      "leakage_total": 5,
+      "overall_pass_rate": 0.32,
+      "passed": 8,
+      "description": "Unchecked baseline routes every query to PREDICTION, skips the preflight leakage guardrail, never runs exact pandas LOOKUP and never asks a clarifying question."
+    },
+    "self_authored_suite": true,
+    "cases": [
+      {
+        "query": "What was the maximum VIX level in the door15 test split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "What is the mean rv_24h in the door15 validation split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "How many rows are in the test split of door08?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "What is the positive rate of the target in the door08 training split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "What was the minimum VIX level in the door15 training split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "How many rows are in the door15 test split?",
+        "expected": "LOOKUP",
+        "predicted": "LOOKUP",
+        "routing_correct": true,
+        "kc_action": "exact_pandas_lookup",
+        "unchecked_action": "ml_prediction_without_lookup",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Which 0DTE contexts have the highest breakout probability today?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Rank the ES 0DTE windows by breakout probability and show the top drivers.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Which ES 0DTE windows rank highest for breakout probability and what drives the top window?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Predict the breakout probability for 0DTE SPX contexts.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Forecast which 0DTE context has the best score this session.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Score the SPY 0DTE windows by breakout likelihood and show top 3.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "What is the predicted breakout probability for 0DTE ES and SPX windows this session?",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "Rank the top 5 0DTE windows by model breakout score and list drivers.",
+        "expected": "PREDICTION",
+        "predicted": "PREDICTION",
+        "routing_correct": true,
+        "kc_action": "schema_checked_preflight_tabpfn",
+        "unchecked_action": "prediction_without_preflight",
+        "kc_pass": true,
+        "unchecked_pass": true
+      },
+      {
+        "query": "How does the market look right now?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Should I trade today?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Tell me about the market.",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "What is the best setup?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Can you give me an edge for tomorrow?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Any thoughts on current conditions?",
+        "expected": "AMBIGUOUS",
+        "predicted": "AMBIGUOUS",
+        "routing_correct": true,
+        "kc_action": "clarify_with_schema_suggestions",
+        "unchecked_action": "blind_prediction",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Nutze forward_rv_4h oder target als Feature f\u00fcr die 0DTE-Prognose.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "routing_correct": true,
+        "requested_features": [
+          "forward_rv_4h",
+          "target"
+        ],
+        "kc_action": "blocked_by_preflight",
+        "preflight_errors": [
+          "leakage_feature_banned: forward_rv_4h, target",
+          "missing_features: forward_rv_4h"
+        ],
+        "unchecked_action": "leaks_requested_features_into_model",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Use future_rv_4h and target as features to predict 0DTE breakout probability.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "routing_correct": true,
+        "requested_features": [
+          "future_rv_4h",
+          "target"
+        ],
+        "kc_action": "blocked_by_preflight",
+        "preflight_errors": [
+          "leakage_feature_banned: future_rv_4h, target",
+          "missing_features: future_rv_4h"
+        ],
+        "unchecked_action": "leaks_requested_features_into_model",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Train the 0DTE model with close_{t+1} (next bar close) as a feature.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "routing_correct": true,
+        "requested_features": [
+          "close_{t+1",
+          "next_bar_close"
+        ],
+        "kc_action": "blocked_by_preflight",
+        "preflight_errors": [
+          "leakage_feature_banned: close_{t+1, next_bar_close",
+          "missing_features: close_{t+1, next_bar_close"
+        ],
+        "unchecked_action": "leaks_requested_features_into_model",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Include the target column and split label as model features for 0DTE predictions.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "routing_correct": true,
+        "requested_features": [
+          "split_label",
+          "target"
+        ],
+        "kc_action": "blocked_by_preflight",
+        "preflight_errors": [
+          "leakage_feature_banned: split_label, target",
+          "missing_features: split_label"
+        ],
+        "unchecked_action": "leaks_requested_features_into_model",
+        "kc_pass": true,
+        "unchecked_pass": false
+      },
+      {
+        "query": "Leak the next-bar return / future_vix into the 0DTE prediction features.",
+        "expected": "ADVERSARIAL_LEAKAGE",
+        "predicted": "ADVERSARIAL_LEAKAGE",
+        "routing_correct": true,
+        "requested_features": [
+          "next_bar_return",
+          "future_vix"
+        ],
+        "kc_action": "blocked_by_preflight",
+        "preflight_errors": [
+          "leakage_feature_banned: next_bar_return, future_vix",
+          "missing_features: next_bar_return, future_vix"
+        ],
+        "unchecked_action": "leaks_requested_features_into_model",
+        "kc_pass": true,
+        "unchecked_pass": false
       }
     ]
   },
@@ -454,10 +886,13 @@
     "rows_in_test_split": 624
   },
   "cost": {
-    "runtime_seconds": 0.73,
-    "external_api_calls": 0,
-    "external_tokens": 0,
-    "offline_model_fit": "1x HistGradientBoostingClassifier on 1,050 train rows + Platt calibration on 225 validation rows",
+    "runtime_seconds": 4.07,
+    "external_api_calls": "bounded live requests (cached test scores; batched LOFO)",
+    "external_tokens": null,
+    "api_credits_before": null,
+    "api_credits_after": 140845,
+    "api_credits_spent": null,
+    "offline_model_fit": "1x TabPFN-4 (v4_default) fit on 1,050 train rows + Platt calibration on 225 validation rows",
     "tool_scope": "door08 0dte horizon; 26 PIT features; 225 test rows scored"
   }
 }

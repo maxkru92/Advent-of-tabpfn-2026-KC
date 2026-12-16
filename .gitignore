@@ -54,6 +54,7 @@ raw_data/
 # Agent scratch, editors, OS
 # ---------------------------------------------------------------------------
 .freebuff/
+.cloud-attachments/
 .DS_Store
 .idea/
 .vscode/

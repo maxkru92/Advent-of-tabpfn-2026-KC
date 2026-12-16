@@ -1,37 +1,43 @@
 # Door 08 — TabPFN-4 Thinking
 
-> **Krupp Capital · Advent of TabPFN-4 2026** · Door 08 of 8 · Status: **Ready · Verified (offline demo)** · Deadline: **2026-12-29**
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 08 of 8 · Status: **Ready · Verified (Live TabPFN-4)** · Deadline: **2026-12-29**
 
 | | |
 | --- | --- |
-| **Status** | Ready · Verified — offline-demo benchmark + unit tests (live path implemented and mock-tested; see mode note) |
-| **Opens** | Open now (scaffold published) |
+| **Status** | Ready · Verified — genuine hosted TabPFN-4 API benchmark (`live_tabpfn_used: true`) + 17 unit tests |
+| **Opens** | Open now |
 | **Deadline** | 2026-12-29 (29 December 2026) |
 | **Dataset** | [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) |
 | **Task** | Binary classification across nine in-context market windows |
 | **Primary metrics** | ROC-AUC, PR-AUC, Brier score, Brier Skill Score, log loss (pooled + per horizon) |
 
-> **Mode note (important):** The numbers in this README and in `results/metrics.json`
-> are from the seeded **offline demo** (model outputs deterministic; measured latency varies slightly) (`meta.execution_mode = "offline_demo"`,
-> `meta.live_tabpfn_used = false`): scikit-learn surrogates on the real official
-> splits, **not live TabPFN-4 API results**. The real TabPFN-4 path is implemented
-> in `src/tabpfn_adapter.py` and `src/benchmark_thinking.py --live`; it fails loudly
-> when the package or `TABPFN_API_KEY` is missing and is unit-tested with a mocked
-> client. Live numbers must be regenerated with `--live` in an environment with
-> TabPFN-4 access.
+> **Live mode note:** All headline numbers in this README and in `results/metrics.json` are
+> genuine **Live TabPFN-4 API** results (`tabpfn-client 0.11.6`, `model_path="v4_default"`,
+> `meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`) produced with the
+> `--live` runner on the official chronological splits. They are **not** surrogate
+> numbers. Measured wall-clock timings and API quota usage are stored separately in
+> `results/timing.json`; `results/metrics.json` contains no wall-clock fields, and the
+> Pareto chart takes its x-values from `results/timing.json`, so both charts are
+> deterministic given `results/metrics.json` + `results/timing.json`. The deterministic
+> `--offline-demo` path (scikit-learn surrogates, explicitly labelled offline demo)
+> remains available for credential-free checks and writes
+> `results/metrics_offline_demo.json` when live `results/metrics.json` exists.
 
 ## Objective
 
-This door is about **thinking budget and context engineering** with TabPFN-4: when
-is extra test-time reasoning worth its latency, and when should a fast path handle
+This door is about **thinking budget and context engineering** with TabPFN-4: when is
+extra test-time reasoning worth its additional compute, and when should a fast path handle
 the routine ticks? The benchmark bundles nine MDQO point-in-time context windows
-(ES / SPX / SPY × 0DTE / swing-short / swing) in one self-contained table and asks
-for an honest comparison of:
+(ES / SPX / SPY × 0DTE / swing-short / swing) in one self-contained table and compares:
 
-- **Thinking OFF** — fast path, low compute;
-- **Thinking ON** — higher-capacity reasoning, higher latency;
-- **Adaptive KC Hybrid Gate** — `should_use_thinking(...)` keeps routine ticks OFF
-  and escalates only uncertain `0dte` ticks or rows with high effective missingness.
+- **Thinking OFF** — hosted TabPFN-4 `v4_default` fast path (native NaN, 26 features);
+- **Thinking ON** — pooled multi-context TabPFN-4 with
+  `thinking_metric="log_loss"`, `group_col="context"`, `group_time_col="row_order"`,
+  evaluated at efforts `micro` and `mini` (strictly without `fit_with_cache`,
+  `sample_weight` or `time_col`);
+- **Adaptive KC Hybrid Gate** — `should_use_thinking(...)` derived from **validation only**:
+  a horizon is routed to Thinking ON iff its validation Brier(ON) is strictly lower than
+  validation Brier(OFF).
 
 ## Dataset
 
@@ -45,228 +51,354 @@ for an honest comparison of:
 | Horizons | `0dte` (noisy intraday) · `short_swing` (medium vol; raw `swing_short`) · `swing` (calm trend) |
 | Meta columns | `context`, `symbol`, `horizon`, `row_order` |
 
-Feature groups (from the source manifest):
-
-- **Rough vol & macro:** `hurst`, `rv_5m`, `rv_30m`, `vix`, `us10y`, `hy_corr`
-- **Dealer gamma:** `net_gex_norm`, `spot_flip_dist_pct`, `call_wall_dist_pct`, `put_wall_dist_pct`
-- **Microstructure:** `kyle_lambda`, `fragility`, `atm_spread_bps`, `avwap_dist_pct`, `poc_dist_pct`
-- **Vol surface:** `atm_iv`, `iv_minus_rv`, `skew_25d`, `ssvi_residual`, `net_vanna`, `net_charm`
-- **Session / horizon:** `horizon_0dte`, `horizon_short_swing`, `horizon_swing`, `minutes_since_rth_open`, `macro_opex_flag`
-
-The source follows a `PIT_ONLY_NO_LOOK_AHEAD` law: 12 option-surface features are
-100% missing across the dataset and `us10y` is populated in ~2% of rows (and is
-all-NaN in train). These `NaN` values are preserved — no imputation is applied to
-the stored data; the Thinking ON surrogate's HistGradientBoosting branch consumes
-native NaNs, while the OFF surrogate and the ablation baseline use train-only
-median imputation. **Effective missingness** is measured over the 14 columns that
-are not structurally all-NaN (raw 26-column missingness is ~50% on every row and
-carries no row-level signal).
+**Missingness contract:** 12 option-surface features are 100% NaN across the dataset, and
+`us10y` is ~98% NaN (all-NaN in train; observed only in test, 82 rows). Native NaN values
+are preserved end-to-end. Effective missingness uses the 14 columns observed at least once
+across the dataset; the **Active-13** ablation drops `us10y` and uses the 13 features
+observed on the train split (no validation/test information).
 
 **Target:** binary context label `y` from the MDQO `pfn_context` export.
 
-## Results (offline demo)
+## Method (live execution)
 
-Reproduce with `python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo`
-(~8 s, deterministic except measured latency) and `src/plot_pareto.py`. Exact
-values live in [`results/metrics.json`](results/metrics.json).
+- **Authentication:** `tabpfn_adapter.py` loads the repository-root `.env` with
+  python-dotenv (`TABPFN_TOKEN` or `TABPFN_API_KEY`), calls
+  `tabpfn_client.set_access_token(...)` and fails closed when no credential is present.
+  The credential is never printed, logged or written to any artifact. `.env` is gitignored
+  and skipped by `shared/security_scan.py --all`.
+- **Thinking OFF:** `TabPFNClassifier(model_path="v4_default", random_state=42)` fitted on
+  the 3,042 train rows (26 features, native NaN).
+- **Thinking ON:** pooled 9-context fit on the same 3,042 train rows as DataFrames with
+  the 26 features plus `context` and `row_order`;
+  `thinking_mode=True`, `thinking_metric="log_loss"`, `group_col="context"`,
+  `group_time_col="row_order"`, `thinking_effort ∈ {"micro", "mini"}`. The adapter never
+  passes `fit_mode="fit_with_cache"`, `sample_weight` or `time_col` in thinking mode.
+  Effort is selected on **validation only** (lowest pooled validation Brier; tie-break
+  lower validation log loss, then micro before mini).
+- **Quota discipline:** `medium` was not run because `estimate_cost` quoted 2,966,400
+  quota units for `thinking_fit` (3,042×26), above the 1,600,000 door cap; micro and mini
+  were both executed live.
+- **Live ablation (TabPFN-4 `v4_default`, thinking OFF):** native NaN (26 features) vs
+  Active-13 vs median-imputed `SimpleImputer(strategy="median", keep_empty_features=True)`
+  (26 features, imputer fitted on train only).
+- **Validation-derived gate:** per horizon, enable Thinking ON iff validation
+  Brier(ON) < validation Brier(OFF) (strict). No probability threshold tuning; the test
+  split is never used to choose horizons, efforts or thresholds.
+- **Overlap-aware uncertainty:** cluster bootstrap (1,000 replicates, seed 42) over
+  `(horizon_key, row_order)` blocks — 216 test clusters, each holding the three correlated
+  ES/SPX/SPY rows sharing a horizon time step. Pooled CIs cover Brier, BSS, log loss,
+  ROC-AUC and PR-AUC; per-horizon CIs cover Brier, BSS and log loss.
+- **Wall-clock separation:** measured fit/predict seconds and API usage are written only
+  to `results/timing.json`. `results/metrics.json` is wall-clock-free and deterministic.
 
-### Model definitions (offline surrogates)
+## Results (live TabPFN-4 API)
 
-| Variant | Offline surrogate engine | Offline-demo display name |
-| --- | --- | --- |
-| Thinking OFF | median impute + standard scale + LogisticRegression (C=0.1) | TabPFN-4 Thinking OFF · offline demo |
-| Thinking ON | soft-voting ensemble: HistGradientBoosting (native NaN) + ExtraTrees + RandomForest | TabPFN-4 Thinking ON · offline demo |
-| Hybrid | `should_use_thinking(horizon, p_off, missingness)` routing OFF → ON | Adaptive KC Hybrid Gate · offline demo |
+Exact values: [`results/metrics.json`](results/metrics.json) (predictive metrics) and
+[`results/timing.json`](results/timing.json) (wall-clock timings, API usage).
+BSS = `1 - Brier_model / Brier_climatology` with climatology = train positive rate
+(0.545694).
 
-BSS = `1 - Brier_model / Brier_climatology` with climatology = **train** positive
-rate (0.545694), i.e. the deployable reference known before the test period.
-
-### Pooled test split (648 rows) — offline demo
+### Pooled test split (648 rows, positive rate 0.284)
 
 | Variant | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Thinking OFF | 0.3958 | 0.3075 | 0.3157 | −0.1613 | 0.8289 |
-| Thinking ON | 0.4261 | 0.2346 | 0.2854 | −0.0498 | 0.7690 |
-| Adaptive KC Hybrid | 0.4082 | 0.3126 | 0.3158 | −0.1619 | 0.8292 |
+| **Thinking OFF** | **0.4220** | **0.2305** | **0.3228** | **−0.1875** | **0.9052** |
+| Thinking ON (micro, validation-selected) | 0.3712 | 0.2165 | 0.3796 | −0.3963 | 1.0149 |
+| Adaptive KC Hybrid (gate empty → OFF path) | 0.4220 | 0.2305 | 0.3228 | −0.1875 | 0.9052 |
 
-Validation split (654 rows): Thinking OFF Brier 0.2355 / BSS +0.0419 / ROC-AUC
-0.6218 / PR-AUC 0.7219 / Log-Loss 0.6631; Thinking ON Brier 0.2583 / BSS −0.0510
-/ ROC-AUC 0.5424 / PR-AUC 0.6352 / Log-Loss 0.7102; Hybrid Brier 0.2419 / BSS
-+0.0157 / ROC-AUC 0.6030 / PR-AUC 0.7152 / Log-Loss 0.6764.
+### Pooled validation split (654 rows, positive rate 0.569)
 
-### Per-horizon test split — offline demo
+| Variant | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Thinking OFF | **0.6061** | **0.6433** | **0.2861** | **−0.1639** | **0.7916** |
+| Thinking ON (micro) | 0.5536 | 0.5867 | 0.2983 | −0.2138 | 0.9075 |
+| Adaptive KC Hybrid | 0.6061 | 0.6433 | 0.2861 | −0.1639 | 0.7916 |
 
-| Horizon | Rows | Brier OFF | Brier ON | Brier Hybrid | Δ Brier ON (OFF−ON) | Δ Brier Hybrid (OFF−Hybrid) |
+### Thinking effort sweep (effort chosen on validation only)
+
+| Effort | Val Brier | Val Log-Loss | Val ROC-AUC | Test Brier | Test BSS | Selected |
+| --- | ---: | ---: | ---: | ---: | ---: | :---: |
+| `micro` | **0.2983** | 0.9075 | 0.5536 | 0.3796 | −0.3963 | **yes** |
+| `mini` | 0.2985 | **0.9074** | 0.5536 | 0.3782 | −0.3914 | no |
+
+The validation gap between micro and mini is only 0.000168 Brier (log loss differs by
+0.000040 in the other direction), so effort selection is effectively a near-tie.
+
+### Per-horizon test split (live)
+
+| Horizon | Rows | Brier OFF | Brier ON | Δ Brier ON (OFF−ON) | Brier Hybrid | ROC-AUC OFF / ON |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `0dte` | 225 | 0.2746 | 0.2696 | 0.2772 | **+0.0050** | −0.0027 |
-| `short_swing` | 219 | 0.2931 | 0.2999 | 0.2920 | −0.0068 | +0.0010 |
-| `swing` | 204 | 0.3853 | 0.2872 | 0.3840 | **+0.0981** | +0.0013 |
+| `0dte` | 225 | 0.2741 | 0.2677 | **+0.0064** | 0.2741 | 0.4016 / 0.4630 |
+| `short_swing` | 219 | 0.4054 | 0.3133 | **+0.0921** | 0.4054 | 0.3418 / 0.6284 |
+| `swing` | 204 | 0.2878 | 0.5741 | **−0.2863** | 0.2878 | 0.2358 / 0.3576 |
 
-Per-horizon test ROC-AUC / PR-AUC: `0dte` OFF 0.3995 / 0.3894, ON 0.4296 / 0.4086,
-Hybrid 0.4072 / 0.3923; `short_swing` OFF 0.7070 / 0.6309, ON 0.4076 / 0.2323,
-Hybrid 0.7109 / 0.6343; `swing` OFF 0.6276 / 0.1563, ON 0.2922 / 0.0649, Hybrid
-0.6324 / 0.1596. Positive Δ Brier = Thinking helps.
+Positive Δ Brier = Thinking ON helps. On test, Thinking ON wins in `0dte` and
+`short_swing` but degrades `swing` sharply; pooled test Brier is worse than OFF.
 
-### Adaptive Thinking Gate (tuned on validation only) — offline demo
+### Validation-derived Adaptive Thinking Gate
 
-- **Policy:** escalate to Thinking ON iff `(horizon == "0dte" and |p_off - 0.5| < 0.04)` OR `effective_missingness > 0.20`.
-- **Tuning:** margin grid 0.01…0.30 on validation, routed-share band `[0.20, 0.30]`; chosen margin **0.04** (136/654 = **20.8%** validation routed share, inside the band).
-- **Test routing:** 107/648 = **16.5%** of ticks routed to ON (`0dte` 46.7%, `short_swing` 0.5%, `swing` 0.5%); the missingness rule alone fired on 3 test rows (0 validation rows).
-- **Latency/compute (measured, 32 sample rows × 4 repeats, single-row predict):**
-
-| Variant | mean ms | p50 ms | p99 ms | Relative compute cost (mean vs OFF) | Within 200 ms budget |
+| Horizon | Val rows | Val Brier OFF | Val Brier ON | Δ Brier ON−OFF (positive = worse) | Gate decision |
 | --- | ---: | ---: | ---: | ---: | :---: |
-| Thinking OFF | 0.736 | 0.731 | 0.971 | 1.00× | yes |
-| Thinking ON | 28.708 | 28.498 | 39.334 | 39.01× | yes |
-| Adaptive Hybrid | 4.304 | 0.736 | 32.706 | 5.85× | yes |
+| `0dte` | 225 | 0.2714 | 0.2871 | +0.0158 | OFF |
+| `short_swing` | 222 | 0.2499 | 0.2664 | +0.0165 | OFF |
+| `swing` | 207 | 0.3409 | 0.3448 | +0.0039 | OFF |
 
-- **Extra latency vs always-ON (mean):** 12.8% (hybrid mean 4.30 ms vs OFF 0.74 ms; ON 28.71 ms).
-- **Gain capture (pre-registered target: ≥90% of ON Brier gain at ~25% extra latency):**
-  - Validation: Thinking ON **loses** 0.0228 Brier vs OFF, so no positive gain exists to capture (capture ratio `null`).
-  - Test: Thinking ON gains 0.0303 Brier vs OFF, but the hybrid changes Brier by −0.0002 (capture ratio **−0.5%**, target **not met**). Routed share is within the ~25% latency target (16.5% test, 20.8% validation), but the ON gain is concentrated in `swing` (+0.0981), which the validation-tuned gate leaves on the OFF path.
+- **Policy:** `enabled_horizons = []` — Thinking ON does not beat Thinking OFF on
+  validation for any horizon, so the validation-derived gate disables Thinking ON
+  everywhere.
+- **Routing:** 0/654 validation rows (0.0%) and 0/648 test rows (0.0%) are routed to ON;
+  the hybrid equals Thinking OFF on every metric.
+- **Honest negative result:** the pre-registered 0.90 gain-capture target is **not met**
+  (capture ratio `null`; pooled ON Brier is worse than OFF on validation and test). The
+  test-side gains in `0dte`/`short_swing` and loss in `swing` are reported as drift and
+  were not used to tune the gate.
 
-### Native-NaN ablation (HistGradientBoosting branch) — offline demo
+### Cluster-bootstrap confidence intervals (test, 1,000 replicates over 216 blocks)
 
-| Branch | Validation Brier | Test Brier | Validation ROC-AUC | Test ROC-AUC |
-| --- | ---: | ---: | ---: | ---: |
-| HGB native NaN | 0.2790 | 0.2929 | 0.5357 | 0.4627 |
-| HGB median imputed | 0.2778 | 0.2939 | 0.5574 | 0.4451 |
+| Variant | Brier | 95% CI | BSS | 95% CI |
+| --- | ---: | --- | ---: | --- |
+| Thinking OFF | 0.3228 | [0.2953, 0.3496] | −0.1875 | [−0.2902, −0.0819] |
+| Thinking ON (micro) | 0.3796 | [0.3521, 0.4083] | −0.3963 | [−0.4863, −0.3100] |
+| Adaptive KC Hybrid | 0.3228 | [0.2953, 0.3496] | −0.1875 | [−0.2902, −0.0819] |
 
-Test Brier delta (imputed − native) = **+0.0010** (native NaN slightly better on
-test); the difference is tiny because 12 of the 26 columns are always NaN, and
-median imputation is slightly better on validation. Missingness handling is not a
-silver bullet on this table.
+Δ Brier (OFF − ON) on test = **−0.0568**, 95% CI **[−0.0936, −0.0228]** (negative = ON
+worse; the interval excludes zero). Pooled ROC-AUC 95% CIs: OFF [0.3643, 0.4841], ON
+[0.3032, 0.4337]; PR-AUC CIs: OFF [0.1873, 0.2826], ON [0.1708, 0.2713].
+
+### Native-NaN vs Active-13 vs Imputed ablation (live TabPFN-4, thinking OFF)
+
+| Arm | Features | Val Brier | Val ROC-AUC | Test Brier | Test BSS | Test ROC-AUC | Test PR-AUC | Test Log-Loss |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Native NaN (26) | 26 | 0.2861 | **0.6061** | 0.3228 | −0.1875 | 0.4220 | 0.2305 | 0.9052 |
+| Active-13 | 13 | 0.2861 | **0.6061** | 0.3228 | −0.1875 | 0.4220 | 0.2305 | 0.9052 |
+| Median-imputed, `keep_empty_features=True` (26) | 26 | **0.2853** | 0.5919 | **0.3187** | **−0.1725** | **0.4232** | **0.2310** | **0.8962** |
+
+Test Brier delta vs native NaN: Active-13 **+0.0000**, imputed **−0.0041** (negative =
+lower Brier than native). Active-13 predictions are identical to native-26 because all 13
+dropped columns are constant NaN/zero in train; imputation slightly improves Brier on both
+validation and test while lowering validation ROC-AUC.
+
+### Wall-clock timings and API usage (`results/timing.json` only)
+
+| Variant | Fit (s) | Predict val (s) | Predict test (s) | Total (s) | Wall ms per test tick | Test Brier |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Thinking OFF | 1.58 | 0.48 | 0.44 | 2.50 | 3.85 | 0.3228 |
+| Thinking ON (`micro`, selected) | 68.46 | 4.24 | 4.76 | 77.45 | 119.52 | 0.3796 |
+| Thinking ON (`mini`) | 68.42 | 4.29 | 4.59 | 77.30 | 119.28 | 0.3782 |
+| Hybrid (test routed share 0%) | — | — | — | — | 3.85 | 0.3228 |
+
+- Thinking ON costs **43.3×** the OFF fit time and **31.0×** the total wall-clock compute
+  measured here; its gain is negative on validation and pooled test.
+- The Pareto x-axis is the measured wall-clock compute proxy from `timing.json`
+  (`(fit + validation predict + test predict) / 648 × 1000` ms; hybrid adds the routed ON
+  test-predict share, which is zero here). Both OFF/hybrid (3.85 ms) and ON (119.52 ms)
+  sit below the gold 200 ms budget line on this amortised proxy, but the ON fit alone took
+  68.46 s of API time.
+- API usage recorded in `timing.json`: the run finished at 633,476 of 5,000,000 monthly
+  credits (`api_usage.after`; the pre-run snapshot was not captured because the client
+  authenticates lazily, so `api_usage.before` is `null`).
+
+### Offline-demo path (separate, clearly labelled)
+
+`--offline-demo` still runs deterministic scikit-learn surrogates in ~7 s without
+credentials and writes [`results/metrics_offline_demo.json`](results/metrics_offline_demo.json)
+when live `results/metrics.json` exists (live metrics and charts are left untouched).
+Offline test Brier: OFF 0.3157, ON 0.2854, Hybrid 0.3180 — **offline-demo surrogates,
+not live TabPFN-4 API results**.
 
 ### Charts
 
-![Door 08 — Thinking OFF vs ON Pareto frontier](results/pareto_thinking_tradeoff.png)
+![Door 08 — Thinking OFF vs ON Pareto frontier (live TabPFN-4 API)](results/pareto_thinking_tradeoff.png)
 
 Interactive: [`results/pareto_thinking_tradeoff.html`](results/pareto_thinking_tradeoff.html)
-(offline-demo Brier Skill vs mean latency on a log axis, with gold 200 ms live budget).
+— live Brier Skill Score vs mean wall-clock ms per test tick (log scale; x-values from
+`results/timing.json`), with the gold 200 ms live budget line. Because the validation-derived
+gate enables no horizon, the Hybrid marker overlays Thinking OFF at 3.85 ms / BSS −0.187.
 
-![Door 08 — Brier improvement by horizon](results/regime_thinking_delta.png)
+![Door 08 — Brier improvement by horizon (live TabPFN-4 API)](results/regime_thinking_delta.png)
 
 Interactive: [`results/regime_thinking_delta.html`](results/regime_thinking_delta.html)
-(offline-demo Δ Brier = Brier(OFF) − Brier(model), split by `0dte`, `short_swing`, `swing`).
+— live Δ Brier = Brier(OFF) − Brier(model), split by `0dte`, `short_swing`, `swing`.
+Hybrid bars are zero because the gate routes 0% of ticks to ON.
 
 Both charts are KC Terminal Cards rendered with `render_kc_chart(...)` from
 [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) following
-[`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) (2× Retina
-1400×820 PNG + interactive HTML, tooltip `rgba(6,12,17,0.95)`).
+[`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) (2× Retina 1400×820 PNG +
+interactive HTML, bottom legend, colors `#00e5ff` OFF/TabPFN-4, `#00ffbb` Thinking/gains,
+`#3b82f6` hybrid, `#d4af37` thresholds, tooltip `rgba(6,12,17,0.95)`).
 
 ## Decision rule
 
 ```python
 from src.adaptive_thinking_gate import GatePolicy, should_use_thinking
 
-policy = GatePolicy(uncertainty_margin=0.04, missingness_threshold=0.20)
+# Derived on validation only from the live TabPFN-4 run: no horizon beat OFF.
+policy = GatePolicy(enabled_horizons=())
 use_on = should_use_thinking(horizon, p_off, effective_missingness, policy)
-# ON iff (horizon == "0dte" and |p_off - 0.5| < 0.04) or effective_missingness > 0.20
+# -> False for every horizon on this dataset snapshot
 ```
 
 Deployment rule in words:
 
-1. Always run the fast Thinking OFF path first to get `p_off`.
-2. Escalate to Thinking ON when the tick is `0dte` and uncertain (`|p_off - 0.5| < 0.04`) or when effective feature missingness exceeds 20%.
-3. Keep all other ticks — including routine `swing` and `short_swing` ticks — on Thinking OFF.
-4. On this validation split, the gate did **not** produce a positive validation Brier gain over always-OFF (OFF 0.2355 vs Hybrid 0.2419), so the pre-registered gate target is **not met**; deploy only after re-validating the margin on fresher data.
+1. Run the fast Thinking OFF path first (`v4_default`, native NaN, 26 features).
+2. Derive `enabled_horizons` on the **validation** split: route a horizon to Thinking ON
+   only if validation Brier(ON) < validation Brier(OFF).
+3. On this live validation snapshot Thinking ON is worse on every horizon
+   (`0dte` +0.0158, `short_swing` +0.0165, `swing` +0.0039 Brier), so the gate keeps all
+   ticks on Thinking OFF; the hybrid equals Thinking OFF.
+4. Do not flip the gate on the test split; re-derive it on fresh validation data when the
+   model or regime changes. The large validation→test reversals (for example `swing`
+   Brier OFF 0.2878 vs ON 0.5741) are evidence of instability, not a tuning signal.
 
 ## Failure modes & limitations
 
-- **Offline-demo surrogates, not live TabPFN-4.** Thinking OFF/ON are scikit-learn surrogates on the real official splits; live TabPFN-4 must be run with `--live` and `TABPFN_API_KEY` in the environment. No live API numbers are claimed here.
-- **Severe label drift train → test.** Positive rate drops from 0.546 (train) to 0.284 (test); at horizon level the test positive rate is 0.458 (`0dte`), 0.283 (`short_swing`), 0.093 (`swing`) versus train rates above 0.46. Every model has negative Brier Skill Score on test against the train climatology (OFF −0.161, ON −0.050, Hybrid −0.162).
-- **Thinking adds no value on `swing` in validation.** Validation Brier for `swing`: OFF 0.2098 vs ON 0.2612 (Δ −0.0514, ON worse). The test split reverses this (ON 0.2872 vs OFF 0.3853, Δ +0.0981) under the label drift above; we treat that reversal as non-generalising drift, not evidence for thinking on calm trend data. `short_swing` validation also slightly favours ON (0.2356 vs 0.2405) while test slightly favours OFF (0.2999 vs 0.2931).
-- **Gate target not met.** The validation-tuned gate routes 20.8% of validation and 16.5% of test ticks to ON (≈13% extra mean latency vs always-ON, inside the ~25% latency target) but captures none of the pooled ON test gain (capture ratio −0.5%; 0.9 target not met). Routed `0dte` rows actually hurt test Brier by 0.0027, while 3 high-missingness rows in `short_swing`/`swing` helped slightly. A gate tuned or structured differently (for example horizon-aware routing that can escalate `swing` when validation supports it) is future work.
-- **Effective missingness is nearly inert in this cohort.** Raw 26-column missingness is ~50% for every row because of the 12 contract-level all-NaN columns; after excluding them, effective missingness averages ~6–7% and the `>0.20` threshold fires on 0 validation and 3 test rows. The missingness trigger is implemented and unit-tested synthetically, but cannot carry the gate on this dataset.
-- **Latency is tiny relative to the 200 ms budget.** All variants are far below 200 ms p99 in the offline demo (OFF 0.97 ms, ON 39.33 ms, Hybrid 32.71 ms), so the budget line is non-binding here; relative compute cost (39× for ON, 5.8× for Hybrid) is the meaningful trade-off. Hybrid p99 approaches ON p99 because tail ticks include the routed ON calls. Latency is hardware-dependent and is the only non-deterministic field in `results/metrics.json`.
-- **Native NaN handling is not clearly better.** HGB native NaN improves test Brier by only 0.0010 vs median imputation and loses 0.0012 on validation; most missing columns are structurally absent, so missingness-aware modelling has limited leverage on this table.
+- **Honest negative live result.** With `v4_default`, pooled multi-context Thinking ON
+  (`micro` and `mini`, `group_col="context"`, `group_time_col="row_order"`,
+  `thinking_metric="log_loss"`) underperforms Thinking OFF on validation Brier for all
+  three horizons and on pooled test (0.3796 vs 0.3228). The validation-derived gate
+  therefore disables Thinking ON completely and the 0.90 gain-capture target is not met.
+- **Severe label drift train → test.** Positive rate drops from 0.546 (train) to 0.284
+  (test); every test BSS is negative (OFF −0.187, ON −0.396, Hybrid −0.187).
+- **Validation ↔ test reversals.** On validation ON is worse on every horizon; on test ON
+  improves `0dte` (+0.0064 Brier) and `short_swing` (+0.0921) but degrades `swing`
+  (−0.2863) and loses pooled. With 204–225 test rows per horizon these slices are noisy;
+  the test split was not used for tuning.
+- **Effort selection is fragile.** `micro` beat `mini` on validation Brier by 0.000168,
+  while `mini` had marginally lower validation log loss and slightly better test Brier
+  (0.3782 vs 0.3796). `medium` was skipped because its `estimate_cost` quote (2,966,400
+  quota units) exceeded the 1,600,000 door cap; no claim is made about larger thinking
+  efforts.
+- **Thinking cost is fit-time heavy.** A live Thinking ON fit takes 68.46 s vs 1.58 s for
+  OFF (43.3×); total measured compute is 31.0×. Latency and API usage are hardware/network
+  and quota dependent and live only in `results/timing.json`; the Pareto x-axis is an
+  explicitly documented wall-clock proxy, not an offline single-row latency benchmark.
+- **Bootstrap uncertainty is wide.** With 648 test rows in 216 blocks (3 correlated
+  symbols per block), 95% Brier CIs span roughly 0.05–0.06; the Δ Brier (OFF−ON) CI
+  [−0.0936, −0.0228] supports OFF being better on pooled test, but per-horizon decisions
+  would need more data.
+- **Native NaN is not clearly superior.** Active-13 predictions are identical to native-26
+  (the dropped columns carry no train signal; `us10y` is all-NaN in train and observed in
+  only 82 test rows). Median imputation with `keep_empty_features=True` slightly lowers
+  Brier on validation (−0.0008) and test (−0.0041) but lowers validation ROC-AUC
+  (0.5919 vs 0.6061). Missingness-aware modelling has limited leverage on this table.
+- **Live service snapshot.** Results depend on the hosted TabPFN-4 service version and
+  model path (`v4_default`) at run time; repeated live runs may differ slightly and consume
+  API quota. Tests mock the live client and make no real API calls.
+- **Offline demo is a separate surrogate benchmark.** Its numbers (`metrics_offline_demo.json`)
+  are not live TabPFN-4 results and are never mixed with the live tables above.
 
 ## Setup
 
-Run from the repository root:
+Run from the repository root (Python >= 3.10; `tabpfn-client >= 0.11.2` requires 3.10+):
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate   # Python >= 3.9
-pip install -r requirements.txt                       # numpy, pandas, pyarrow, playwright
-pip install "scikit-learn>=1.3"                       # offline-demo surrogates + baselines
-pip install playwright && playwright install chromium # optional: only for PNG chart export (Google Chrome is auto-detected)
-# Live mode only: install tabpfn or tabpfn-client and set TABPFN_API_KEY in your shell env (never commit it)
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -r requirements.txt
+# or door-specific extras: python-dotenv, tabpfn-client>=0.11.2, playwright for charts
+cp .env.example .env   # fill TABPFN_TOKEN (or TABPFN_API_KEY) locally; never commit .env
 ```
+
+`.env` is gitignored (checked with `git status --ignored`) and skipped by
+`shared/security_scan.py --all`. `python-dotenv` loads it at run time; credentials are never
+printed, logged or written to JSON/Markdown. `TABPFN_DISABLE_DOTENV=1` disables `.env`
+loading (used by the fail-closed unit test).
 
 Rebuild shared assets (already committed; only needed after changes):
 
 ```bash
-python3 shared/extract_clean_datasets.py   # shared/datasets/*.parquet + MANIFEST.json
-python3 shared/security_scan.py            # zero-leakage gate -> OK — 0 findings
+.venv/bin/python shared/extract_clean_datasets.py   # shared/datasets/*.parquet + MANIFEST.json
+.venv/bin/python shared/security_scan.py --all      # zero-leakage gate -> OK — 0 findings
 ```
 
-Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code goes into [`src/`](src/__init__.py).
+Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code goes into
+[`src/`](src/__init__.py).
 
 ## Reproduce
 
 ```bash
-# deterministic offline demo (default; ~8 s) -> results/metrics.json
-python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo
+# 1) Live TabPFN-4 benchmark (needs .env credentials; writes results/metrics.json + timing.json)
+.venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --live
 
-# deterministic KC ECharts from results/metrics.json -> results/*.png + *.html
-python3 door-08-tabpfn4-thinking/src/plot_pareto.py
+# 2) Deterministic KC ECharts from results/metrics.json + results/timing.json
+.venv/bin/python door-08-tabpfn4-thinking/src/plot_pareto.py
 
-# tests (13 tests, offline + mocked live path + CLI + chart checks)
-python3 -m pytest door-08-tabpfn4-thinking/tests -q
+# 3) Offline-demo check (surrogates, ~7 s, no credentials; writes metrics_offline_demo.json
+#    when live results/metrics.json exists and leaves live metrics/charts untouched)
+.venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo
 
-# live TabPFN-4 path (requires tabpfn/tabpfn-client + TABPFN_API_KEY; fails loudly otherwise)
-python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --live
+# 4) Tests (17 tests: live metrics contract, gate, bootstrap, ablation, charts,
+#    offline determinism, mocked live client + fail-closed CLI; no real API calls)
+.venv/bin/python -m pytest door-08-tabpfn4-thinking/tests -q
 
-# security gate
-python3 shared/security_scan.py
+# 5) Security gate
+.venv/bin/python shared/security_scan.py --all
+```
+
+Resume an interrupted live run (only stages missing from `results/live_cache.json` are
+re-run; the cache is deleted after a successful run):
+
+```bash
+.venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --live --reuse-cache
 ```
 
 ## Charts
 
-All charts in this door use the **Krupp Capital Orderflow Terminal** ECharts 5.6+ design — no Matplotlib/Seaborn.
+All charts in this door use the **Krupp Capital Orderflow Terminal** ECharts 5.6+ design —
+no Matplotlib/Seaborn.
 
-- **Renderer:** [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) — call `render_kc_chart(option, *, title, subtitle, takeaway, source, rows, metric, out_png, out_html, legend=None)`. It wraps the option in a KC Terminal Card (top header with `KRUPP CAPITAL · ADVENT OF TABPFN-4`, ECharts canvas, mandatory bottom legend + takeaway + provenance) and exports a deterministic 2× Retina PNG plus an interactive HTML file (tooltip `rgba(6,12,17,0.95)`).
-- **Binding spec:** [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) — tokens, axis/tooltip styling, color semantics (`#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055` baseline loss/tail risk, `#d4af37` thresholds/cumulative), legend and provenance rules.
-- **Reference:** [`../shared/sample_kc_chart.png`](../shared/sample_kc_chart.png) · [`../shared/sample_kc_chart.html`](../shared/sample_kc_chart.html)
+- **Renderer:** [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) —
+  `render_kc_chart(...)` wraps the option in a KC Terminal Card and exports a deterministic
+  2× Retina PNG (1400×820 px) plus interactive HTML.
+- **Binding spec:** [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md).
+- **Data inputs:** `results/metrics.json` (predictive metrics, wall-clock-free) and
+  `results/timing.json` (live wall-clock timings and Pareto x-values).
+- **Reference:** [`../shared/sample_kc_chart.png`](../shared/sample_kc_chart.png) ·
+  [`../shared/sample_kc_chart.html`](../shared/sample_kc_chart.html)
 
-Charts are generated exclusively via `render_kc_chart(...)` and committed as
-`results/pareto_thinking_tradeoff.png` + `.html` and
-`results/regime_thinking_delta.png` + `.html` (default 700×410 CSS → 1400×820 px).
+Charts are committed as `results/pareto_thinking_tradeoff.png` + `.html` and
+`results/regime_thinking_delta.png` + `.html`.
 
 ## Submission layout
 
 ```text
 door-08-tabpfn4-thinking/
-├── README.md                     # brief, results, decision rule, setup, limitations
-├── pyproject.toml                # door package metadata (scikit-learn dependency)
+├── README.md                     # brief, live results, decision rule, setup, limitations
+├── VIDEO_SCRIPT.md               # 115-second live demo script
+├── pyproject.toml                # tabpfn-client>=0.11.2, python-dotenv, scikit-learn
 ├── src/
 │   ├── __init__.py
-│   ├── data.py                   # dataset/split/missingness/metric helpers
-│   ├── adaptive_thinking_gate.py # should_use_thinking + validation-only tuning
-│   ├── tabpfn_adapter.py         # live TabPFN-4 runner (env credential, loud failure)
-│   ├── benchmark_thinking.py     # dual-mode benchmark (--offline-demo | --live)
-│   └── plot_pareto.py            # KC Terminal ECharts from metrics.json
+│   ├── data.py                   # splits, missingness, metrics, cluster bootstrap
+│   ├── adaptive_thinking_gate.py # validation-derived horizon gate
+│   ├── tabpfn_adapter.py         # hosted TabPFN-4 v4_default / Thinking adapter
+│   ├── benchmark_thinking.py     # dual-mode benchmark (--live | --offline-demo)
+│   └── plot_pareto.py            # KC Terminal ECharts from metrics.json + timing.json
 ├── tests/
-│   └── test_thinking.py          # 13 tests
-├── data/.gitkeep                 # local scratch only — raw data is never committed
+│   └── test_thinking.py          # 17 tests, mocked live path, no real API calls
+├── data/.gitkeep                 # local scratch only
 ├── results/
-│   ├── metrics.json
+│   ├── metrics.json              # live TabPFN-4 metrics (wall-clock-free)
+│   ├── timing.json               # live wall-clock timings + API usage
+│   ├── metrics_offline_demo.json # deterministic surrogate offline check
 │   ├── pareto_thinking_tradeoff.png / .html
 │   └── regime_thinking_delta.png / .html
-└── VIDEO_SCRIPT.md               # 105-second demo script
+└── VIDEO_SCRIPT.md
 ```
 
-Checklist before opening a pull request:
+Checklist:
 
-- [x] Reproducible code in `src/` with fixed seeds and documented runtime
-- [x] Metrics only from the official `split` (pooled + per horizon)
-- [x] Baselines and calibration metrics reported (Brier, BSS, log loss, ROC-AUC, PR-AUC)
-- [x] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded in this README
-- [x] `VIDEO_SCRIPT.md` finalized and consistent with `results/metrics.json`
-- [x] `python3 shared/security_scan.py` prints `OK — 0 findings`
-- [x] No raw caches, credentials, tokens or absolute local paths committed
+- [x] Genuine live TabPFN-4 API run (`meta.live_tabpfn_used: true`, `v4_default`)
+- [x] Thinking mode uses `group_col="context"`, `group_time_col="row_order"`,
+      `thinking_metric="log_loss"`; no `fit_with_cache`, `sample_weight` or `time_col`
+- [x] Validation-only gate and effort selection; test never used for tuning
+- [x] Live ablation Native-NaN 26 vs Active-13 vs Imputed `keep_empty_features=True`
+- [x] Cluster-bootstrap CIs over `(horizon_key, row_order)` blocks (1,000 replicates)
+- [x] Wall-clock timings strictly in `results/timing.json`; metrics.json deterministic
+- [x] Charts via `render_kc_chart(...)` as `results/*.png` + `.html`, embedded above
+- [x] `VIDEO_SCRIPT.md` consistent with live `results/metrics.json` and `timing.json`
+- [x] Offline demo check keeps live metrics/charts untouched
+- [x] 17 tests pass; security scan `OK — 0 findings`; no credentials or absolute paths committed
 
 ## Video script
 
-[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 105-second demo script with the exact
-numbers from `results/metrics.json`.
+[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 115-second demo script with the exact live numbers
+from `results/metrics.json` and `results/timing.json`.

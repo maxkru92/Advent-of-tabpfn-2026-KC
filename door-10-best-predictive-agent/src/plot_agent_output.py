@@ -41,11 +41,16 @@ def build_chart(metrics: Dict[str, Any]) -> None:
     widths = [round(max(0.01, float(w["ci_high"]) - float(w["ci_low"])), 3) for w in windows]
 
     top = windows[0]
+    is_live = bool(metrics.get("meta", {}).get("live_tabpfn_used"))
+    engine_short = "live TabPFN-4" if is_live else "offline-demo surrogate"
+    line_name = "Calibrated probability · live TabPFN-4" if is_live else "Calibrated probability · offline demo"
     takeaway = (
-        "%d of %d 0DTE windows clear the %.2f action threshold, led by %s at P=%.2f "
-        "(offline-demo surrogate)." % (n_above, n_total, threshold, top["label"], float(top["probability"]))
+        "%d of %d 0DTE windows clear the %.2f action threshold, led by %s at P=%.2f (%s)."
+        % (n_above, n_total, threshold, top["label"], float(top["probability"]), engine_short)
     )
-    subtitle = "0DTE test windows · calibrated P(target=1) + 90% CI · offline-demo surrogate"
+    subtitle = f"0DTE test windows · calibrated P(target=1) + 90% CI · {engine_short}"
+    if len(subtitle) > 85:
+        subtitle = f"0DTE test windows · calibrated P(target=1) + 90% CI · {'live' if is_live else 'offline demo'}"
 
     option: Dict[str, Any] = {
         "grid": {"left": 44, "right": 24, "top": 30, "bottom": 44, "containLabel": False},
@@ -86,7 +91,7 @@ def build_chart(metrics: Dict[str, Any]) -> None:
                 "itemStyle": {"color": "rgba(0,229,255,0.16)"},
             },
             {
-                "name": "Calibrated probability · offline demo",
+                "name": line_name,
                 "type": "line",
                 "data": probs,
                 "symbol": "circle",
@@ -108,7 +113,7 @@ def build_chart(metrics: Dict[str, Any]) -> None:
                                 "color": KC_TOKENS["gold"],
                                 "fontSize": 9,
                                 "fontFamily": KC_TOKENS["mono"],
-                                "position": "insideEndTop",
+                                "position": "insideStartTop",
                             },
                         }
                     ],
@@ -117,13 +122,13 @@ def build_chart(metrics: Dict[str, Any]) -> None:
         ],
     }
     legend = [
-        {"name": "Calibrated probability · offline demo", "color": KC_TOKENS["cyan"], "kind": "line"},
+        {"name": line_name, "color": KC_TOKENS["cyan"], "kind": "line"},
         {"name": "90% CI band", "color": KC_TOKENS["cyan"], "kind": "band"},
         {"name": "Action threshold %.2f" % threshold, "color": KC_TOKENS["gold"], "kind": "dash"},
     ]
     result = render_kc_chart(
         option,
-        title="Door 10 · Agent Breakout Contexts (offline demo)",
+        title="Door 10 · Agent Breakout Contexts (%s)" % ("live" if is_live else "offline"),
         subtitle=subtitle,
         takeaway=takeaway,
         source="shared/datasets/door08_tabpfn4_thinking.parquet",

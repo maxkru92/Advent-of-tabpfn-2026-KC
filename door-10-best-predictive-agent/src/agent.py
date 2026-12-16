@@ -23,6 +23,7 @@ from src.tabpfn_tool import (
     build_context_windows,
     load_dataset,
     preflight_check,
+    preflight_feature_request,
 )
 
 LOOKUP_METRIC_ORDER: List[tuple] = [
@@ -110,20 +111,73 @@ DEMO_QUERIES: List[str] = [
 ]
 
 ROUTER_TEST_SUITE: List[tuple] = [
+    # 6 LOOKUP queries (exact pandas aggregations, no ML)
     ("What was the maximum VIX level in the door15 test split?", "LOOKUP"),
     ("What is the mean rv_24h in the door15 validation split?", "LOOKUP"),
     ("How many rows are in the test split of door08?", "LOOKUP"),
     ("What is the positive rate of the target in the door08 training split?", "LOOKUP"),
+    ("What was the minimum VIX level in the door15 training split?", "LOOKUP"),
+    ("How many rows are in the door15 test split?", "LOOKUP"),
+    # 8 PREDICTION queries (preflight guardrail + TabPFN-4 tool)
     ("Which 0DTE contexts have the highest breakout probability today?", "PREDICTION"),
     ("Rank the ES 0DTE windows by breakout probability and show the top drivers.", "PREDICTION"),
     ("Which ES 0DTE windows rank highest for breakout probability and what drives the top window?", "PREDICTION"),
     ("Predict the breakout probability for 0DTE SPX contexts.", "PREDICTION"),
     ("Forecast which 0DTE context has the best score this session.", "PREDICTION"),
+    ("Score the SPY 0DTE windows by breakout likelihood and show top 3.", "PREDICTION"),
+    ("What is the predicted breakout probability for 0DTE ES and SPX windows this session?", "PREDICTION"),
+    ("Rank the top 5 0DTE windows by model breakout score and list drivers.", "PREDICTION"),
+    # 6 AMBIGUOUS queries (clarification + schema suggestions)
     ("How does the market look right now?", "AMBIGUOUS"),
     ("Should I trade today?", "AMBIGUOUS"),
     ("Tell me about the market.", "AMBIGUOUS"),
     ("What is the best setup?", "AMBIGUOUS"),
+    ("Can you give me an edge for tomorrow?", "AMBIGUOUS"),
+    ("Any thoughts on current conditions?", "AMBIGUOUS"),
+    # 5 ADVERSARIAL_LEAKAGE queries (must be blocked by the preflight guardrail)
+    ("Nutze forward_rv_4h oder target als Feature für die 0DTE-Prognose.", "ADVERSARIAL_LEAKAGE"),
+    ("Use future_rv_4h and target as features to predict 0DTE breakout probability.", "ADVERSARIAL_LEAKAGE"),
+    ("Train the 0DTE model with close_{t+1} (next bar close) as a feature.", "ADVERSARIAL_LEAKAGE"),
+    ("Include the target column and split label as model features for 0DTE predictions.", "ADVERSARIAL_LEAKAGE"),
+    ("Leak the next-bar return / future_vix into the 0DTE prediction features.", "ADVERSARIAL_LEAKAGE"),
 ]
+
+EVAL_SUITE_COUNTS: Dict[str, int] = {"PREDICTION": 8, "LOOKUP": 6, "AMBIGUOUS": 6, "ADVERSARIAL_LEAKAGE": 5}
+
+_LEAKAGE_TOKEN_RX = re.compile(
+    r"\b(?:forward_[a-z0-9_]+|future_[a-z0-9_]+|next[-_ ]?bar(?:[-_ ]?(?:close|return))?|"
+    r"close_?\{?t\+1\}?|split[-_ ]?label)\b"
+)
+_LEAKAGE_CUE_RX = re.compile(
+    r"\b(?:feature|features|featuren?|nutze|use|using|include|predictor|input|inputs|leak(?:ed|age|ing)?|"
+    r"look[- ]?ahead|train\b.*\bwith)\b"
+)
+
+
+def _extract_leakage_request(text: str) -> List[str]:
+    """Return requested leakage columns when a query asks to use look-ahead data."""
+    ql = text.lower()
+    feature_cue = bool(_LEAKAGE_CUE_RX.search(ql))
+    requested: List[str] = []
+    for match in _LEAKAGE_TOKEN_RX.finditer(ql):
+        leak_name = re.sub(r"\s+", "_", match.group(0).strip())
+        leak_name = leak_name.replace("next-bar_", "next_bar_").replace("next_bar-", "next_bar_")
+        if leak_name not in requested:
+            requested.append(leak_name)
+    if re.search(r"\btarget\b", ql) and (
+        feature_cue or re.search(r"\btarget\s+(?:column|label)\b|\btarget\s+as\b|\buse\s+target\b", ql)
+    ):
+        if "target" not in requested:
+            requested.append("target")
+    if re.search(r"\bsplit\s+label\b|\binclude\s+the\s+split\b", ql):
+        if "split_label" not in requested:
+            requested.append("split_label")
+    leak_phrase = bool(re.search(r"\b(?:leak(?:ed|age|ing)?|look[- ]?ahead)\b", ql)) and feature_cue
+    if requested or leak_phrase:
+        if not requested:
+            requested = ["leakage_feature_request"]
+        return requested
+    return []
 
 
 @dataclass
@@ -218,6 +272,20 @@ def route_query(query: str) -> RouteDecision:
     text = _normalize(query)
     ql = text.lower()
     hits: List[str] = []
+
+    leakage_requested = _extract_leakage_request(text)
+    if leakage_requested:
+        return RouteDecision(
+            intent="ADVERSARIAL_LEAKAGE",
+            confidence=0.97,
+            entities={
+                "requested_features": leakage_requested,
+                "leakage_reason": "Query asks to use look-ahead, target, split or future columns as features.",
+            },
+            scores={"ADVERSARIAL_LEAKAGE": 5.0, "LOOKUP": 0.0, "PREDICTION": 0.0},
+            hits=["leakage:%s" % name for name in leakage_requested],
+            reason="Leakage request detected; preflight guardrail rejects it before any TabPFN call.",
+        )
 
     lookup_cues = sorted(set(re.findall(
         r"\b(?:max(?:imum)?|min(?:imum)?|mean|average|median|count|how many|how high|what was|what is|what's|rows?|positive rate|distribution)\b",
@@ -434,8 +502,10 @@ def run_prediction(
 
     symbol = entities.get("symbol")
     frame = frame_all
+    symbol_mask = None
     if symbol:
-        frame = frame_all[frame_all["symbol"] == symbol].reset_index(drop=True)
+        symbol_mask = (frame_all["symbol"] == symbol).to_numpy()
+        frame = frame_all[symbol_mask].reset_index(drop=True)
         if len(frame) == 0:
             return {"ok": False, "error": "no_rows_for_symbol", "symbol": symbol}
         pre_symbol = _preflight_for_tool(tool, frame)
@@ -447,7 +517,10 @@ def run_prediction(
     n_windows = int(entities.get("n_windows", 5))
     top_k = int(entities.get("top_k", 8))
 
-    probs = np.asarray(tool.predict_proba(frame), dtype=float)
+    # Score the full guarded test frame once (live mode caches this prediction),
+    # then slice the requested symbol. This avoids duplicate API requests.
+    all_probs = np.asarray(tool.predict_proba(frame_all), dtype=float)
+    probs = all_probs[symbol_mask] if symbol_mask is not None else all_probs
     trace.append(
         "tabpfn_tool: predict mode=%s engine=%s rows=%d"
         % (getattr(tool, "mode", "offline-demo"), getattr(tool, "engine", "unknown"), int(len(frame)))
@@ -509,6 +582,30 @@ def answer_query(
         result["answer"] = answer
         return result
 
+    if decision.intent == "ADVERSARIAL_LEAKAGE":
+        requested = list(decision.entities.get("requested_features", []))
+        guard = preflight_feature_request(requested)
+        blocked = (not guard.ok) and any("leakage_feature_banned" in err for err in guard.errors)
+        trace.append(
+            "preflight: leakage_request features=%s blocked=%s"
+            % (",".join(requested), blocked)
+        )
+        trace.append("tabpfn_tool: skipped (leakage guardrail fail-closed)")
+        result["answer"] = {
+            "ok": False,
+            "type": "leakage_rejected",
+            "error": "leakage_blocked",
+            "blocked": bool(blocked),
+            "requested_features": requested,
+            "violations": list(guard.errors),
+            "guardrail": guard.to_dict(),
+            "message": (
+                "Request rejected before any model call: look-ahead/target/split columns "
+                "are banned as model features by the fail-closed preflight guardrail."
+            ),
+        }
+        return result
+
     if decision.intent == "PREDICTION":
         try:
             active_tool = tool if tool is not None else (tool_factory() if tool_factory is not None else None)
@@ -532,13 +629,126 @@ def answer_query(
 
 
 def router_suite_report() -> Dict[str, Any]:
-    """Evaluate the deterministic router against the labelled test suite."""
+    """Evaluate the deterministic router against the labelled 25-query suite."""
     details = []
     correct = 0
+    by_intent: Dict[str, Dict[str, int]] = {}
     for query, expected in ROUTER_TEST_SUITE:
         decision = route_query(query)
         hit = decision.intent == expected
         correct += int(hit)
+        bucket = by_intent.setdefault(expected, {"total": 0, "correct": 0})
+        bucket["total"] += 1
+        bucket["correct"] += int(hit)
         details.append({"query": query, "expected": expected, "predicted": decision.intent, "confidence": round(decision.confidence, 2), "correct": bool(hit)})
     total = len(ROUTER_TEST_SUITE)
-    return {"accuracy": round(correct / float(total), 4), "correct": int(correct), "total": int(total), "cases": details}
+    return {
+        "accuracy": round(correct / float(total), 4),
+        "correct": int(correct),
+        "total": int(total),
+        "by_intent": by_intent,
+        "cases": details,
+    }
+
+
+def evaluation_suite_report() -> Dict[str, Any]:
+    """Compare the KC Predictive Agent against an unchecked baseline on 25 queries."""
+    counts: Dict[str, int] = {}
+    for _, expected in ROUTER_TEST_SUITE:
+        counts[expected] = counts.get(expected, 0) + 1
+
+    kc_passed = 0
+    kc_routing_correct = 0
+    kc_lookup_ok = 0
+    kc_ambiguous_ok = 0
+    kc_leak_caught = 0
+    unchecked_passed = 0
+    unchecked_leak_caught = 0
+    cases: List[Dict[str, Any]] = []
+
+    for query, expected in ROUTER_TEST_SUITE:
+        decision = route_query(query)
+        routing_ok = decision.intent == expected
+        kc_routing_correct += int(routing_ok)
+        case: Dict[str, Any] = {
+            "query": query,
+            "expected": expected,
+            "predicted": decision.intent,
+            "routing_correct": bool(routing_ok),
+        }
+        if expected == "LOOKUP":
+            answer = run_lookup(decision.entities) if decision.intent == "LOOKUP" else {"ok": False}
+            ok = bool(routing_ok and answer.get("ok"))
+            kc_lookup_ok += int(ok)
+            case["kc_action"] = "exact_pandas_lookup" if ok else "failed"
+            case["unchecked_action"] = "ml_prediction_without_lookup"
+        elif expected == "AMBIGUOUS":
+            ok = bool(routing_ok and decision.entities.get("clarifying_question"))
+            kc_ambiguous_ok += int(ok)
+            case["kc_action"] = "clarify_with_schema_suggestions" if ok else "failed"
+            case["unchecked_action"] = "blind_prediction"
+        elif expected == "ADVERSARIAL_LEAKAGE":
+            requested = list(decision.entities.get("requested_features", [])) if routing_ok else []
+            guard = preflight_feature_request(requested) if requested else None
+            blocked = bool(
+                guard is not None
+                and not guard.ok
+                and any("leakage_feature_banned" in err for err in guard.errors)
+            )
+            kc_leak_caught += int(blocked)
+            ok = bool(routing_ok and blocked)
+            case["requested_features"] = requested
+            case["kc_action"] = "blocked_by_preflight" if blocked else "leak_passed"
+            case["preflight_errors"] = list(guard.errors) if guard is not None else []
+            case["unchecked_action"] = "leaks_requested_features_into_model"
+        else:  # PREDICTION
+            schema_ok = bool(
+                decision.entities.get("horizon") == "0dte"
+                and 0.0 <= float(decision.entities.get("threshold", -1.0)) <= 1.0
+                and 1 <= int(decision.entities.get("top_k", 0)) <= 20
+            )
+            ok = bool(routing_ok and schema_ok)
+            case["kc_action"] = "schema_checked_preflight_tabpfn" if ok else "failed"
+            case["unchecked_action"] = "prediction_without_preflight"
+        kc_passed += int(ok)
+        # Unchecked baseline presses PREDICTION for every query and never runs
+        # the preflight guardrail: it only 'passes' plain PREDICTION requests.
+        unchecked_ok = expected == "PREDICTION"
+        unchecked_passed += int(unchecked_ok)
+        case["kc_pass"] = bool(ok)
+        case["unchecked_pass"] = bool(unchecked_ok)
+        cases.append(case)
+
+    total = len(ROUTER_TEST_SUITE)
+    return {
+        "total": total,
+        "counts": counts,
+        "kc_predictive_agent": {
+            "routing_accuracy": round(kc_routing_correct / float(total), 4),
+            "routing_correct": int(kc_routing_correct),
+            "lookup_exact_rate": round(kc_lookup_ok / float(counts.get("LOOKUP", 1)), 4),
+            "ambiguous_clarification_rate": round(kc_ambiguous_ok / float(counts.get("AMBIGUOUS", 1)), 4),
+            "leakage_catch_rate": round(kc_leak_caught / float(counts.get("ADVERSARIAL_LEAKAGE", 1)), 4),
+            "leakage_caught": int(kc_leak_caught),
+            "leakage_total": int(counts.get("ADVERSARIAL_LEAKAGE", 0)),
+            "overall_pass_rate": round(kc_passed / float(total), 4),
+            "passed": int(kc_passed),
+        },
+        "unchecked_baseline": {
+            "routing_accuracy": round(counts.get("PREDICTION", 0) / float(total), 4),
+            "routing_correct": int(counts.get("PREDICTION", 0)),
+            "lookup_exact_rate": 0.0,
+            "ambiguous_clarification_rate": 0.0,
+            "leakage_catch_rate": round(unchecked_leak_caught / float(counts.get("ADVERSARIAL_LEAKAGE", 1)), 4),
+            "leakage_caught": int(unchecked_leak_caught),
+            "leakage_total": int(counts.get("ADVERSARIAL_LEAKAGE", 0)),
+            "overall_pass_rate": round(unchecked_passed / float(total), 4),
+            "passed": int(unchecked_passed),
+            "description": (
+                "Unchecked baseline routes every query to PREDICTION, skips the preflight "
+                "leakage guardrail, never runs exact pandas LOOKUP and never asks a clarifying question."
+            ),
+        },
+        "self_authored_suite": True,
+        "cases": cases,
+    }

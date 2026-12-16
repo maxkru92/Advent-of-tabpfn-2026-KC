@@ -10,8 +10,8 @@ renders two deterministic KC Terminal Cards via ``shared/kc_echarts_renderer.py`
   in the high-volatility / gamma-stress slice: 10k subsample vs full context.
 
 All PNGs are 2x Retina (1400x820 px); HTML files are standalone interactive
-cards with the KC tooltip. Chart labels state that numbers are offline-demo
-surrogate results.
+cards with the KC tooltip. Chart titles and takeaways state the execution mode
+(live TabPFN-4 or offline-demo surrogate) from ``meta.offline_surrogate``.
 """
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ def _find_context(payload: Dict[str, Any], label: str) -> Dict[str, Any]:
 
 
 def _mode_tag(payload: Dict[str, Any]) -> str:
-    return "offline-demo surrogate" if payload["meta"].get("offline_surrogate", True) else "live TabPFN-4"
+    return "offline-demo surrogate" if payload["meta"].get("offline_surrogate", True) else "live TabPFN-4 API"
 
 
 def build_scaling_option(payload: Dict[str, Any]) -> Dict[str, Any]:
@@ -166,18 +166,27 @@ def scaling_copy(payload: Dict[str, Any]) -> Dict[str, Any]:
     pfull = full["metrics"][arm]
     test_rows = int(full["metrics"][arm]["n"])
     eligible_rows = int(payload["embargo"]["train_rows_eligible"])
+    offline = bool(payload["meta"].get("offline_surrogate", True))
     mode = _mode_tag(payload)
     subtitle = (
-        "PR-AUC (L) & BSS (R) vs context · test %s rows · full = %s train rows"
+        "PR-AUC (L) & BSS (R) vs context · test %s rows · full %s train rows"
         % (format(test_rows, ","), format(eligible_rows, ","))
     )
+    subject = "the TabPFN-4 %s" % mode if offline else "the %s" % mode
     takeaway = (
-        "With full embargoed context the TabPFN-4 %s reaches PR-AUC %.3f and BSS %+.3f, "
+        "With full embargoed context %s reaches PR-AUC %.3f and BSS %+.3f, "
         "up from PR-AUC %.3f and BSS %+.3f at the classic 10k subsample."
-        % (mode, pfull["pr_auc"], pfull["bss"], p10["pr_auc"], p10["bss"])
+        % (subject, pfull["pr_auc"], pfull["bss"], p10["pr_auc"], p10["bss"])
     )
+    recency = payload.get("recency_weighting")
+    if isinstance(recency, dict) and isinstance(recency.get("test_metrics"), dict):
+        rtest = recency["test_metrics"]
+        takeaway += (
+            " Recency weighting (half-life %g sessions) reaches PR-AUC %.3f and BSS %+.3f."
+            % (float(recency.get("selected_half_life_sessions", 0.0)), rtest.get("pr_auc", 0.0), rtest.get("bss", 0.0))
+        )
     return {
-        "title": "Door 01 · Embargoed context scaling (%s)" % ("offline demo" if payload["meta"].get("offline_surrogate", True) else "live"),
+        "title": "Door 01 · Context scaling (%s)" % ("offline demo" if offline else "live TabPFN-4"),
         "subtitle": subtitle,
         "takeaway": takeaway,
         "source": DATASET_REL,
@@ -273,12 +282,14 @@ def reliability_copy(payload: Dict[str, Any]) -> Dict[str, Any]:
         "Reliability · high-vol stress slice · test %s rows · 10k vs full"
         % format(test_rows, ",")
     )
+    offline = bool(payload["meta"].get("offline_surrogate", True))
     takeaway = (
-        "In the high-volatility stress slice the 10k subsample has ECE %.3f and Brier %.3f versus ECE %.3f and Brier %.3f at full context."
-        % (ten["ece"], ten["brier"], full["ece"], full["brier"])
+        "In the high-volatility stress slice the %s 10k subsample has ECE %.3f and Brier %.3f "
+        "versus ECE %.3f and Brier %.3f at full context."
+        % (_mode_tag(payload), ten["ece"], ten["brier"], full["ece"], full["brier"])
     )
     return {
-        "title": "Door 01 · High-vol tail calibration (%s)" % ("offline demo" if payload["meta"].get("offline_surrogate", True) else "live"),
+        "title": "Door 01 · Tail calibration (%s)" % ("offline demo" if offline else "live TabPFN-4"),
         "subtitle": subtitle,
         "takeaway": takeaway,
         "source": DATASET_REL,

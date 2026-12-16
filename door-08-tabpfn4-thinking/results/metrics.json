@@ -1,47 +1,436 @@
 {
   "ablation_nan_handling": {
-    "hgb_median_imputed": {
-      "test": {
-        "brier": 0.293933,
-        "bss": -0.081303,
-        "log_loss": 0.794895,
-        "n_rows": 648,
-        "positive_rate": 0.283951,
-        "pr_auc": 0.239921,
-        "roc_auc": 0.445143
+    "arms": {
+      "active_13": {
+        "features_dropped": [
+          "us10y",
+          "net_gex_norm",
+          "spot_flip_dist_pct",
+          "call_wall_dist_pct",
+          "put_wall_dist_pct",
+          "fragility",
+          "atm_spread_bps",
+          "atm_iv",
+          "iv_minus_rv",
+          "skew_25d",
+          "ssvi_residual",
+          "net_vanna",
+          "net_charm"
+        ],
+        "n_features": 13,
+        "test": {
+          "brier": 0.322789,
+          "bss": -0.187458,
+          "log_loss": 0.905221,
+          "n_rows": 648,
+          "positive_rate": 0.283951,
+          "pr_auc": 0.230524,
+          "roc_auc": 0.421992
+        },
+        "validation": {
+          "brier": 0.286078,
+          "bss": -0.163866,
+          "log_loss": 0.791628,
+          "n_rows": 654,
+          "positive_rate": 0.568807,
+          "pr_auc": 0.643321,
+          "roc_auc": 0.606126
+        }
       },
-      "validation": {
-        "brier": 0.277788,
-        "bss": -0.13014,
-        "log_loss": 0.753584,
-        "n_rows": 654,
-        "positive_rate": 0.568807,
-        "pr_auc": 0.633052,
-        "roc_auc": 0.557352
+      "median_imputed_keep_empty_26": {
+        "imputer": "SimpleImputer(strategy='median', keep_empty_features=True), fit on train",
+        "n_features": 26,
+        "test": {
+          "brier": 0.31872,
+          "bss": -0.172488,
+          "log_loss": 0.896217,
+          "n_rows": 648,
+          "positive_rate": 0.283951,
+          "pr_auc": 0.231015,
+          "roc_auc": 0.423152
+        },
+        "validation": {
+          "brier": 0.28529,
+          "bss": -0.160662,
+          "log_loss": 0.788476,
+          "n_rows": 654,
+          "positive_rate": 0.568807,
+          "pr_auc": 0.635036,
+          "roc_auc": 0.591922
+        }
+      },
+      "native_nan_26": {
+        "n_features": 26,
+        "test": {
+          "brier": 0.322789,
+          "bss": -0.187458,
+          "log_loss": 0.905221,
+          "n_rows": 648,
+          "positive_rate": 0.283951,
+          "pr_auc": 0.230524,
+          "roc_auc": 0.421992
+        },
+        "validation": {
+          "brier": 0.286078,
+          "bss": -0.163866,
+          "log_loss": 0.791628,
+          "n_rows": 654,
+          "positive_rate": 0.568807,
+          "pr_auc": 0.643321,
+          "roc_auc": 0.606126
+        }
       }
     },
-    "hgb_native_nan": {
-      "test": {
-        "brier": 0.292907,
-        "bss": -0.077531,
-        "log_loss": 0.791741,
-        "n_rows": 648,
-        "positive_rate": 0.283951,
-        "pr_auc": 0.247218,
-        "roc_auc": 0.4627
+    "definition": "Live TabPFN-4 v4_default ablation: native NaN (26 features) vs Active-13 (features observed in train) vs median-imputed keep_empty_features=True (26 features).",
+    "engine": "tabpfn4_v4_default_live (thinking=False for all ablation arms)",
+    "features_active_13": [
+      "hurst",
+      "rv_5m",
+      "rv_30m",
+      "vix",
+      "hy_corr",
+      "kyle_lambda",
+      "avwap_dist_pct",
+      "poc_dist_pct",
+      "horizon_0dte",
+      "horizon_short_swing",
+      "horizon_swing",
+      "minutes_since_rth_open",
+      "macro_opex_flag"
+    ],
+    "note": "us10y is all-NaN in train (populated only late in test), so the train-active feature set has 13 columns; no validation/test data is used to choose features.",
+    "test_brier_delta_vs_native": {
+      "active_13_minus_native": 0.0,
+      "imputed_minus_native": -0.004069
+    }
+  },
+  "cluster_bootstrap": {
+    "by_horizon": {
+      "0dte": {
+        "delta_brier_off_minus_variant": {
+          "hybrid": {
+            "bootstrap_mean": 0.0,
+            "ci95_high": 0.0,
+            "ci95_low": 0.0,
+            "point": 0.0
+          },
+          "thinking_on": {
+            "bootstrap_mean": 0.006481,
+            "ci95_high": 0.016273,
+            "ci95_low": -0.002905,
+            "point": 0.006443
+          }
+        },
+        "n_boot": 1000,
+        "n_clusters": 75,
+        "n_rows": 225,
+        "variants": {
+          "hybrid": {
+            "brier": {
+              "ci95_high": 0.29196,
+              "ci95_low": 0.257274,
+              "point": 0.274146
+            },
+            "bss": {
+              "ci95_high": 0.002725,
+              "ci95_low": -0.147516,
+              "point": -0.071108
+            },
+            "log_loss": {
+              "ci95_high": 0.78,
+              "ci95_low": 0.70772,
+              "point": 0.742949
+            }
+          },
+          "thinking_off": {
+            "brier": {
+              "ci95_high": 0.29196,
+              "ci95_low": 0.257274,
+              "point": 0.274146
+            },
+            "bss": {
+              "ci95_high": 0.002725,
+              "ci95_low": -0.147516,
+              "point": -0.071108
+            },
+            "log_loss": {
+              "ci95_high": 0.78,
+              "ci95_low": 0.70772,
+              "point": 0.742949
+            }
+          },
+          "thinking_on": {
+            "brier": {
+              "ci95_high": 0.286994,
+              "ci95_low": 0.248837,
+              "point": 0.267703
+            },
+            "bss": {
+              "ci95_high": 0.036513,
+              "ci95_low": -0.131406,
+              "point": -0.045933
+            },
+            "log_loss": {
+              "ci95_high": 0.770886,
+              "ci95_low": 0.691016,
+              "point": 0.730362
+            }
+          }
+        }
       },
-      "validation": {
-        "brier": 0.279033,
-        "bss": -0.135203,
-        "log_loss": 0.757085,
-        "n_rows": 654,
-        "positive_rate": 0.568807,
-        "pr_auc": 0.630518,
-        "roc_auc": 0.535671
+      "short_swing": {
+        "delta_brier_off_minus_variant": {
+          "hybrid": {
+            "bootstrap_mean": 0.0,
+            "ci95_high": 0.0,
+            "ci95_low": 0.0,
+            "point": 0.0
+          },
+          "thinking_on": {
+            "bootstrap_mean": 0.092249,
+            "ci95_high": 0.150107,
+            "ci95_low": 0.035404,
+            "point": 0.092099
+          }
+        },
+        "n_boot": 1000,
+        "n_clusters": 73,
+        "n_rows": 219,
+        "variants": {
+          "hybrid": {
+            "brier": {
+              "ci95_high": 0.460131,
+              "ci95_low": 0.354195,
+              "point": 0.405365
+            },
+            "bss": {
+              "ci95_high": -0.298594,
+              "ci95_low": -0.701635,
+              "point": -0.490808
+            },
+            "log_loss": {
+              "ci95_high": 1.291144,
+              "ci95_low": 1.006622,
+              "point": 1.135843
+            }
+          },
+          "thinking_off": {
+            "brier": {
+              "ci95_high": 0.460131,
+              "ci95_low": 0.354195,
+              "point": 0.405365
+            },
+            "bss": {
+              "ci95_high": -0.298594,
+              "ci95_low": -0.701635,
+              "point": -0.490808
+            },
+            "log_loss": {
+              "ci95_high": 1.291144,
+              "ci95_low": 1.006622,
+              "point": 1.135843
+            }
+          },
+          "thinking_on": {
+            "brier": {
+              "ci95_high": 0.35964,
+              "ci95_low": 0.269518,
+              "point": 0.313266
+            },
+            "bss": {
+              "ci95_high": -0.007593,
+              "ci95_low": -0.299269,
+              "point": -0.152099
+            },
+            "log_loss": {
+              "ci95_high": 0.944982,
+              "ci95_low": 0.741305,
+              "point": 0.839094
+            }
+          }
+        }
+      },
+      "swing": {
+        "delta_brier_off_minus_variant": {
+          "hybrid": {
+            "bootstrap_mean": 0.0,
+            "ci95_high": 0.0,
+            "ci95_low": 0.0,
+            "point": 0.0
+          },
+          "thinking_on": {
+            "bootstrap_mean": -0.286293,
+            "ci95_high": -0.222122,
+            "ci95_low": -0.343319,
+            "point": -0.286335
+          }
+        },
+        "n_boot": 1000,
+        "n_clusters": 68,
+        "n_rows": 204,
+        "variants": {
+          "hybrid": {
+            "brier": {
+              "ci95_high": 0.339893,
+              "ci95_low": 0.235377,
+              "point": 0.287793
+            },
+            "bss": {
+              "ci95_high": 0.188939,
+              "ci95_low": -0.179519,
+              "point": 0.005107
+            },
+            "log_loss": {
+              "ci95_high": 0.986697,
+              "ci95_low": 0.698035,
+              "point": 0.836619
+            }
+          },
+          "thinking_off": {
+            "brier": {
+              "ci95_high": 0.339893,
+              "ci95_low": 0.235377,
+              "point": 0.287793
+            },
+            "bss": {
+              "ci95_high": 0.188939,
+              "ci95_low": -0.179519,
+              "point": 0.005107
+            },
+            "log_loss": {
+              "ci95_high": 0.986697,
+              "ci95_low": 0.698035,
+              "point": 0.836619
+            }
+          },
+          "thinking_on": {
+            "brier": {
+              "ci95_high": 0.617614,
+              "ci95_low": 0.532193,
+              "point": 0.574128
+            },
+            "bss": {
+              "ci95_high": -0.864001,
+              "ci95_low": -1.110812,
+              "point": -0.984747
+            },
+            "log_loss": {
+              "ci95_high": 1.644216,
+              "ci95_low": 1.397022,
+              "point": 1.517355
+            }
+          }
+        }
       }
     },
-    "note": "Positive delta means the native-NaN HGB branch has the lower test Brier; the 12 structurally all-NaN columns carry no row-level signal.",
-    "test_brier_delta_imputed_minus_native": 0.001026
+    "climatology_train_rate": 0.545694,
+    "method": "cluster bootstrap over (horizon_key, row_order) blocks; 3 correlated symbols per block",
+    "n_boot": 1000,
+    "n_test_clusters": 216,
+    "n_test_rows": 648,
+    "pooled": {
+      "delta_brier_off_minus_variant": {
+        "hybrid": {
+          "bootstrap_mean": 0.0,
+          "ci95_high": 0.0,
+          "ci95_low": 0.0,
+          "point": 0.0
+        },
+        "thinking_on": {
+          "bootstrap_mean": -0.056834,
+          "ci95_high": -0.02277,
+          "ci95_low": -0.093577,
+          "point": -0.05678
+        }
+      },
+      "n_boot": 1000,
+      "n_clusters": 216,
+      "n_rows": 648,
+      "variants": {
+        "hybrid": {
+          "brier": {
+            "ci95_high": 0.349641,
+            "ci95_low": 0.295257,
+            "point": 0.322789
+          },
+          "bss": {
+            "ci95_high": -0.081876,
+            "ci95_low": -0.290234,
+            "point": -0.187458
+          },
+          "log_loss": {
+            "ci95_high": 0.980384,
+            "ci95_low": 0.8305,
+            "point": 0.905221
+          },
+          "pr_auc": {
+            "ci95_high": 0.282594,
+            "ci95_low": 0.187256,
+            "point": 0.230524
+          },
+          "roc_auc": {
+            "ci95_high": 0.484146,
+            "ci95_low": 0.36425,
+            "point": 0.421992
+          }
+        },
+        "thinking_off": {
+          "brier": {
+            "ci95_high": 0.349641,
+            "ci95_low": 0.295257,
+            "point": 0.322789
+          },
+          "bss": {
+            "ci95_high": -0.081876,
+            "ci95_low": -0.290234,
+            "point": -0.187458
+          },
+          "log_loss": {
+            "ci95_high": 0.980384,
+            "ci95_low": 0.8305,
+            "point": 0.905221
+          },
+          "pr_auc": {
+            "ci95_high": 0.282594,
+            "ci95_low": 0.187256,
+            "point": 0.230524
+          },
+          "roc_auc": {
+            "ci95_high": 0.484146,
+            "ci95_low": 0.36425,
+            "point": 0.421992
+          }
+        },
+        "thinking_on": {
+          "brier": {
+            "ci95_high": 0.408286,
+            "ci95_low": 0.352107,
+            "point": 0.379569
+          },
+          "bss": {
+            "ci95_high": -0.310029,
+            "ci95_low": -0.486314,
+            "point": -0.396335
+          },
+          "log_loss": {
+            "ci95_high": 1.087024,
+            "ci95_low": 0.947262,
+            "point": 1.014866
+          },
+          "pr_auc": {
+            "ci95_high": 0.271255,
+            "ci95_low": 0.170758,
+            "point": 0.21645
+          },
+          "roc_auc": {
+            "ci95_high": 0.433719,
+            "ci95_low": 0.303226,
+            "point": 0.37117
+          }
+        }
+      }
+    },
+    "seed": 42
   },
   "dataset": {
     "active_missingness_features": [
@@ -140,304 +529,134 @@
     "delta_brier_by_horizon": {
       "test": {
         "0dte": {
-          "hybrid": -0.002655,
-          "thinking_on": 0.004953
+          "hybrid": 0.0,
+          "thinking_on": 0.006443
         },
         "short_swing": {
-          "hybrid": 0.001031,
-          "thinking_on": -0.006813
+          "hybrid": 0.0,
+          "thinking_on": 0.092099
         },
         "swing": {
-          "hybrid": 0.00134,
-          "thinking_on": 0.098109
+          "hybrid": 0.0,
+          "thinking_on": -0.286335
         }
       },
       "validation": {
         "0dte": {
-          "hybrid": -0.018741,
-          "thinking_on": -0.023961
+          "hybrid": 0.0,
+          "thinking_on": -0.015758
         },
         "short_swing": {
           "hybrid": 0.0,
-          "thinking_on": 0.004933
+          "thinking_on": -0.016521
         },
         "swing": {
           "hybrid": 0.0,
-          "thinking_on": -0.051411
+          "thinking_on": -0.003918
         }
       }
     },
     "gain_capture": {
       "test": {
-        "brier_gain_hybrid_vs_off": -0.000151,
-        "brier_gain_thinking_on_vs_off": 0.030304,
-        "capture_ratio": -0.005,
-        "capture_target_met": false,
-        "capture_target_ratio": 0.9,
-        "extra_latency_target_share": 0.25,
-        "note": "Positive Brier gain means lower Brier than Thinking OFF. capture_ratio is None when Thinking ON has no positive pooled gain on that split.",
-        "routed_share": 0.165123,
-        "routed_share_target_met": true
-      },
-      "validation": {
-        "brier_gain_hybrid_vs_off": -0.006447,
-        "brier_gain_thinking_on_vs_off": -0.022842,
+        "brier_gain_hybrid_vs_off": 0.0,
+        "brier_gain_thinking_on_vs_off": -0.05678,
         "capture_ratio": null,
         "capture_target_met": false,
         "capture_target_ratio": 0.9,
         "extra_latency_target_share": 0.25,
         "note": "Positive Brier gain means lower Brier than Thinking OFF. capture_ratio is None when Thinking ON has no positive pooled gain on that split.",
-        "routed_share": 0.207951,
+        "routed_share": 0.0,
+        "routed_share_target_met": true
+      },
+      "validation": {
+        "brier_gain_hybrid_vs_off": 0.0,
+        "brier_gain_thinking_on_vs_off": -0.01227,
+        "capture_ratio": null,
+        "capture_target_met": false,
+        "capture_target_ratio": 0.9,
+        "extra_latency_target_share": 0.25,
+        "note": "Positive Brier gain means lower Brier than Thinking OFF. capture_ratio is None when Thinking ON has no positive pooled gain on that split.",
+        "routed_share": 0.0,
         "routed_share_target_met": true
       }
     },
     "policy": {
-      "missingness_threshold": 0.2,
-      "share_band": [
-        0.2,
-        0.3
-      ],
-      "share_target": 0.25,
-      "uncertain_horizon": "0dte",
-      "uncertainty_margin": 0.04
+      "enabled_horizons": [],
+      "min_validation_brier_gain": 0.0,
+      "rule": "Thinking ON iff horizon in validation-selected enabled_horizons (validation Brier ON < validation Brier OFF); all other horizons stay OFF."
     },
     "test": {
-      "brier_hybrid": 0.315837,
-      "brier_off": 0.315686,
-      "brier_on": 0.285382,
-      "routed_on_rows": 107,
-      "routed_share": 0.165123,
+      "brier_hybrid": 0.322789,
+      "brier_off": 0.322789,
+      "brier_on": 0.379569,
+      "routed_on_rows": 0,
+      "routed_share": 0.0,
       "routed_share_by_horizon": {
-        "0dte": 0.466667,
-        "short_swing": 0.004566,
-        "swing": 0.004902
+        "0dte": 0.0,
+        "short_swing": 0.0,
+        "swing": 0.0
       }
     },
     "tuning": {
-      "candidates_in_band": 4,
-      "chosen": {
-        "routed_share": 0.207951,
-        "uncertainty_margin": 0.04,
-        "validation_brier": 0.241939
-      },
-      "margin_grid_size": 30,
-      "missingness_threshold": 0.2,
-      "search": [
-        {
-          "routed_share": 0.06422,
-          "uncertainty_margin": 0.01,
-          "validation_brier": 0.236802
+      "disabled_horizons": [
+        "0dte",
+        "short_swing",
+        "swing"
+      ],
+      "enabled_horizons": [],
+      "horizons": {
+        "0dte": {
+          "enabled": false,
+          "n_rows": 225,
+          "positive_rate": 0.586667,
+          "validation_brier_off": 0.271384,
+          "validation_brier_on": 0.287142,
+          "validation_delta_brier_off_minus_on": -0.015758
         },
-        {
-          "routed_share": 0.122324,
-          "uncertainty_margin": 0.02,
-          "validation_brier": 0.237819
+        "short_swing": {
+          "enabled": false,
+          "n_rows": 222,
+          "positive_rate": 0.509009,
+          "validation_brier_off": 0.249872,
+          "validation_brier_on": 0.266393,
+          "validation_delta_brier_off_minus_on": -0.016522
         },
-        {
-          "routed_share": 0.165138,
-          "uncertainty_margin": 0.03,
-          "validation_brier": 0.240033
-        },
-        {
-          "routed_share": 0.207951,
-          "uncertainty_margin": 0.04,
-          "validation_brier": 0.241939
-        },
-        {
-          "routed_share": 0.246177,
-          "uncertainty_margin": 0.05,
-          "validation_brier": 0.242935
-        },
-        {
-          "routed_share": 0.278287,
-          "uncertainty_margin": 0.06,
-          "validation_brier": 0.243913
-        },
-        {
-          "routed_share": 0.298165,
-          "uncertainty_margin": 0.07,
-          "validation_brier": 0.244217
-        },
-        {
-          "routed_share": 0.307339,
-          "uncertainty_margin": 0.08,
-          "validation_brier": 0.243997
-        },
-        {
-          "routed_share": 0.325688,
-          "uncertainty_margin": 0.09,
-          "validation_brier": 0.243668
-        },
-        {
-          "routed_share": 0.328746,
-          "uncertainty_margin": 0.1,
-          "validation_brier": 0.243864
-        },
-        {
-          "routed_share": 0.33945,
-          "uncertainty_margin": 0.11,
-          "validation_brier": 0.243982
-        },
-        {
-          "routed_share": 0.342508,
-          "uncertainty_margin": 0.12,
-          "validation_brier": 0.243769
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.13,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.14,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.15,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.16,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.17,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.18,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.19,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.2,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.21,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.22,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.23,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.24,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.25,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.26,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.27,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.28,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.29,
-          "validation_brier": 0.243735
-        },
-        {
-          "routed_share": 0.344037,
-          "uncertainty_margin": 0.3,
-          "validation_brier": 0.243735
+        "swing": {
+          "enabled": false,
+          "n_rows": 207,
+          "positive_rate": 0.613527,
+          "validation_brier_off": 0.34088,
+          "validation_brier_on": 0.344798,
+          "validation_delta_brier_off_minus_on": -0.003919
         }
-      ],
-      "selection_rule": "lowest validation Brier inside routed-share band",
-      "share_band": [
-        0.2,
-        0.3
-      ],
-      "share_target": 0.25,
-      "uncertain_horizon": "0dte"
+      },
+      "min_validation_brier_gain": 0.0,
+      "selection_rule": "For each horizon independently: Thinking ON is enabled iff validation Brier(ON) - Brier(OFF) < -min_gain (strict); the test split is never used.",
+      "validation_pooled_brier_off": 0.286078,
+      "validation_pooled_brier_on": 0.298348
     },
     "validation": {
-      "brier_hybrid": 0.241939,
-      "brier_off": 0.235492,
-      "brier_on": 0.258334,
-      "routed_on_rows": 136,
-      "routed_share": 0.207951
-    }
-  },
-  "latency": {
-    "hybrid": {
-      "extra_latency_fraction_vs_always_on_mean": 0.1276,
-      "mean_ms": 4.304,
-      "p50_ms": 0.736,
-      "p99_ms": 32.706,
-      "relative_compute_cost": 5.848,
-      "routed_on_share": 0.165123,
-      "samples": 128,
-      "within_200ms_budget": true
-    },
-    "protocol": {
-      "budget_ms": 200.0,
-      "compute_cost_definition": "relative_compute_cost = mean latency per row / Thinking OFF mean latency per row; hybrid mean measured with OFF always and ON on routed ticks",
-      "extra_latency_fraction_definition": "(hybrid mean - OFF mean) / (ON mean - OFF mean); 1.0 would equal always-ON extra latency",
-      "hybrid_model": "off_time + routed_mask * on_time (OFF always runs, ON on routed ticks)",
-      "measurements_per_model": 128,
-      "method": "single-row predict_proba (pandas DataFrame row) with time.perf_counter",
-      "note": "Latency is hardware-dependent and is the only non-deterministic field in metrics.json.",
-      "repeats": 4,
-      "sample_rows": 32,
-      "sample_selection": "np.linspace over official test rows (deterministic)",
-      "warmup_calls_per_model": 3
-    },
-    "thinking_off": {
-      "mean_ms": 0.736,
-      "p50_ms": 0.731,
-      "p99_ms": 0.971,
-      "relative_compute_cost": 1.0,
-      "samples": 128,
-      "within_200ms_budget": true
-    },
-    "thinking_on": {
-      "mean_ms": 28.708,
-      "p50_ms": 28.498,
-      "p99_ms": 39.334,
-      "relative_compute_cost": 39.005,
-      "samples": 128,
-      "within_200ms_budget": true
+      "brier_hybrid": 0.286078,
+      "brier_off": 0.286078,
+      "brier_on": 0.298348,
+      "routed_on_rows": 0,
+      "routed_share": 0.0,
+      "routed_share_by_horizon": {
+        "0dte": 0.0,
+        "short_swing": 0.0,
+        "swing": 0.0
+      }
     }
   },
   "limitations": [
-    "Offline-demo numbers come from scikit-learn surrogates, not from the live TabPFN-4 service; live mode is implemented separately (--live) and was not used for these numbers.",
-    "Test-period label drift is large: test positive rate 0.284 vs train 0.546, so all models show low or negative Brier Skill Score against the train climatology (OFF -0.161, ON -0.050, Hybrid -0.162 on test).",
-    "Effective missingness is measured over the 14 columns that are not 100%-NaN across the dataset (the 12 structurally all-NaN option-surface columns are excluded; raw 26-column missingness is ~50% for every row and is not row-informative). With the 0.20 threshold, the missingness rule fires on 0 validation and 3 test rows.",
-    "Hybrid Brier gain capture on test is -0.5% of the pooled Thinking ON gain (gate routed 16.5% of ticks); the test gain of the ON surrogate is concentrated outside the 0dte uncertainty gate (swing \u0394 Brier +0.0981, short_swing -0.0068, 0dte +0.0050).",
-    "Measured per-row latencies are far below the 200 ms live-trading budget on this machine; the relative compute cost (ON vs OFF) is the meaningful trade-off, and hybrid p99 can approach ON p99 when routed ticks fall in the tail.",
-    "The gate thresholds (uncertainty margin) were tuned on the validation split inside a pre-registered routed-share band [0.20, 0.30]; the test split was only used for reporting."
+    "Live TabPFN-4 API run (model_path='v4_default', hosted tabpfn-client) on the official chronological splits. Thinking ON was fitted as a pooled multi-context model with group_col='context', group_time_col='row_order' and thinking_metric='log_loss' (no fit_with_cache, sample_weight or time_col).",
+    "Thinking effort micro was selected on validation only (lowest pooled validation Brier; tie-break lower log loss, then micro before mini); test metrics for every evaluated effort are reported in thinking_effort_sweep. The medium effort was skipped because estimate_cost quoted 2,966,400 quota units (> door cap).",
+    "Test-period label drift is large: test positive rate 0.284 vs train 0.546, so test Brier Skill Scores against the train climatology are OFF -0.187, ON -0.396, Hybrid -0.187.",
+    "Gate policy is derived only from validation per-horizon Brier (ON enabled iff validation Brier ON < OFF): enabled horizons []; routed share validation 0.0%, test 0.0%. Test capture ratio is null (the old 0.90 gain-capture target is not met); per-horizon test delta Brier (OFF-ON): 0dte +0.0064, short_swing +0.0921, swing -0.2863.",
+    "Validation per-horizon Brier ON vs OFF: 0dte 0.2871 vs 0.2714, short_swing 0.2664 vs 0.2499, swing 0.3448 vs 0.3409 (delta ON-OFF: 0dte -0.0158, short_swing -0.0165, swing -0.0039). Any test reversal is reported as drift, not as a reason to tune on test.",
+    "Wall-clock timings, fit/predict seconds and API usage live only in results/timing.json; results/metrics.json has no wall-clock fields, and the Pareto chart is deterministic given results/metrics.json plus results/timing.json.",
+    "Cluster-bootstrap test CIs over (horizon_key, row_order) blocks (1,000 replicates, 648 rows, 216 clusters; ES/SPX/SPY at the same row_order move together): Thinking OFF Brier 95% CI [0.2953, 0.3496], Thinking ON [0.3521, 0.4083]; intervals are wide on this small test slice.",
+    "Ablation test Brier deltas vs native-NaN 26 features: Active-13 +0.0000, median-imputed keep_empty_features=True -0.0041 (positive = worse than native NaN). The 12 structurally all-NaN columns plus us10y (all-NaN in train) carry little or no train signal."
   ],
   "meta": {
     "active_missingness_features": [
@@ -471,230 +690,273 @@
       "net_charm"
     ],
     "bss_definition": "BSS = 1 - Brier_model / Brier_climatology, climatology = train-split positive rate",
+    "cluster_bootstrap_definition": "cluster bootstrap over (horizon_key, row_order) blocks; 3 correlated symbols per block",
     "effective_missingness_mean": {
       "test": 0.063492,
       "train": 0.074246,
       "validation": 0.072084
     },
-    "effective_missingness_rows_over_threshold": {
-      "test": 3,
-      "validation": 0
-    },
-    "execution_mode": "offline_demo",
+    "execution_mode": "live",
+    "gate_policy_rule": "validation-derived per-horizon Brier selection (test never used for tuning)",
     "latency_budget_ms": 200.0,
-    "live_path": "python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --live (requires tabpfn/tabpfn-client + TABPFN_API_KEY; not used for these numbers)",
-    "live_tabpfn_used": false,
-    "missingness_definition": "effective_missingness = per-row NaN rate over the 14 feature columns that are not 100% NaN on the train split (the 12 structurally all-NaN option-surface columns are excluded; raw 26-column missingness averages ~50% on every row and is not row-informative).",
-    "missingness_threshold": 0.2,
+    "live_backend": {
+      "backend": "tabpfn_client",
+      "credential_present": true,
+      "fit_with_cache_used": false,
+      "group_col": "context",
+      "group_time_col": "row_order",
+      "model_path": "v4_default",
+      "sample_weight_used": false,
+      "seed": 42,
+      "thinking_metric": "log_loss",
+      "time_col_used": false
+    },
+    "live_tabpfn_used": true,
+    "missingness_definition": "effective_missingness = per-row NaN rate over the 14 feature columns that are not 100% NaN across the dataset (the 12 structurally all-NaN option-surface columns are excluded). The Active-13 ablation drops us10y (all-NaN in train) as well.",
+    "model_path": "v4_default",
+    "n_bootstrap_replicates": 1000,
+    "offline_demo_path": "python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo (writes results/metrics_offline_demo.json when live metrics.json exists)",
     "raw_26col_missingness_mean": {
       "test": 0.495726,
       "train": 0.501517,
       "validation": 0.500353
     },
     "seed": 42,
-    "surrogate_notice": "OFFLINE DEMO ONLY: Thinking OFF is a median-impute logistic regression surrogate and Thinking ON is a soft-voting HistGradientBoosting + ExtraTrees + RandomForest surrogate, trained on the official train split and evaluated on the official chronological validation/test splits. These numbers are not live TabPFN-4 API results."
+    "thinking_contract": {
+      "fit_with_cache": false,
+      "group_col": "context",
+      "group_time_col": "row_order",
+      "sample_weight": false,
+      "thinking_metric": "log_loss",
+      "time_col": false
+    },
+    "thinking_effort_selected": "micro",
+    "thinking_effort_selection_rule": "lowest pooled validation Brier; tie-break lower validation log loss, then micro before mini; test split not used for selection",
+    "thinking_efforts_evaluated": [
+      "micro",
+      "mini"
+    ],
+    "thinking_efforts_skipped": {
+      "medium": "Skipped: estimate_cost quoted 2,966,400 quota units for thinking_fit (3042x26), above the 1,600,000 door quota cap; micro and mini were run live."
+    },
+    "train_active_features": [
+      "hurst",
+      "rv_5m",
+      "rv_30m",
+      "vix",
+      "hy_corr",
+      "kyle_lambda",
+      "avwap_dist_pct",
+      "poc_dist_pct",
+      "horizon_0dte",
+      "horizon_short_swing",
+      "horizon_swing",
+      "minutes_since_rth_open",
+      "macro_opex_flag"
+    ],
+    "wall_clock_location": "results/timing.json (live mode only; metrics.json is wall-clock-free)"
   },
   "metrics": {
     "by_horizon": {
       "test": {
         "0dte": {
           "delta_brier_positive_better": {
-            "hybrid": -0.002655,
-            "thinking_on": 0.004953
+            "hybrid": 0.0,
+            "thinking_on": 0.006443
           },
           "hybrid": {
-            "brier": 0.277214,
-            "bss": -0.083094,
-            "log_loss": 0.75083,
+            "brier": 0.274146,
+            "bss": -0.071108,
+            "log_loss": 0.742949,
             "n_rows": 225,
             "positive_rate": 0.457778,
-            "pr_auc": 0.392276,
-            "roc_auc": 0.40721
+            "pr_auc": 0.398198,
+            "roc_auc": 0.40156
           },
           "thinking_off": {
-            "brier": 0.274559,
-            "bss": -0.072719,
-            "log_loss": 0.745186,
+            "brier": 0.274146,
+            "bss": -0.071108,
+            "log_loss": 0.742949,
             "n_rows": 225,
             "positive_rate": 0.457778,
-            "pr_auc": 0.389408,
-            "roc_auc": 0.399491
+            "pr_auc": 0.398198,
+            "roc_auc": 0.40156
           },
           "thinking_on": {
-            "brier": 0.269606,
-            "bss": -0.053371,
-            "log_loss": 0.734325,
+            "brier": 0.267703,
+            "bss": -0.045933,
+            "log_loss": 0.730362,
             "n_rows": 225,
             "positive_rate": 0.457778,
-            "pr_auc": 0.408565,
-            "roc_auc": 0.429572
+            "pr_auc": 0.419691,
+            "roc_auc": 0.462995
           }
         },
         "short_swing": {
           "delta_brier_positive_better": {
-            "hybrid": 0.001031,
-            "thinking_on": -0.006813
+            "hybrid": 0.0,
+            "thinking_on": 0.092099
           },
           "hybrid": {
-            "brier": 0.292045,
-            "bss": -0.074053,
-            "log_loss": 0.77708,
+            "brier": 0.405365,
+            "bss": -0.490808,
+            "log_loss": 1.135843,
             "n_rows": 219,
             "positive_rate": 0.283105,
-            "pr_auc": 0.634297,
-            "roc_auc": 0.71091
+            "pr_auc": 0.210288,
+            "roc_auc": 0.341792
           },
           "thinking_off": {
-            "brier": 0.293076,
-            "bss": -0.077846,
-            "log_loss": 0.779233,
+            "brier": 0.405365,
+            "bss": -0.490808,
+            "log_loss": 1.135843,
             "n_rows": 219,
             "positive_rate": 0.283105,
-            "pr_auc": 0.630861,
-            "roc_auc": 0.707006
+            "pr_auc": 0.210288,
+            "roc_auc": 0.341792
           },
           "thinking_on": {
-            "brier": 0.299889,
-            "bss": -0.102899,
-            "log_loss": 0.799975,
+            "brier": 0.313266,
+            "bss": -0.152099,
+            "log_loss": 0.839094,
             "n_rows": 219,
             "positive_rate": 0.283105,
-            "pr_auc": 0.23234,
-            "roc_auc": 0.407643
+            "pr_auc": 0.354395,
+            "roc_auc": 0.628416
           }
         },
         "swing": {
           "delta_brier_positive_better": {
-            "hybrid": 0.00134,
-            "thinking_on": 0.098109
+            "hybrid": 0.0,
+            "thinking_on": -0.286335
           },
           "hybrid": {
-            "brier": 0.383978,
-            "bss": -0.327403,
-            "log_loss": 0.971731,
+            "brier": 0.287793,
+            "bss": 0.005107,
+            "log_loss": 0.836619,
             "n_rows": 204,
             "positive_rate": 0.093137,
-            "pr_auc": 0.159644,
-            "roc_auc": 0.632432
+            "pr_auc": 0.060936,
+            "roc_auc": 0.235846
           },
           "thinking_off": {
-            "brier": 0.385318,
-            "bss": -0.332037,
-            "log_loss": 0.97462,
+            "brier": 0.287793,
+            "bss": 0.005107,
+            "log_loss": 0.836619,
             "n_rows": 204,
             "positive_rate": 0.093137,
-            "pr_auc": 0.15627,
-            "roc_auc": 0.627596
+            "pr_auc": 0.060936,
+            "roc_auc": 0.235846
           },
           "thinking_on": {
-            "brier": 0.287209,
-            "bss": 0.007125,
-            "log_loss": 0.774032,
+            "brier": 0.574128,
+            "bss": -0.984747,
+            "log_loss": 1.517355,
             "n_rows": 204,
             "positive_rate": 0.093137,
-            "pr_auc": 0.064936,
-            "roc_auc": 0.292176
+            "pr_auc": 0.070881,
+            "roc_auc": 0.35761
           }
         }
       },
       "validation": {
         "0dte": {
           "delta_brier_positive_better": {
-            "hybrid": -0.018741,
-            "thinking_on": -0.023961
+            "hybrid": 0.0,
+            "thinking_on": -0.015758
           },
           "hybrid": {
-            "brier": 0.27297,
-            "bss": -0.11796,
-            "log_loss": 0.740097,
+            "brier": 0.271384,
+            "bss": -0.111466,
+            "log_loss": 0.736266,
             "n_rows": 225,
             "positive_rate": 0.586667,
-            "pr_auc": 0.56166,
-            "roc_auc": 0.476051
+            "pr_auc": 0.559754,
+            "roc_auc": 0.472304
           },
           "thinking_off": {
-            "brier": 0.254229,
-            "bss": -0.041206,
-            "log_loss": 0.701671,
+            "brier": 0.271384,
+            "bss": -0.111466,
+            "log_loss": 0.736266,
             "n_rows": 225,
             "positive_rate": 0.586667,
-            "pr_auc": 0.585675,
-            "roc_auc": 0.506191
+            "pr_auc": 0.559754,
+            "roc_auc": 0.472304
           },
           "thinking_on": {
-            "brier": 0.27819,
-            "bss": -0.139341,
-            "log_loss": 0.750873,
+            "brier": 0.287142,
+            "bss": -0.176003,
+            "log_loss": 0.765538,
             "n_rows": 225,
             "positive_rate": 0.586667,
-            "pr_auc": 0.570388,
-            "roc_auc": 0.490225
+            "pr_auc": 0.555164,
+            "roc_auc": 0.459596
           }
         },
         "short_swing": {
           "delta_brier_positive_better": {
             "hybrid": 0.0,
-            "thinking_on": 0.004933
+            "thinking_on": -0.016521
           },
           "hybrid": {
-            "brier": 0.240484,
-            "bss": 0.042907,
-            "log_loss": 0.673533,
+            "brier": 0.249872,
+            "bss": 0.005543,
+            "log_loss": 0.711111,
             "n_rows": 222,
             "positive_rate": 0.509009,
-            "pr_auc": 0.68991,
-            "roc_auc": 0.681497
+            "pr_auc": 0.715551,
+            "roc_auc": 0.69603
           },
           "thinking_off": {
-            "brier": 0.240484,
-            "bss": 0.042907,
-            "log_loss": 0.673533,
+            "brier": 0.249872,
+            "bss": 0.005543,
+            "log_loss": 0.711111,
             "n_rows": 222,
             "positive_rate": 0.509009,
-            "pr_auc": 0.68991,
-            "roc_auc": 0.681497
+            "pr_auc": 0.715551,
+            "roc_auc": 0.69603
           },
           "thinking_on": {
-            "brier": 0.235551,
-            "bss": 0.062537,
-            "log_loss": 0.663553,
+            "brier": 0.266393,
+            "bss": -0.060211,
+            "log_loss": 0.739953,
             "n_rows": 222,
             "positive_rate": 0.509009,
-            "pr_auc": 0.682034,
-            "roc_auc": 0.667451
+            "pr_auc": 0.649175,
+            "roc_auc": 0.65438
           }
         },
         "swing": {
           "delta_brier_positive_better": {
             "hybrid": 0.0,
-            "thinking_on": -0.051411
+            "thinking_on": -0.003918
           },
           "hybrid": {
-            "brier": 0.209772,
-            "bss": 0.132144,
-            "log_loss": 0.610097,
+            "brier": 0.34088,
+            "bss": -0.410267,
+            "log_loss": 0.938153,
             "n_rows": 207,
             "positive_rate": 0.613527,
-            "pr_auc": 0.859646,
-            "roc_auc": 0.80689
+            "pr_auc": 0.655358,
+            "roc_auc": 0.571457
           },
           "thinking_off": {
-            "brier": 0.209772,
-            "bss": 0.132144,
-            "log_loss": 0.610097,
+            "brier": 0.34088,
+            "bss": -0.410267,
+            "log_loss": 0.938153,
             "n_rows": 207,
             "positive_rate": 0.613527,
-            "pr_auc": 0.859646,
-            "roc_auc": 0.80689
+            "pr_auc": 0.655358,
+            "roc_auc": 0.571457
           },
           "thinking_on": {
-            "brier": 0.261183,
-            "bss": -0.080552,
-            "log_loss": 0.716011,
+            "brier": 0.344798,
+            "bss": -0.426478,
+            "log_loss": 1.241388,
             "n_rows": 207,
             "positive_rate": 0.613527,
-            "pr_auc": 0.67088,
-            "roc_auc": 0.495669
+            "pr_auc": 0.532345,
+            "roc_auc": 0.222736
           }
         }
       }
@@ -702,99 +964,125 @@
     "pooled": {
       "test": {
         "hybrid": {
-          "brier": 0.315837,
-          "bss": -0.161884,
-          "log_loss": 0.829245,
+          "brier": 0.322789,
+          "bss": -0.187458,
+          "log_loss": 0.905221,
           "n_rows": 648,
           "positive_rate": 0.283951,
-          "pr_auc": 0.312572,
-          "roc_auc": 0.408159
+          "pr_auc": 0.230524,
+          "roc_auc": 0.421992
         },
         "thinking_off": {
-          "brier": 0.315686,
-          "bss": -0.161326,
-          "log_loss": 0.828922,
+          "brier": 0.322789,
+          "bss": -0.187458,
+          "log_loss": 0.905221,
           "n_rows": 648,
           "positive_rate": 0.283951,
-          "pr_auc": 0.307468,
-          "roc_auc": 0.395802
+          "pr_auc": 0.230524,
+          "roc_auc": 0.421992
         },
         "thinking_on": {
-          "brier": 0.285382,
-          "bss": -0.049847,
-          "log_loss": 0.769013,
+          "brier": 0.379569,
+          "bss": -0.396335,
+          "log_loss": 1.014866,
           "n_rows": 648,
           "positive_rate": 0.283951,
-          "pr_auc": 0.234588,
-          "roc_auc": 0.426057
+          "pr_auc": 0.21645,
+          "roc_auc": 0.37117
         }
       },
       "validation": {
         "hybrid": {
-          "brier": 0.241939,
-          "bss": 0.015706,
-          "log_loss": 0.676355,
+          "brier": 0.286078,
+          "bss": -0.163866,
+          "log_loss": 0.791628,
           "n_rows": 654,
           "positive_rate": 0.568807,
-          "pr_auc": 0.715177,
-          "roc_auc": 0.602961
+          "pr_auc": 0.643321,
+          "roc_auc": 0.606126
         },
         "thinking_off": {
-          "brier": 0.235492,
-          "bss": 0.041936,
-          "log_loss": 0.663135,
+          "brier": 0.286078,
+          "bss": -0.163866,
+          "log_loss": 0.791628,
           "n_rows": 654,
           "positive_rate": 0.568807,
-          "pr_auc": 0.721862,
-          "roc_auc": 0.621778
+          "pr_auc": 0.643321,
+          "roc_auc": 0.606126
         },
         "thinking_on": {
-          "brier": 0.258334,
-          "bss": -0.050992,
-          "log_loss": 0.710198,
+          "brier": 0.298348,
+          "bss": -0.213785,
+          "log_loss": 0.907466,
           "n_rows": 654,
           "positive_rate": 0.568807,
-          "pr_auc": 0.635214,
-          "roc_auc": 0.542382
+          "pr_auc": 0.586739,
+          "roc_auc": 0.55364
         }
       }
     }
   },
   "models": {
     "hybrid": {
-      "display_name": "Adaptive KC Hybrid Gate \u00b7 offline demo",
-      "engine": "gate(thinking_off -> thinking_on)",
-      "hyperparameters": {
-        "rule": "(horizon == 0dte and |p_off - 0.5| < margin) or effective_missingness > threshold",
-        "thresholds_tuned_on": "validation only"
-      }
+      "display_name": "Adaptive KC Hybrid Gate \u00b7 live API",
+      "engine": "gate(live thinking_off -> live thinking_on on validation-selected horizons)"
     },
     "thinking_off": {
-      "compute_note": "Fast linear path: median imputation + logistic regression.",
-      "display_name": "TabPFN-4 Thinking OFF \u00b7 offline demo",
-      "engine": "logistic_regression_surrogate",
-      "hyperparameters": {
-        "C": 0.1,
-        "imputer": "median (fit on train)",
-        "max_iter": 1000,
-        "random_state": 42,
-        "scaler": "standard (fit on train)"
-      }
+      "display_name": "TabPFN-4 Thinking OFF \u00b7 live API",
+      "engine": "tabpfn_client(TabPFNClassifier, model_path='v4_default', thinking=False)"
     },
     "thinking_on": {
-      "compute_note": "Heavier nonlinear ensemble; HGB branch consumes native NaNs.",
-      "display_name": "TabPFN-4 Thinking ON \u00b7 offline demo",
-      "engine": "soft_voting_ensemble_surrogate",
-      "hyperparameters": {
-        "members": [
-          "HistGradientBoostingClassifier(native NaN, max_iter=100, max_leaf_nodes=15, lr=0.05, min_samples_leaf=30, l2=5.0)",
-          "Pipeline(median imputer, ExtraTreesClassifier(n_estimators=300, min_samples_leaf=8, max_depth=8))",
-          "Pipeline(median imputer, RandomForestClassifier(n_estimators=300, min_samples_leaf=8, max_depth=8))"
-        ],
-        "random_state": 42,
-        "voting": "soft (equal weights)"
-      }
+      "display_name": "TabPFN-4 Thinking ON \u00b7 effort=micro \u00b7 live API",
+      "engine": "tabpfn_client(TabPFNClassifier, model_path='v4_default', thinking_mode=True, thinking_effort='micro', thinking_metric='log_loss', group_col='context', group_time_col='row_order')"
     }
   },
-  "title": "TabPFN-4 Thinking OFF vs ON vs Adaptive KC Hybrid Gate"
+  "thinking_effort_sweep": {
+    "efforts": {
+      "micro": {
+        "selected": true,
+        "test": {
+          "brier": 0.379569,
+          "bss": -0.396335,
+          "log_loss": 1.014866,
+          "n_rows": 648,
+          "positive_rate": 0.283951,
+          "pr_auc": 0.21645,
+          "roc_auc": 0.37117
+        },
+        "validation": {
+          "brier": 0.298348,
+          "bss": -0.213785,
+          "log_loss": 0.907466,
+          "n_rows": 654,
+          "positive_rate": 0.568807,
+          "pr_auc": 0.586739,
+          "roc_auc": 0.55364
+        }
+      },
+      "mini": {
+        "selected": false,
+        "test": {
+          "brier": 0.378219,
+          "bss": -0.39137,
+          "log_loss": 1.01069,
+          "n_rows": 648,
+          "positive_rate": 0.283951,
+          "pr_auc": 0.216652,
+          "roc_auc": 0.371931
+        },
+        "validation": {
+          "brier": 0.298516,
+          "bss": -0.214469,
+          "log_loss": 0.907426,
+          "n_rows": 654,
+          "positive_rate": 0.568807,
+          "pr_auc": 0.586656,
+          "roc_auc": 0.553592
+        }
+      }
+    },
+    "selected": "micro",
+    "selection_rule": "lowest pooled validation Brier; tie-break lower validation log loss, then micro before mini; test split not used for selection"
+  },
+  "title": "TabPFN-4 Thinking OFF vs ON vs Adaptive KC Hybrid Gate (live TabPFN-4 API)"
 }

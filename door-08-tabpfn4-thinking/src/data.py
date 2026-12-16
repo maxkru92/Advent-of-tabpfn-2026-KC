@@ -62,6 +62,27 @@ def active_missingness_features(reference: pd.DataFrame, features: Iterable[str]
     return [c for c in features if not bool(reference[c].isna().all())]
 
 
+def train_active_features(train: pd.DataFrame, features: Iterable[str]) -> List[str]:
+    """Columns with at least one observed value on the official TRAIN split.
+
+    This yields the 13 train-active features used in the Active-13 ablation:
+    the 12 structurally all-NaN columns plus ``us10y`` (all-NaN in train, only
+    populated late in test) are dropped. No validation/test information is used.
+    """
+    return [c for c in features if not bool(train[c].isna().all())]
+
+
+def cluster_keys(frame: pd.DataFrame) -> np.ndarray:
+    """Cluster id ``(horizon_key, row_order)`` for overlap-aware bootstrap.
+
+    Within a horizon, ES/SPX/SPY rows share the same ``row_order`` block, so a
+    cluster holds the three correlated symbols at one aligned time step. Using
+    ``(horizon_key, row_order)`` avoids colliding identical row_order values
+    across horizons of different lengths.
+    """
+    return frame["horizon_key"].astype(str).to_numpy() + ":" + frame["row_order"].astype(str).to_numpy()
+
+
 def effective_missingness(frame: pd.DataFrame, active_features: Iterable[str]) -> np.ndarray:
     """Per-row missingness rate over the training-active (non-constant) feature columns.
 
@@ -112,6 +133,139 @@ def classification_metrics(
         "log_loss": round(float(log_loss(y, clipped, labels=[0, 1])), 6),
         "bss": round(brier_skill_score(brier, y, climatology_rate), 6),
     }
+
+
+def cluster_bootstrap_metrics(
+    frame: pd.DataFrame,
+    probabilities_by_variant: Dict[str, Iterable[float]],
+    climatology_rate: float,
+    n_boot: int = 1000,
+    seed: int = SEED,
+    include_by_horizon: bool = True,
+) -> Dict[str, object]:
+    """Cluster-bootstrap 95% CIs over ``(horizon_key, row_order)`` blocks.
+
+    Resamples whole row_order clusters (the three correlated symbols in one
+    horizon/time block) with replacement, keeping overlap/correlation intact.
+    Uses only the supplied split and a fixed RNG seed; no wall-clock values.
+    """
+    y = frame["target"].to_numpy(dtype=int)
+    keys = cluster_keys(frame)
+    variants = sorted(probabilities_by_variant.keys())
+    probs = {
+        name: np.asarray(list(values), dtype=float) for name, values in probabilities_by_variant.items()
+    }
+    for name, values in probs.items():
+        if len(values) != len(y):
+            raise ValueError("probabilities for %r do not match frame length" % name)
+
+    def _bootstrap_subset(
+        sub_y: np.ndarray,
+        sub_keys: np.ndarray,
+        sub_probs: Dict[str, np.ndarray],
+        sub_seed: int,
+        compute_auc: bool,
+    ):
+        unique = sorted(set(sub_keys.tolist()))
+        groups = {key: np.flatnonzero(sub_keys == key) for key in unique}
+        rng = np.random.default_rng(int(sub_seed))
+        metric_names = ("brier", "bss", "roc_auc", "pr_auc", "log_loss") if compute_auc else ("brier", "bss", "log_loss")
+        samples = {
+            name: {metric: np.empty(n_boot, dtype=float) for metric in metric_names}
+            for name in variants
+        }
+        delta_samples = {
+            name: np.empty(n_boot, dtype=float) for name in variants if name != "thinking_off" and "thinking_off" in variants
+        }
+        for b in range(n_boot):
+            chosen = rng.integers(0, len(unique), size=len(unique))
+            idx = np.concatenate([groups[unique[j]] for j in chosen])
+            yb = sub_y[idx].astype(float)
+            reference = float(np.mean((yb - float(climatology_rate)) ** 2))
+            two_classes = len(np.unique(yb)) == 2
+            briers: Dict[str, float] = {}
+            for name in variants:
+                pb = np.clip(sub_probs[name][idx], EPS, 1.0 - EPS)
+                brier = float(np.mean((yb - pb) ** 2))
+                briers[name] = brier
+                samples[name]["brier"][b] = brier
+                samples[name]["bss"][b] = 1.0 - brier / reference if reference > 0 else 0.0
+                samples[name]["log_loss"][b] = float(
+                    -np.mean(yb * np.log(pb) + (1.0 - yb) * np.log(1.0 - pb))
+                )
+                if compute_auc:
+                    if two_classes:
+                        samples[name]["roc_auc"][b] = float(roc_auc_score(yb, pb))
+                        samples[name]["pr_auc"][b] = float(average_precision_score(yb, pb))
+                    else:
+                        samples[name]["roc_auc"][b] = np.nan
+                        samples[name]["pr_auc"][b] = np.nan
+            for name in delta_samples:
+                delta_samples[name][b] = briers["thinking_off"] - briers[name]
+        point = {
+            name: classification_metrics(sub_probs[name], sub_y, climatology_rate) for name in variants
+        }
+        summary: Dict[str, object] = {}
+        for name in variants:
+            summary[name] = {}
+            for metric in metric_names:
+                values = samples[name][metric]
+                finite = values[np.isfinite(values)]
+                if finite.size == 0:
+                    lo = hi = None
+                else:
+                    lo_v, hi_v = np.percentile(finite, [2.5, 97.5])
+                    lo, hi = round(float(lo_v), 6), round(float(hi_v), 6)
+                summary[name][metric] = {
+                    "point": point[name][metric],
+                    "ci95_low": lo,
+                    "ci95_high": hi,
+                }
+        delta_ci: Dict[str, Dict[str, object]] = {}
+        for name, values in delta_samples.items():
+            finite = values[np.isfinite(values)]
+            lo, hi = np.percentile(finite, [2.5, 97.5]) if finite.size else (np.nan, np.nan)
+            delta_ci[name] = {
+                "point": round(float(point["thinking_off"]["brier"] - point[name]["brier"]), 6),
+                "ci95_low": round(float(lo), 6),
+                "ci95_high": round(float(hi), 6),
+                "bootstrap_mean": round(float(np.nanmean(values)), 6),
+            }
+        return {
+            "n_boot": int(n_boot),
+            "n_clusters": int(len(unique)),
+            "n_rows": int(len(sub_y)),
+            "variants": summary,
+            "delta_brier_off_minus_variant": delta_ci,
+        }
+
+    pooled = _bootstrap_subset(y, keys, probs, seed, compute_auc=True)
+    result: Dict[str, object] = {
+        "method": "cluster bootstrap over (horizon_key, row_order) blocks; 3 correlated symbols per block",
+        "n_boot": int(n_boot),
+        "seed": int(seed),
+        "climatology_train_rate": round(float(climatology_rate), 6),
+        "n_test_rows": int(len(y)),
+        "n_test_clusters": int(len(set(keys.tolist()))),
+        "pooled": pooled,
+    }
+    if include_by_horizon:
+        by_horizon: Dict[str, object] = {}
+        for idx, horizon in enumerate(HORIZONS):
+            mask = frame["horizon_key"].to_numpy() == horizon
+            if not bool(mask.any()):
+                continue
+            sub_frame = frame.loc[mask]
+            sub_probs = {name: values[mask] for name, values in probs.items()}
+            by_horizon[horizon] = _bootstrap_subset(
+                sub_frame["target"].to_numpy(dtype=int),
+                cluster_keys(sub_frame),
+                sub_probs,
+                int(seed) + 1000 + idx,
+                compute_auc=False,
+            )
+        result["by_horizon"] = by_horizon
+    return result
 
 
 def dataset_summary(

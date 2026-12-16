@@ -1,16 +1,17 @@
 #!/usr/bin/env python3
 """Door 08 — KC Orderflow Terminal ECharts for the Thinking benchmark.
 
-Reads ``results/metrics.json`` (written by ``benchmark_thinking.py``) and renders
-two deterministic KC Terminal Cards via ``shared/kc_echarts_renderer.py``:
+Reads ``results/metrics.json`` (predictive metrics; wall-clock-free) and
+``results/timing.json`` (measured live wall-clock timings) and renders two
+deterministic KC Terminal Cards via ``shared/kc_echarts_renderer.py``:
 
 1. ``results/pareto_thinking_tradeoff.png`` + ``.html``
-   Brier Skill Score (test) vs mean latency per tick (ms, log scale) with the
-   adaptive KC hybrid gate and the 200 ms live-trading latency budget markLine.
+   Test Brier Skill Score vs mean live wall-clock ms per scored test tick
+   (log scale), with the adaptive KC hybrid gate and the 200 ms latency budget.
 2. ``results/regime_thinking_delta.png`` + ``.html``
-   Brier improvement (OFF − model, positive = better) split by horizon.
+   Test Brier improvement (OFF − model, positive = better) split by horizon.
 
-All numbers come from metrics.json; charts are deterministic given that file.
+Charts are deterministic given the two results JSON files.
 """
 from __future__ import annotations
 
@@ -34,7 +35,7 @@ from shared.kc_echarts_renderer import KC_TOKENS, render_kc_chart  # noqa: E402
 
 RESULTS_DIR = DOOR_DIR / "results"
 DEFAULT_METRICS_PATH = RESULTS_DIR / "metrics.json"
-TEST_ROWS = 648
+DEFAULT_TIMING_PATH = RESULTS_DIR / "timing.json"
 
 
 def _rgba(hex_color: str, alpha: float) -> str:
@@ -47,28 +48,78 @@ def _fmt_signed(value: float, digits: int = 3) -> str:
     return ("%+." + str(digits) + "f") % float(value)
 
 
-def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+def _mode_info(metrics: Dict[str, Any]) -> Dict[str, Any]:
+    meta = metrics.get("meta", {})
+    live = bool(meta.get("live_tabpfn_used")) and meta.get("execution_mode") == "live"
+    if live:
+        effort = meta.get("thinking_effort_selected") or "micro"
+        return {
+            "live": True,
+            "mode_label": "Live TabPFN-4 API",
+            "off_label": "Thinking OFF · live API",
+            "on_label": "Thinking ON (%s) · live API" % effort,
+            "hybrid_label": "Adaptive KC Hybrid · live API",
+            "on_delta_label": "Thinking ON vs OFF · live API",
+            "hybrid_delta_label": "Adaptive KC Hybrid vs OFF · live API",
+            "subtitle_prefix": "Live TabPFN-4 API",
+            "effort": effort,
+        }
+    return {
+        "live": False,
+        "mode_label": "Offline-demo surrogates",
+        "off_label": "Thinking OFF · offline demo",
+        "on_label": "Thinking ON · offline demo",
+        "hybrid_label": "Adaptive KC Hybrid · offline demo",
+        "on_delta_label": "Thinking ON vs OFF · offline demo",
+        "hybrid_delta_label": "Adaptive KC Hybrid vs OFF · offline demo",
+        "subtitle_prefix": "Offline-demo surrogates",
+        "effort": None,
+    }
+
+
+def _pareto_x(timing: Dict[str, Any]) -> Dict[str, float]:
+    """Return per-variant mean wall-clock ms per test tick from timing.json."""
+    source = timing.get("pareto_x", {})
+    out: Dict[str, float] = {}
+    for variant in ("thinking_off", "thinking_on", "hybrid"):
+        entry = source.get(variant)
+        if not isinstance(entry, dict) or entry.get("wall_ms_per_test_row") is None:
+            raise ValueError(
+                "timing.json is missing pareto_x.%s.wall_ms_per_test_row (run --live first)."
+                % variant
+            )
+        value = float(entry["wall_ms_per_test_row"])
+        if not math.isfinite(value) or value <= 0:
+            raise ValueError("non-positive wall_ms_per_test_row for %s" % variant)
+        out[variant] = value
+    return out
+
+
+def build_pareto_option(
+    metrics: Dict[str, Any], timing: Dict[str, Any]
+) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Return (echarts option, render kwargs) for the Pareto / latency chart."""
     pooled = metrics["metrics"]["pooled"]["test"]
-    latency = metrics["latency"]
     rows_plotted = int(pooled["thinking_off"]["n_rows"])
+    mode = _mode_info(metrics)
+    x_values = _pareto_x(timing)
     variants = [
-        ("thinking_off", "Thinking OFF · offline demo", KC_TOKENS["blue"], 0, "OFF"),
-        ("thinking_on", "Thinking ON · offline demo", KC_TOKENS["cyan"], -14, "ON"),
-        ("hybrid", "Adaptive KC Hybrid · offline demo", KC_TOKENS["green"], 16, "HYB"),
+        ("thinking_off", mode["off_label"], KC_TOKENS["cyan"], "OFF"),
+        ("thinking_on", mode["on_label"], KC_TOKENS["green"], "ON"),
+        ("hybrid", mode["hybrid_label"], KC_TOKENS["blue"], "HYB"),
     ]
     series: List[Dict[str, Any]] = []
     points: Dict[str, Tuple[float, float]] = {}
-    for key, label, color, label_offset, _short in variants:
-        x = float(latency[key]["mean_ms"])
+    for key, label, color, _short in variants:
+        x = float(x_values[key])
         y = float(pooled[key]["bss"])
         points[key] = (x, y)
         series.append(
             {
                 "name": label,
                 "type": "scatter",
-                "symbol": "circle",
-                "symbolSize": 12,
+                "symbol": "diamond" if key == "hybrid" else "circle",
+                "symbolSize": 14 if key == "hybrid" else 12,
                 "data": [[round(x, 4), round(y, 6)]],
                 "itemStyle": {"color": color, "borderColor": KC_TOKENS["bg"], "borderWidth": 2},
                 "label": {
@@ -82,9 +133,21 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
                     "lineHeight": 11,
                 },
                 "labelLayout": {"moveOverlap": "shiftY"},
-                "z": 5,
+                "z": 6 if key == "hybrid" else 5,
             }
         )
+    # When the gate routes no horizon (hybrid == OFF), separate the two labels.
+    off_xy, hyb_xy = points["thinking_off"], points["hybrid"]
+    if abs(off_xy[0] - hyb_xy[0]) < 1e-6 and abs(off_xy[1] - hyb_xy[1]) < 1e-6:
+        series[2]["label"]["position"] = "bottom"
+        series[2]["label"]["distance"] = 12
+        series[2]["itemStyle"]["borderColor"] = KC_TOKENS["blue"]
+        series[2]["itemStyle"]["borderWidth"] = 2
+        series[2]["itemStyle"]["color"] = KC_TOKENS["bg"]
+    x_min_data = min(points.values(), key=lambda p: p[0])[0]
+    x_max_data = max(points.values(), key=lambda p: p[0])[0]
+    x_lo = 10.0 ** math.floor(math.log10(max(min(x_min_data * 0.65, 0.1), 0.01)))
+    x_hi = 10.0 ** math.ceil(math.log10(max(x_max_data * 1.5, 200.0 * 1.5)))
     # Gold dashed 200 ms live-trading latency budget + silent zero-skill reference.
     series[0]["markLine"] = {
         "silent": True,
@@ -111,24 +174,26 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
         ],
     }
     legend = [
-        {"name": "Thinking OFF · offline demo", "color": KC_TOKENS["blue"], "kind": "dot"},
-        {"name": "Thinking ON · offline demo", "color": KC_TOKENS["cyan"], "kind": "dot"},
-        {"name": "Adaptive KC Hybrid · offline demo", "color": KC_TOKENS["green"], "kind": "dot"},
+        {"name": mode["off_label"], "color": KC_TOKENS["cyan"], "kind": "dot"},
+        {"name": mode["on_label"], "color": KC_TOKENS["green"], "kind": "dot"},
+        {"name": mode["hybrid_label"], "color": KC_TOKENS["blue"], "kind": "dot"},
         {"name": "Live latency budget 200 ms", "color": KC_TOKENS["gold"], "kind": "dash"},
     ]
     bss_values = [p[1] for p in points.values()]
-    y_min = math.floor((min(bss_values + [0.0]) - 0.02) * 20.0) / 20.0
-    y_max = math.ceil((max(bss_values + [0.0]) + 0.02) * 20.0) / 20.0
+    y_min = math.floor((min(bss_values + [-0.02]) - 0.01) * 20.0) / 20.0
+    y_max = math.ceil((max(bss_values + [0.02]) + 0.01) * 20.0) / 20.0
+    if y_max - y_min < 0.05:
+        y_max = y_min + 0.05
     option: Dict[str, Any] = {
-        "grid": {"left": 52, "right": 30, "top": 34, "bottom": 42, "containLabel": False},
+        "grid": {"left": 56, "right": 30, "top": 38, "bottom": 44, "containLabel": False},
         "tooltip": {"trigger": "item"},
         "xAxis": {
             "type": "log",
-            "name": "mean latency per tick (ms, log scale)",
+            "name": "mean live wall-clock ms per test tick (log)",
             "nameLocation": "middle",
             "nameGap": 28,
-            "min": 0.5,
-            "max": 300,
+            "min": x_lo,
+            "max": x_hi,
             "axisLabel": {"formatter": "{value}"},
         },
         "yAxis": {
@@ -145,9 +210,9 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
     }
     off_bss = points["thinking_off"][1]
     on_bss = points["thinking_on"][1]
-    hyb_bss = points["hybrid"][1]
     capture = metrics["gate"]["gain_capture"]["test"]
     ratio = capture.get("capture_ratio")
+    enabled = metrics["gate"]["policy"]["enabled_horizons"]
     if ratio is not None and ratio > 0:
         capture_txt = "captures %.1f%% of the pooled ON Brier gain" % (100.0 * ratio)
     elif ratio is not None:
@@ -155,11 +220,13 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
     else:
         capture_txt = "captures no ON gain because Thinking ON does not beat OFF on validation"
     takeaway = (
-        "Offline demo: Thinking ON changes test BSS from %s to %s, but the adaptive gate routes "
-        "%.1f%% of ticks to ON and %s."
+        "%s: Thinking ON changes test BSS from %s to %s; the validation-derived gate "
+        "(enabled horizons: %s) routes %.1f%% of test ticks to ON and %s."
         % (
+            mode["mode_label"],
             _fmt_signed(off_bss),
             _fmt_signed(on_bss),
+            ", ".join(str(h) for h in enabled) if enabled else "none",
             round(100.0 * float(metrics["gate"]["test"]["routed_share"]), 1),
             capture_txt,
         )
@@ -167,12 +234,13 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
     render_kwargs: Dict[str, Any] = {
         "title": "Door 08 · Thinking OFF vs ON Pareto frontier",
         "subtitle": (
-            "Offline-demo surrogates · test split (%d rows) · BSS vs mean latency (log ms)" % rows_plotted
+            "%s · test n=%d · BSS vs mean wall-clock ms/tick (log)"
+            % (mode["subtitle_prefix"], rows_plotted)
         ),
         "takeaway": takeaway,
         "source": DATASET_REL,
         "rows": rows_plotted,
-        "metric": "Brier Skill Score (test) · mean latency per tick (ms)",
+        "metric": "Brier Skill Score (test) · live wall-clock ms per test tick",
         "legend": legend,
     }
     return option, render_kwargs
@@ -180,12 +248,14 @@ def build_pareto_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[s
 
 def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     """Return (echarts option, render kwargs) for the per-horizon Δ Brier chart."""
+    mode = _mode_info(metrics)
     by_horizon = metrics["metrics"]["by_horizon"]["test"]
     keys = ["0dte", "short_swing", "swing"]
     labels = ["0dte", "short_swing", "swing"]
     rows_plotted = int(metrics["metrics"]["pooled"]["test"]["thinking_off"]["n_rows"])
     delta_on = [float(by_horizon[k]["delta_brier_positive_better"]["thinking_on"]) for k in keys]
     delta_hyb = [float(by_horizon[k]["delta_brier_positive_better"]["hybrid"]) for k in keys]
+
     def _bar_data(values: List[float], color: str) -> List[Dict[str, Any]]:
         items: List[Dict[str, Any]] = []
         for value in values:
@@ -209,21 +279,21 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
 
     series: List[Dict[str, Any]] = [
         {
-            "name": "Thinking ON vs OFF · offline demo",
+            "name": mode["on_delta_label"],
             "type": "bar",
-            "data": _bar_data(delta_on, KC_TOKENS["cyan"]),
+            "data": _bar_data(delta_on, KC_TOKENS["green"]),
             "barMaxWidth": 10,
             "barGap": "25%",
-            "itemStyle": {"color": _rgba(KC_TOKENS["cyan"], 0.62)},
-            "emphasis": {"itemStyle": {"color": KC_TOKENS["cyan"]}},
-        },
-        {
-            "name": "Adaptive KC Hybrid vs OFF · offline demo",
-            "type": "bar",
-            "data": _bar_data(delta_hyb, KC_TOKENS["green"]),
-            "barMaxWidth": 10,
             "itemStyle": {"color": _rgba(KC_TOKENS["green"], 0.62)},
             "emphasis": {"itemStyle": {"color": KC_TOKENS["green"]}},
+        },
+        {
+            "name": mode["hybrid_delta_label"],
+            "type": "bar",
+            "data": _bar_data(delta_hyb, KC_TOKENS["blue"]),
+            "barMaxWidth": 10,
+            "itemStyle": {"color": _rgba(KC_TOKENS["blue"], 0.62)},
+            "emphasis": {"itemStyle": {"color": KC_TOKENS["blue"]}},
         },
         {
             "name": "zero line",
@@ -254,8 +324,10 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
     all_values = delta_on + delta_hyb + [0.0]
     y_min = math.floor((min(all_values) - 0.01) * 100.0) / 100.0
     y_max = math.ceil((max(all_values) + 0.02) * 100.0) / 100.0
+    if y_max - y_min < 0.04:
+        y_max = y_min + 0.04
     option: Dict[str, Any] = {
-        "grid": {"left": 52, "right": 30, "top": 34, "bottom": 34, "containLabel": False},
+        "grid": {"left": 56, "right": 30, "top": 38, "bottom": 34, "containLabel": False},
         "tooltip": {"trigger": "axis"},
         "xAxis": {"type": "category", "data": labels, "axisLabel": {"interval": 0}},
         "yAxis": {
@@ -270,21 +342,30 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
         "series": series,
     }
     legend = [
-        {"name": "Thinking ON vs OFF · offline demo", "color": KC_TOKENS["cyan"], "kind": "bar"},
-        {"name": "Adaptive KC Hybrid vs OFF · offline demo", "color": KC_TOKENS["green"], "kind": "bar"},
+        {"name": mode["on_delta_label"], "color": KC_TOKENS["green"], "kind": "bar"},
+        {"name": mode["hybrid_delta_label"], "color": KC_TOKENS["blue"], "kind": "bar"},
         {"name": "Zero delta (no change)", "color": KC_TOKENS["gold"], "kind": "dash"},
     ]
     best_on = max(range(len(keys)), key=lambda i: delta_on[i])
     worst_on = min(range(len(keys)), key=lambda i: delta_on[i])
+    enabled = metrics["gate"]["policy"]["enabled_horizons"]
     takeaway = (
-        "Offline demo: Thinking ON lowers test Brier most in %s (%s) and least in %s (%s), "
-        "while the 0dte-only gate leaves swing and short_swing on the OFF path."
-        % (keys[best_on], _fmt_signed(delta_on[best_on]), keys[worst_on], _fmt_signed(delta_on[worst_on]))
+        "%s: Thinking ON lowers test Brier most in %s (%s) and least in %s (%s); the "
+        "validation-selected gate enables %s."
+        % (
+            mode["mode_label"],
+            keys[best_on],
+            _fmt_signed(delta_on[best_on]),
+            keys[worst_on],
+            _fmt_signed(delta_on[worst_on]),
+            ", ".join(str(h) for h in enabled) if enabled else "no horizon (all OFF)",
+        )
     )
     render_kwargs: Dict[str, Any] = {
         "title": "Door 08 · Brier improvement by horizon",
         "subtitle": (
-            "Offline-demo · test split (%d rows) · Delta Brier = OFF - model (+ = better)" % rows_plotted
+            "%s · test n=%d · Delta Brier = OFF - model (+ = better)"
+            % (mode["subtitle_prefix"], rows_plotted)
         ),
         "takeaway": takeaway,
         "source": DATASET_REL,
@@ -295,22 +376,34 @@ def build_delta_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[st
     return option, render_kwargs
 
 
-def render_charts(metrics_path: Path = DEFAULT_METRICS_PATH, out_dir: Path = RESULTS_DIR) -> Dict[str, str]:
+def render_charts(
+    metrics_path: Path = DEFAULT_METRICS_PATH,
+    out_dir: Path = RESULTS_DIR,
+    timing_path: Path = DEFAULT_TIMING_PATH,
+) -> Dict[str, str]:
     """Render both charts as deterministic 2x Retina PNGs + interactive HTML."""
     metrics_path = Path(metrics_path)
+    timing_path = Path(timing_path)
     if not metrics_path.is_file():
         raise FileNotFoundError(
-            "Missing %s — run `python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo` first."
+            "Missing %s — run `python3 door-08-tabpfn4-thinking/src/benchmark_thinking.py --live` first."
             % metrics_path
         )
+    if not timing_path.is_file():
+        raise FileNotFoundError(
+            "Missing %s — the Pareto x-axis uses measured live wall-clock timings kept "
+            "outside metrics.json. Run --live first." % timing_path
+        )
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
-    if metrics.get("meta", {}).get("execution_mode") != "offline_demo":
-        raise ValueError("plot_pareto.py expects offline_demo metrics.json")
+    timing = json.loads(timing_path.read_text(encoding="utf-8"))
+    mode = metrics.get("meta", {}).get("execution_mode")
+    if mode not in ("live", "offline_demo"):
+        raise ValueError("unexpected execution_mode in metrics.json: %r" % (mode,))
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     outputs: Dict[str, str] = {}
 
-    pareto_option, pareto_kwargs = build_pareto_option(metrics)
+    pareto_option, pareto_kwargs = build_pareto_option(metrics, timing)
     pareto_png = out_dir / "pareto_thinking_tradeoff.png"
     pareto_html = out_dir / "pareto_thinking_tradeoff.html"
     render_kc_chart(
@@ -337,12 +430,13 @@ def render_charts(metrics_path: Path = DEFAULT_METRICS_PATH, out_dir: Path = RES
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="Render Door 08 KC Terminal ECharts from metrics.json.")
+    parser = argparse.ArgumentParser(description="Render Door 08 KC Terminal ECharts from metrics.json + timing.json.")
     parser.add_argument("--metrics", default=str(DEFAULT_METRICS_PATH), help="Path to metrics.json.")
+    parser.add_argument("--timing", default=str(DEFAULT_TIMING_PATH), help="Path to timing.json.")
     parser.add_argument("--out-dir", default=str(RESULTS_DIR), help="Directory for PNG + HTML outputs.")
     parser.add_argument("--quiet", action="store_true", help="Suppress output.")
     args = parser.parse_args(argv)
-    outputs = render_charts(Path(args.metrics), Path(args.out_dir))
+    outputs = render_charts(Path(args.metrics), Path(args.out_dir), Path(args.timing))
     if not args.quiet:
         for key in ("pareto_png", "pareto_html", "delta_png", "delta_html"):
             print("[door08] %-11s %s" % (key, outputs[key]))

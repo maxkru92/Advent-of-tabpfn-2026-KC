@@ -163,18 +163,33 @@ def build_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, str
     champion_round = str(metrics["champion_round"])
     champion_test = metrics["champion_test"]
     champion_val = metrics["champion_validation"]
-    generated = str(metrics["meta"]["execution_mode"]).replace("-", " ")
-    takeaway = (
-        "Offline-demo autofit: the strict validation gate promotes %s (val BSS %.3f vs R0 %.3f); "
-        "champion test BSS is %.3f." % (champion_round, champion_val["brier_skill_score"], gate_floor, champion_test["brier_skill_score"])
-    )
-    copy = {
-        "title": "Door 03 · Autofit Progression (Offline Demo)",
-        "subtitle": "5 rounds · validation & test BSS + ROC-AUC · official split · offline-demo surrogate",
-        "takeaway": takeaway,
-        "source": "shared/datasets/door15_rel_vol_regime.parquet",
-        "metric": "BSS & ROC-AUC by round (%s)" % generated,
-    }
+    is_live = bool(metrics.get("meta", {}).get("live_tabpfn_used"))
+    if is_live:
+        takeaway = (
+            "Live TabPFN-4 autofit: the strict validation gate promotes %s (val BSS %.3f vs R0 %.3f); "
+            "champion test BSS is %.3f."
+            % (champion_round, champion_val["brier_skill_score"], gate_floor, champion_test["brier_skill_score"])
+        )
+        copy = {
+            "title": "Door 03 · Autofit Progression (Live TabPFN-4)",
+            "subtitle": "5 rounds · val & test BSS + ROC-AUC · official split · live TabPFN-4 API",
+            "takeaway": takeaway,
+            "source": "shared/datasets/door15_rel_vol_regime.parquet",
+            "metric": "BSS & ROC-AUC by round (live TabPFN-4 API)",
+        }
+    else:
+        takeaway = (
+            "Offline-demo autofit: the strict validation gate promotes %s (val BSS %.3f vs R0 %.3f); "
+            "champion test BSS is %.3f."
+            % (champion_round, champion_val["brier_skill_score"], gate_floor, champion_test["brier_skill_score"])
+        )
+        copy = {
+            "title": "Door 03 · Autofit Progression (Offline Demo)",
+            "subtitle": "5 rounds · val & test BSS + ROC-AUC · official split · offline-demo surrogate",
+            "takeaway": takeaway,
+            "source": "shared/datasets/door15_rel_vol_regime.parquet",
+            "metric": "BSS & ROC-AUC by round (offline-demo)",
+        }
     return option, copy
 
 

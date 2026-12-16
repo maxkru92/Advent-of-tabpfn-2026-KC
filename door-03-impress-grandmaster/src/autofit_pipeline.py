@@ -6,11 +6,13 @@ split (train 2,915 / validation 625 / test 624):
 
   R0 Naive Baseline (logistic regression on raw PIT features)
   R1 TabPFN-4 Raw Features (live adapter / offline demo surrogate)
-  R2 Domain Feature Engineering (cross-tenor slope, VRP z-score, curvature;
-     train-only median imputation, the R3 ablation baseline)
+  R2 Domain Feature Engineering (cross-tenor slope, VRP z-score, curvature,
+     VIX butterfly, RV acceleration; train-only median imputation, the R3
+     ablation baseline)
   R3 Native-NaN Preservation (same engineered features, native NaN handling)
-  R4 Calibrated Ensemble (50/50 TabPFN-4 path + logistic blend, Platt
-     calibrated on chronological train OOF predictions)
+  R4 Caruana Greedy Forward Ensemble Selection (20 iterations with replacement
+     on held-out validation predictions over the validated TabPFN-4 variants
+     plus LightGBM and logistic regression)
 
 Fail-closed data gate checks schema, NaN drift against MANIFEST.json, PIT
 timestamps, target/split contracts for Door 15 and the Door 08 native-NaN
@@ -19,11 +21,15 @@ when validation Brier AND validation PR-AUC both beat the current champion.
 
 Modes
 -----
---offline-demo (default)  deterministic, seeded, <15s. Uses the sklearn
-                          surrogate "TabPFN-4 · offline demo"; clearly labelled
-                          in every output. Never claims live API results.
---live                    real TabPFN-4 via ``tabpfn`` / ``tabpfn_client``;
-                          exits non-zero if no real backend is available.
+--offline-demo (default)  seeded, <15s. Uses the sklearn surrogate
+                          "TabPFN-4 · offline demo"; clearly labelled in every
+                          output. Never claims live API results. When a live
+                          metrics.json is already present, offline outputs go
+                          to results/metrics_offline_demo.json instead.
+--live                    real TabPFN-4 via ``tabpfn-client >= 0.11.2``
+                          (``model_path="v4_default"``, auth from ignored
+                          repo-root ``.env`` / TABPFN_TOKEN); exits non-zero if
+                          no real backend or credential is available.
 
 Outputs (default ``results/``): ``metrics.json`` and
 ``autofit_session_report.json``. No wall-clock timestamps are written.
@@ -69,7 +75,7 @@ SEED = 42
 SPLITS = ("train", "validation", "test")
 NAN_DRIFT_TOLERANCE = 0.015
 PIT_AS_OF = pd.Timestamp("2026-09-18 16:00:00+00:00")
-DOMAIN_FEATURES = ("slope_3m_9d", "vrp_z", "ts_curvature")
+DOMAIN_FEATURES = ("slope_3m_9d", "vrp_z", "ts_curvature", "vix_butterfly", "rv_accel_4_24")
 GATE_RULE = "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC"
 DRY_RUN_DISCLAIMER = (
     "Offline-demo research output on the official shared dataset split; not investment advice."
@@ -471,16 +477,20 @@ def fit_domain_stats(train_df: pd.DataFrame) -> Dict[str, Any]:
 
 
 def transform_domain_features(df: pd.DataFrame, stats: Dict[str, Any]) -> pd.DataFrame:
-    """Add three PIT domain features computed from the same timestamp row only."""
+    """Add five strictly backward-looking PIT features from the same row only."""
     out = df.copy()
     vix = pd.to_numeric(out["vix"], errors="coerce")
     vix9d = pd.to_numeric(out["vix9d"], errors="coerce")
     vix3m = pd.to_numeric(out["vix3m"], errors="coerce")
     ratio = pd.to_numeric(out["iv_rv_ratio"], errors="coerce")
+    rv4 = pd.to_numeric(out["rv_4h"], errors="coerce")
+    rv24 = pd.to_numeric(out["rv_24h"], errors="coerce")
     out["slope_3m_9d"] = vix3m - vix9d
     out["vrp_z"] = (ratio - float(stats["iv_rv_ratio_mean"])) / float(stats["iv_rv_ratio_std"] or 1.0)
     denom = vix.where(vix > 0)
     out["ts_curvature"] = (vix3m - 2.0 * vix + vix9d) / denom
+    out["vix_butterfly"] = vix - 0.5 * (vix9d + vix3m)
+    out["rv_accel_4_24"] = rv4 / rv24.where(rv24 > 0)
     return out
 
 
@@ -568,45 +578,150 @@ class _ImputedModel:
         return self.base.predict_proba(self.imputer.transform(X))
 
 
-class CalibratedEnsemble:
-    """50/50 blend of TabPFN-4 path + logistic, Platt-calibrated on train OOF."""
+class GreedyEnsembleSelection:
+    """Caruana greedy forward ensemble selection with replacement.
 
-    engine_name = "calibrated_ensemble"
-    display_name = "Calibrated Ensemble (TabPFN-4 path + Logistic)"
+    Starts from an empty ensemble and adds, for ``n_iterations`` steps, the
+    candidate member whose addition to the running (unweighted) average most
+    reduces validation Brier score. Final weights are selection counts divided
+    by ``n_iterations``. Selection uses held-out validation predictions only;
+    test predictions are combined with the frozen weights after selection.
+    """
 
-    def __init__(self, mode: str, seed: int = SEED):
-        self.mode = mode
+    engine_name = "caruana_greedy_ensemble"
+    display_name = "Caruana Greedy Forward Ensemble (20 iterations)"
+
+    def __init__(
+        self,
+        member_names: Sequence[str],
+        n_iterations: int = 20,
+        with_replacement: bool = True,
+        seed: int = SEED,
+    ):
+        if n_iterations <= 0:
+            raise ValueError("n_iterations must be positive")
+        self.member_names = list(member_names)
+        self.n_iterations = int(n_iterations)
+        self.with_replacement = bool(with_replacement)
         self.seed = seed
+        self.counts: Dict[str, int] = {name: 0 for name in self.member_names}
+        self.weights: Dict[str, float] = {name: 0.0 for name in self.member_names}
+        self.selection_trace: List[Dict[str, Any]] = []
+        self.member_validation_brier: Dict[str, float] = {}
 
-    def fit(self, X_native: pd.DataFrame, X_imputed: pd.DataFrame, y: Any) -> "CalibratedEnsemble":
-        y_arr = np.asarray(y, dtype=int)
-        n = len(y_arr)
-        oof = np.zeros(n, dtype=float)
-        covered = np.zeros(n, dtype=bool)
-        splitter = TimeSeriesSplit(n_splits=4)
-        for train_idx, valid_idx in splitter.split(X_native):
-            member_tab = ma.make_tabpfn4(self.mode, self.seed).fit(X_native.iloc[train_idx], y_arr[train_idx])
-            p_tab = ma.predict_positive_proba(member_tab, X_native.iloc[valid_idx])
-            member_log = ma.build_logistic_pipeline(self.seed).fit(X_imputed.iloc[train_idx], y_arr[train_idx])
-            p_log = ma.predict_positive_proba(member_log, X_imputed.iloc[valid_idx])
-            oof[valid_idx] = 0.5 * p_tab + 0.5 * p_log
-            covered[valid_idx] = True
-        if int(covered.sum()) < 20 or len(np.unique(y_arr[covered])) < 2:
-            raise RuntimeError("Not enough chronological OOF rows to calibrate the ensemble")
-        from sklearn.linear_model import LogisticRegression
-
-        self.calibrator = LogisticRegression(C=1e6, solver="lbfgs", max_iter=2000, random_state=self.seed)
-        self.calibrator.fit(oof[covered].reshape(-1, 1), y_arr[covered])
-        self.oof_rows = int(covered.sum())
-        self.member_tabpfn = ma.make_tabpfn4(self.mode, self.seed).fit(X_native, y_arr)
-        self.member_logistic = ma.build_logistic_pipeline(self.seed).fit(X_imputed, y_arr)
+    def fit(self, member_validation: Dict[str, np.ndarray], y_validation: Any) -> "GreedyEnsembleSelection":
+        missing = [name for name in self.member_names if name not in member_validation]
+        if missing:
+            raise ValueError("missing validation predictions for members: %s" % missing)
+        y = np.asarray(y_validation, dtype=int)
+        n = len(y)
+        if n == 0:
+            raise ValueError("cannot select an ensemble on empty validation data")
+        preds = {name: np.clip(np.asarray(member_validation[name], dtype=float), 0.0, 1.0) for name in self.member_names}
+        if any(len(p) != n for p in preds.values()):
+            raise ValueError("member validation predictions must match validation length")
+        self.member_validation_brier = {
+            name: round(float(np.mean((y - preds[name]) ** 2)), 6) for name in self.member_names
+        }
+        self.counts = {name: 0 for name in self.member_names}
+        running = np.zeros(n, dtype=float)
+        selected_so_far = 0
+        available = list(self.member_names)
+        trace: List[Dict[str, Any]] = []
+        for iteration in range(1, self.n_iterations + 1):
+            best_name = None
+            best_brier = float("inf")
+            for name in available:
+                candidate = (running + preds[name]) / float(selected_so_far + 1)
+                brier = float(np.mean((y - candidate) ** 2))
+                if brier < best_brier - 1e-12:
+                    best_name, best_brier = name, brier
+            if best_name is None:
+                raise RuntimeError("greedy ensemble selection failed to pick a member")
+            running = running + preds[best_name]
+            selected_so_far += 1
+            self.counts[best_name] += 1
+            trace.append(
+                {
+                    "iteration": iteration,
+                    "selected_member": best_name,
+                    "running_val_brier": round(best_brier, 6),
+                }
+            )
+            if not self.with_replacement:
+                available.remove(best_name)
+                if not available:
+                    break
+        steps = max(1, selected_so_far)
+        self.weights = {name: round(self.counts[name] / float(steps), 6) for name in self.member_names}
+        self.selection_trace = trace
         return self
 
-    def predict_proba(self, X_native: pd.DataFrame, X_imputed: pd.DataFrame) -> np.ndarray:
-        p_tab = ma.predict_positive_proba(self.member_tabpfn, X_native)
-        p_log = ma.predict_positive_proba(self.member_logistic, X_imputed)
-        blend = 0.5 * p_tab + 0.5 * p_log
-        return self.calibrator.predict_proba(blend.reshape(-1, 1))[:, 1]
+    def predict(self, member_predictions: Dict[str, np.ndarray]) -> np.ndarray:
+        steps = max(1, sum(self.counts.values()))
+        total: Optional[np.ndarray] = None
+        for name in self.member_names:
+            count = self.counts.get(name, 0)
+            if count == 0:
+                continue
+            if name not in member_predictions:
+                raise ValueError("missing predictions for selected member: %s" % name)
+            contribution = count * np.asarray(member_predictions[name], dtype=float)
+            total = contribution if total is None else total + contribution
+        if total is None:
+            raise RuntimeError("ensemble has no selected members")
+        return np.clip(total / float(steps), 1e-6, 1.0 - 1e-6)
+
+    def predict_proba(self, member_predictions: Dict[str, np.ndarray]) -> np.ndarray:
+        """Alias returning 1-D positive-class probabilities."""
+        return self.predict(member_predictions)
+
+
+def _predict_pair(model: Any, X_first: Any, X_second: Any, mode: str) -> Tuple[np.ndarray, np.ndarray]:
+    """Predict two compatible frames; live mode uses one API call to save quota."""
+    if mode == "live":
+        if isinstance(X_first, pd.DataFrame) and isinstance(X_second, pd.DataFrame):
+            combined = pd.concat([X_first, X_second], axis=0)
+            prob = ma.predict_positive_proba(model, combined)
+        else:
+            combined_np = np.concatenate([np.asarray(X_first), np.asarray(X_second)], axis=0)
+            prob = ma.predict_positive_proba(model, combined_np)
+        cut = len(X_first)
+        return prob[:cut], prob[cut:]
+    return ma.predict_positive_proba(model, X_first), ma.predict_positive_proba(model, X_second)
+
+
+def _build_gbdt(seed: int = SEED) -> Any:
+    """LightGBM on native-NaN engineered features (HistGB fallback if unavailable)."""
+    try:
+        from lightgbm import LGBMClassifier  # type: ignore
+
+        return LGBMClassifier(
+            n_estimators=200,
+            learning_rate=0.05,
+            num_leaves=15,
+            min_child_samples=20,
+            subsample=0.9,
+            colsample_bytree=0.9,
+            reg_lambda=1.0,
+            random_state=seed,
+            n_jobs=1,
+            deterministic=True,
+            force_col_wise=True,
+            verbose=-1,
+        )
+    except Exception:
+        from sklearn.ensemble import HistGradientBoostingClassifier
+
+        return HistGradientBoostingClassifier(
+            max_iter=150,
+            learning_rate=0.05,
+            max_leaf_nodes=15,
+            min_samples_leaf=20,
+            l2_regularization=1.0,
+            early_stopping=False,
+            random_state=seed,
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -614,7 +729,12 @@ class CalibratedEnsemble:
 # ---------------------------------------------------------------------------
 
 
-def run_door08_nan_benchmark(df08: pd.DataFrame, ds_ref: Dict[str, Any], seed: int = SEED) -> Dict[str, Any]:
+def run_door08_nan_benchmark(
+    df08: pd.DataFrame,
+    ds_ref: Dict[str, Any],
+    seed: int = SEED,
+    mode: str = "offline-demo",
+) -> Dict[str, Any]:
     """Supporting robustness check: native NaN vs median imputation + indicators on Door 08."""
     features = list(ds_ref["features"])
     train = df08[df08["split"] == "train"]
@@ -625,17 +745,19 @@ def run_door08_nan_benchmark(df08: pd.DataFrame, ds_ref: Dict[str, Any], seed: i
     y_test = test["target"].astype(int).to_numpy()
     train_rate = float(y_train.mean())
 
-    native = ma.OfflineTabPFN4Surrogate(seed=seed).fit(train[features], y_train)
-    native_val = compute_binary_metrics(y_val, ma.predict_positive_proba(native, val[features]), train_rate)
-    native_test = compute_binary_metrics(y_test, ma.predict_positive_proba(native, test[features]), train_rate)
+    native = ma.make_tabpfn4(mode, seed).fit(train[features], y_train)
+    native_p_val, native_p_test = _predict_pair(native, val[features], test[features], mode)
+    native_val = compute_binary_metrics(y_val, native_p_val, train_rate)
+    native_test = compute_binary_metrics(y_test, native_p_test, train_rate)
 
     imputer = SimpleImputer(strategy="median", add_indicator=True, keep_empty_features=True)
     X_train_imp = imputer.fit_transform(train[features].astype(float))
     X_val_imp = imputer.transform(val[features].astype(float))
     X_test_imp = imputer.transform(test[features].astype(float))
-    imputed = ma.OfflineTabPFN4Surrogate(seed=seed).fit(X_train_imp, y_train)
-    imputed_val = compute_binary_metrics(y_val, ma.predict_positive_proba(imputed, X_val_imp), train_rate)
-    imputed_test = compute_binary_metrics(y_test, ma.predict_positive_proba(imputed, X_test_imp), train_rate)
+    imputed = ma.make_tabpfn4(mode, seed).fit(X_train_imp, y_train)
+    imputed_p_val, imputed_p_test = _predict_pair(imputed, X_val_imp, X_test_imp, mode)
+    imputed_val = compute_binary_metrics(y_val, imputed_p_val, train_rate)
+    imputed_test = compute_binary_metrics(y_test, imputed_p_test, train_rate)
 
     all_missing = sorted(f for f in features if float(train[f].isna().mean()) >= 0.999)
     brier_better = native_val["brier"] < imputed_val["brier"]
@@ -655,7 +777,8 @@ def run_door08_nan_benchmark(df08: pd.DataFrame, ds_ref: Dict[str, Any], seed: i
         "rows": int(len(df08)),
         "features": len(features),
         "native_nan_features_fully_missing": all_missing,
-        "metrics_engine": "tabpfn4_offline_surrogate",
+        "execution_mode": mode,
+        "metrics_engine": "tabpfn4_live" if mode == "live" else "tabpfn4_offline_surrogate",
         "calibration_reference": "train prevalence climatology",
         "native_nan": {"validation": native_val, "test": native_test},
         "median_imputation_with_indicators": {"validation": imputed_val, "test": imputed_test},
@@ -676,6 +799,7 @@ def run_pipeline(
     door15_path: Optional[Path] = None,
     door08_path: Optional[Path] = None,
     manifest_path: Optional[Path] = None,
+    force_offline_write: bool = False,
 ) -> Dict[str, Any]:
     """Run the fail-closed autofit loop and write metrics/report JSON files."""
     if mode not in ("offline-demo", "live"):
@@ -684,6 +808,23 @@ def run_pipeline(
         ma.load_live_tabpfn_class()  # fail fast before touching the data gate
 
     target_out = Path(out_dir) if out_dir is not None else DEFAULT_OUT_DIR
+    target_metrics_path = target_out / "metrics.json"
+    target_report_path = target_out / "autofit_session_report.json"
+    live_metrics_preserved = False
+    if mode == "offline-demo" and not force_offline_write and target_metrics_path.is_file():
+        try:
+            existing_meta = json.loads(target_metrics_path.read_text(encoding="utf-8")).get("meta", {})
+            if bool(existing_meta.get("live_tabpfn_used")):
+                target_metrics_path = target_out / "metrics_offline_demo.json"
+                target_report_path = target_out / "autofit_session_report_offline_demo.json"
+                live_metrics_preserved = True
+        except Exception:
+            pass
+    output_files = {
+        "metrics": target_metrics_path.name,
+        "report": target_report_path.name,
+        "live_metrics_preserved": bool(live_metrics_preserved),
+    }
     df15 = pd.read_parquet(door15_path or DEFAULT_DOOR15)
     df08 = pd.read_parquet(door08_path or DEFAULT_DOOR08)
     reference = load_reference(manifest_path or DEFAULT_MANIFEST)
@@ -797,21 +938,22 @@ def run_pipeline(
         if extra:
             entry.update(extra)
         rounds_report.append(entry)
-        metrics_records.append(
-            {
-                "round_id": round_id,
-                "name": name,
-                "short_label": short_label,
-                "engine": engine,
-                "display_name": display_name,
-                "feature_set": feature_set,
-                "feature_count": int(len(X_val_used.columns)),
-                "validation": val_metrics,
-                "test": test_metrics,
-                "gate": gate,
-                "becomes_champion": bool(becomes),
-            }
-        )
+        record: Dict[str, Any] = {
+            "round_id": round_id,
+            "name": name,
+            "short_label": short_label,
+            "engine": engine,
+            "display_name": display_name,
+            "feature_set": feature_set,
+            "feature_count": int(len(X_val_used.columns)),
+            "validation": val_metrics,
+            "test": test_metrics,
+            "gate": gate,
+            "becomes_champion": bool(becomes),
+        }
+        if extra:
+            record.update(extra)
+        metrics_records.append(record)
         if becomes:
             champion_id = round_id
             champion_val = val_metrics
@@ -849,8 +991,7 @@ def run_pipeline(
     # R1 — TabPFN-4 raw features (native NaN)
     r1_model = ma.make_tabpfn4(mode, SEED)
     r1_model.fit(X_train_raw, y_train)
-    r1_p_val = ma.predict_positive_proba(r1_model, X_val_raw)
-    r1_p_test = ma.predict_positive_proba(r1_model, X_test_raw)
+    r1_p_val, r1_p_test = _predict_pair(r1_model, X_val_raw, X_test_raw, mode)
     register_round(
         "R1",
         "TabPFN-4 Raw Features",
@@ -871,19 +1012,19 @@ def run_pipeline(
     # R2 — Domain feature engineering (train-only median imputation baseline for R3)
     r2_model = _ImputedModel(ma.make_tabpfn4(mode, SEED))
     r2_model.fit(X_train_eng_native, y_train)
-    r2_p_val = ma.predict_positive_proba(r2_model, X_val_eng_native)
-    r2_p_test = ma.predict_positive_proba(r2_model, X_test_eng_native)
+    r2_p_val, r2_p_test = _predict_pair(r2_model, X_val_eng_native, X_test_eng_native, mode)
     r2_val = compute_binary_metrics(y_val, r2_p_val, train_rate)
     r2_test = compute_binary_metrics(y_test, r2_p_test, train_rate)
     register_round(
         "R2",
         "Domain Feature Engineering",
         "R2 Domain FE",
-        "Adds slope_3m_9d (VIX3M - VIX9D), vrp_z (train-fit IV/RV z-score) and ts_curvature "
-        "((VIX3M - 2*VIX + VIX9D) / VIX); train-only median imputation (R3 ablation baseline).",
+        "Adds slope_3m_9d (VIX3M - VIX9D), vrp_z (train-fit IV/RV z-score), ts_curvature "
+        "((VIX3M - 2*VIX + VIX9D) / VIX), vix_butterfly (VIX - 0.5*(VIX9D + VIX3M)) and "
+        "rv_accel_4_24 (rv_4h / rv_24h); train-only median imputation (R3 ablation baseline).",
         tab_engine,
         tab_display,
-        "raw_21+3_domain_imputed",
+        "raw_21+5_domain_imputed",
         r2_val,
         r2_test,
         r2_model,
@@ -896,18 +1037,17 @@ def run_pipeline(
     # R3 — Native-NaN preservation on engineered features (ablation vs R2 imputation)
     r3_model = ma.make_tabpfn4(mode, SEED)
     r3_model.fit(X_train_eng_native, y_train)
-    r3_p_val = ma.predict_positive_proba(r3_model, X_val_eng_native)
-    r3_p_test = ma.predict_positive_proba(r3_model, X_test_eng_native)
+    r3_p_val, r3_p_test = _predict_pair(r3_model, X_val_eng_native, X_test_eng_native, mode)
     r3_val = compute_binary_metrics(y_val, r3_p_val, train_rate)
     r3_test = compute_binary_metrics(y_test, r3_p_test, train_rate)
     register_round(
         "R3",
         "Native-NaN Preservation",
         "R3 Native NaN",
-        "Same 24 engineered features with native NaN preservation (no imputation), contrasted with R2.",
+        "Same 26 engineered features with native NaN preservation (no imputation), contrasted with R2.",
         tab_engine,
         tab_display,
-        "raw_21+3_domain_native_nan",
+        "raw_21+5_domain_native_nan",
         r3_val,
         r3_test,
         r3_model,
@@ -922,28 +1062,99 @@ def run_pipeline(
         },
     )
 
-    # R4 — Calibrated ensemble (TabPFN-4 path + logistic, Platt on train OOF only)
-    r4_model = CalibratedEnsemble(mode=mode, seed=SEED)
-    r4_model.fit(X_train_eng_native, X_train_eng_imputed, y_train)
-    r4_p_val = r4_model.predict_proba(X_val_eng_native, X_val_eng_imputed)
-    r4_p_test = r4_model.predict_proba(X_test_eng_native, X_test_eng_imputed)
+    # R4 — Caruana greedy forward ensemble selection (20 iterations, with replacement)
+    lgbm_member = _build_gbdt(SEED)
+    lgbm_member.fit(X_train_eng_native, y_train)
+    lgbm_p_val, lgbm_p_test = _predict_pair(lgbm_member, X_val_eng_native, X_test_eng_native, mode)
+    logistic_domain_member = ma.build_logistic_pipeline(SEED)
+    logistic_domain_member.fit(X_train_eng_imputed, y_train)
+    logistic_domain_p_val, logistic_domain_p_test = _predict_pair(
+        logistic_domain_member, X_val_eng_imputed, X_test_eng_imputed, mode
+    )
+    member_names = [
+        "tabpfn4_raw_native",
+        "tabpfn4_domain_imputed",
+        "tabpfn4_domain_native",
+        "logistic_raw",
+        "lightgbm_domain_native",
+        "logistic_domain_imputed",
+    ]
+    member_val: Dict[str, np.ndarray] = {
+        "tabpfn4_raw_native": r1_p_val,
+        "tabpfn4_domain_imputed": r2_p_val,
+        "tabpfn4_domain_native": r3_p_val,
+        "logistic_raw": r0_p_val,
+        "lightgbm_domain_native": lgbm_p_val,
+        "logistic_domain_imputed": logistic_domain_p_val,
+    }
+    member_test: Dict[str, np.ndarray] = {
+        "tabpfn4_raw_native": r1_p_test,
+        "tabpfn4_domain_imputed": r2_p_test,
+        "tabpfn4_domain_native": r3_p_test,
+        "logistic_raw": r0_p_test,
+        "lightgbm_domain_native": lgbm_p_test,
+        "logistic_domain_imputed": logistic_domain_p_test,
+    }
+    r4_model = GreedyEnsembleSelection(
+        member_names=member_names, n_iterations=20, with_replacement=True, seed=SEED
+    )
+    r4_model.fit(member_val, y_val)
+    r4_p_val = r4_model.predict(member_val)
+    r4_p_test = r4_model.predict(member_test)
+    r4_val = compute_binary_metrics(y_val, r4_p_val, train_rate)
+    r4_test = compute_binary_metrics(y_test, r4_p_test, train_rate)
+    ensemble_details = {
+        "round": "R4",
+        "method": "caruana_greedy_forward_with_replacement",
+        "selection_split": "validation",
+        "selection_metric": "brier",
+        "n_iterations": int(r4_model.n_iterations),
+        "with_replacement": True,
+        "candidate_members": list(member_names),
+        "weights": dict(r4_model.weights),
+        "selection_counts": dict(r4_model.counts),
+        "member_validation_brier": dict(r4_model.member_validation_brier),
+        "selection_trace": list(r4_model.selection_trace),
+        "member_engines": {
+            "tabpfn4_raw_native": tab_engine + " (R1, raw 21 features, native NaN)",
+            "tabpfn4_domain_imputed": tab_engine + " (R2, 26 engineered features, train median imputation)",
+            "tabpfn4_domain_native": tab_engine + " (R3, 26 engineered features, native NaN)",
+            "logistic_raw": "logistic_regression_baseline (R0, raw 21 features, train median imputation)",
+            "lightgbm_domain_native": "lightgbm (26 engineered features, native NaN)",
+            "logistic_domain_imputed": "logistic_regression (26 engineered features, train median imputation)",
+        },
+    }
     register_round(
         "R4",
-        "Calibrated Ensemble",
-        "R4 Ensemble",
-        "50/50 blend of the R3 native-NaN TabPFN-4 path and logistic regression on engineered "
-        "features, Platt-calibrated on chronological train OOF predictions (TimeSeriesSplit 4).",
-        CalibratedEnsemble.engine_name,
-        CalibratedEnsemble.display_name + (" · " + tab_display if mode == "offline-demo" else " · live"),
-        "raw_21+3_domain_native_nan+imputed",
-        compute_binary_metrics(y_val, r4_p_val, train_rate),
-        compute_binary_metrics(y_test, r4_p_test, train_rate),
+        "Caruana Greedy Ensemble",
+        "R4 Greedy Ens",
+        "Caruana greedy forward ensemble selection (20 iterations with replacement on held-out "
+        "validation predictions, minimizing validation Brier) over three validated TabPFN-4 variants "
+        "(R1/R2/R3), LightGBM on engineered native-NaN features and logistic regression (raw and "
+        "engineered); validation gate requires Brier down and PR-AUC up.",
+        GreedyEnsembleSelection.engine_name,
+        GreedyEnsembleSelection.display_name + (" · " + tab_display if mode == "offline-demo" else " · live"),
+        "ensemble_of_validated_members",
+        r4_val,
+        r4_test,
         r4_model,
         X_val_eng_native,
         X_test_eng_native,
         r4_p_val,
         r4_p_test,
-        extra={"calibration_oof_rows": int(getattr(r4_model, "oof_rows", 0)), "blend_members": ["R3_tabpfn_path", "logistic_regression"]},
+        extra={
+            "ensemble_method": ensemble_details["method"],
+            "selection_split": ensemble_details["selection_split"],
+            "selection_metric": ensemble_details["selection_metric"],
+            "n_iterations": ensemble_details["n_iterations"],
+            "with_replacement": ensemble_details["with_replacement"],
+            "candidate_members": ensemble_details["candidate_members"],
+            "weights": ensemble_details["weights"],
+            "selection_counts": ensemble_details["selection_counts"],
+            "member_validation_brier": ensemble_details["member_validation_brier"],
+            "selection_trace": ensemble_details["selection_trace"],
+            "member_engines": ensemble_details["member_engines"],
+        },
     )
 
     # Climatology reference baseline
@@ -976,7 +1187,7 @@ def run_pipeline(
 
     champion_entry = next(item for item in rounds_report if item["round_id"] == champion_id)
     ablation = {
-        "feature_set": "raw_21 + 3 domain features",
+        "feature_set": "raw_21 + 5 domain features",
         "native_nan_round": "R3",
         "median_imputation_round": "R2",
         "native_nan": {"validation": r3_val, "test": r3_test},
@@ -989,7 +1200,7 @@ def run_pipeline(
         "native_nan_wins_validation_pr_auc": bool(r3_val["pr_auc"] > r2_val["pr_auc"]),
     }
 
-    door08_benchmark = run_door08_nan_benchmark(df08, ds08_ref, seed=SEED)
+    door08_benchmark = run_door08_nan_benchmark(df08, ds08_ref, seed=SEED, mode=mode)
 
     meta = {
         "door": "door-03-impress-grandmaster",
@@ -999,8 +1210,13 @@ def run_pipeline(
         "seed": SEED,
         "engine_tabpfn": tab_engine,
         "engine_tabpfn_display": tab_display,
+        "live_model_path": ma.LIVE_MODEL_PATH if mode == "live" else None,
+        "live_client": "tabpfn-client>=0.11.2" if mode == "live" else None,
         "engine_baseline_logistic": "logistic_regression_baseline",
-        "engine_ensemble": CalibratedEnsemble.engine_name,
+        "engine_ensemble": GreedyEnsembleSelection.engine_name,
+        "ensemble_method": "caruana_greedy_forward_with_replacement",
+        "ensemble_iterations": 20,
+        "ensemble_selection_split": "validation",
         "primary_dataset": DOOR15_REL,
         "supporting_dataset": DOOR08_REL,
         "split_policy": "official chronological 70/15/15 (train/validation/test) from shared/datasets/MANIFEST.json",
@@ -1019,13 +1235,19 @@ def run_pipeline(
             "signal_threshold": "validation F1-maximising probability threshold on the champion round",
             "regime_label_rule": "p >= decision_threshold -> ELEVATED VOL EXPANSION RISK",
         },
-        "disclaimer": DRY_RUN_DISCLAIMER,
+        "disclaimer": (
+            DRY_RUN_DISCLAIMER
+            if mode == "offline-demo"
+            else "Live TabPFN-4 research output on the official shared dataset split; not investment advice."
+        ),
         "offline_demo_note": (
             "Offline-demo results use the deterministic sklearn surrogate labelled 'TabPFN-4 · offline demo', "
             "not the live TabPFN-4 API. Run --live with tabpfn / tabpfn-client to evaluate the real model."
             if mode == "offline-demo"
-            else "Live TabPFN-4 run via the installed tabpfn / tabpfn-client backend."
+            else "Live TabPFN-4 results from the hosted tabpfn-client API (model_path='v4_default') on "
+            "the official shared dataset split; not offline surrogate results."
         ),
+        "output_files": output_files,
     }
 
     report: Dict[str, Any] = {
@@ -1040,6 +1262,7 @@ def run_pipeline(
         "champion_validation": champion_entry["validation"],
         "reference_baselines": {"climatology": {"validation": clim_val, "test": clim_test}},
         "ablation_native_nan_vs_imputation": ablation,
+        "ensemble_selection": ensemble_details,
         "supporting_benchmarks": {"door08_nan_ablation": door08_benchmark},
         "latest_signal": latest_signal,
         "decision_rule": meta["decision_rule"],
@@ -1071,14 +1294,19 @@ def run_pipeline(
         "champion_test": report["champion_test"],
         "reference_baselines": report["reference_baselines"],
         "ablation_native_nan_vs_imputation": ablation,
+        "ensemble_selection": ensemble_details,
         "supporting_benchmarks": {"door08_nan_ablation": door08_benchmark},
         "latest_signal": latest_signal,
         "decision_rule": meta["decision_rule"],
-        "report_source": "results/autofit_session_report.json",
+        "report_source": (
+            "results/" + target_report_path.name
+            if target_out == DEFAULT_OUT_DIR
+            else target_report_path.name
+        ),
     }
 
-    write_json(target_out / "autofit_session_report.json", report)
-    write_json(target_out / "metrics.json", metrics_payload)
+    write_json(target_report_path, report)
+    write_json(target_metrics_path, metrics_payload)
     return report
 
 
@@ -1155,7 +1383,21 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 ct["ece"],
             )
         )
-        print("[autofit_pipeline] wrote %s/metrics.json and %s/autofit_session_report.json" % (args.out_dir, args.out_dir))
+        out_files = report["meta"].get("output_files", {})
+        print(
+            "[autofit_pipeline] wrote %s/%s and %s/%s"
+            % (
+                args.out_dir,
+                out_files.get("metrics", "metrics.json"),
+                args.out_dir,
+                out_files.get("report", "autofit_session_report.json"),
+            )
+        )
+        if out_files.get("live_metrics_preserved"):
+            print(
+                "[autofit_pipeline] live metrics.json preserved; offline-demo check written to %s/metrics_offline_demo.json"
+                % args.out_dir
+            )
         if mode == "offline-demo":
             print("[autofit_pipeline] Note: offline-demo uses the sklearn surrogate 'TabPFN-4 · offline demo' (not live API results).")
     return 0

@@ -1,0 +1,133 @@
+{
+  "api_usage": {
+    "after": {
+      "limit_credits": 5000000,
+      "used_credits": 633476
+    },
+    "before": null
+  },
+  "door": "door-08-tabpfn4-thinking",
+  "latency_budget_ms": 200.0,
+  "live_tabpfn_used": true,
+  "mode": "live",
+  "note": "Wall-clock latency/timing and API quota usage live strictly here so that results/metrics.json and the Pareto chart are deterministic given the results files.",
+  "pareto_x": {
+    "hybrid": {
+      "formula": "off_wall_ms_per_test_row + routed_share_test * (on predict_seconds test / n_test_rows * 1000)",
+      "routed_share_test": 0.0,
+      "wall_ms_per_test_row": 3.8512
+    },
+    "thinking_off": {
+      "formula": "(fit_seconds + predict_seconds validation + predict_seconds test) / n_test_rows * 1000",
+      "wall_ms_per_test_row": 3.8512
+    },
+    "thinking_on": {
+      "formula": "(fit_seconds + predict_seconds validation + predict_seconds test) / n_test_rows * 1000",
+      "thinking_effort": "micro",
+      "wall_ms_per_test_row": 119.5193
+    }
+  },
+  "selected_thinking_effort": "micro",
+  "variants": {
+    "ablation_active_13": {
+      "fit_seconds": 1.820627,
+      "predict_seconds": {
+        "test": 0.451748,
+        "validation": 0.442815
+      },
+      "rows": {
+        "test": 648,
+        "train": 3042,
+        "validation": 654
+      },
+      "server_fit_timings": {
+        "elapsed_s": 1.351,
+        "fit_s": 0.0,
+        "queue_wait_s": 1.238,
+        "train_set_transform_s": 0.113
+      },
+      "total_seconds": 2.71519,
+      "wall_ms_per_test_row": 4.1901
+    },
+    "ablation_median_imputed_keep_empty_26": {
+      "fit_seconds": 0.825267,
+      "predict_seconds": {
+        "test": 0.468849,
+        "validation": 0.448891
+      },
+      "rows": {
+        "test": 648,
+        "train": 3042,
+        "validation": 654
+      },
+      "server_fit_timings": {
+        "elapsed_s": 0.391,
+        "fit_s": 0.0,
+        "queue_wait_s": 0.235,
+        "train_set_transform_s": 0.156
+      },
+      "total_seconds": 1.743007,
+      "wall_ms_per_test_row": 2.6898
+    },
+    "thinking_off": {
+      "fit_seconds": 1.580526,
+      "predict_seconds": {
+        "test": 0.437023,
+        "validation": 0.47806
+      },
+      "rows": {
+        "test": 648,
+        "train": 3042,
+        "validation": 654
+      },
+      "server_fit_timings": {
+        "elapsed_s": 0.423,
+        "fit_s": 0.0,
+        "queue_wait_s": 0.294,
+        "train_set_transform_s": 0.129
+      },
+      "total_seconds": 2.495609,
+      "wall_ms_per_test_row": 3.8512
+    },
+    "thinking_on_micro": {
+      "fit_seconds": 68.455445,
+      "predict_seconds": {
+        "test": 4.757036,
+        "validation": 4.236055
+      },
+      "rows": {
+        "test": 648,
+        "train": 3042,
+        "validation": 654
+      },
+      "server_fit_timings": {
+        "elapsed_s": 49.785,
+        "fit_s": 49.169,
+        "queue_wait_s": 0.424,
+        "train_set_transform_s": 0.193
+      },
+      "total_seconds": 77.448536,
+      "wall_ms_per_test_row": 119.5193
+    },
+    "thinking_on_mini": {
+      "fit_seconds": 68.418628,
+      "predict_seconds": {
+        "test": 4.589084,
+        "validation": 4.288121
+      },
+      "rows": {
+        "test": 648,
+        "train": 3042,
+        "validation": 654
+      },
+      "server_fit_timings": {
+        "elapsed_s": 52.02,
+        "fit_s": 50.943,
+        "queue_wait_s": 0.916,
+        "train_set_transform_s": 0.16
+      },
+      "total_seconds": 77.295833,
+      "wall_ms_per_test_row": 119.2837
+    }
+  }
+}

@@ -110,6 +110,11 @@ def test_domain_features_are_pit_and_train_only(datasets):
     assert out["vrp_z"].iloc[0] == pytest.approx(expected_vrp, abs=1e-9)
     expected_curv = (float(row["vix3m"]) - 2.0 * float(row["vix"]) + float(row["vix9d"])) / float(row["vix"])
     assert out["ts_curvature"].iloc[0] == pytest.approx(expected_curv, abs=1e-9)
+    expected_butterfly = float(row["vix"]) - 0.5 * (float(row["vix9d"]) + float(row["vix3m"]))
+    assert out["vix_butterfly"].iloc[0] == pytest.approx(expected_butterfly, abs=1e-12)
+    expected_rv_accel = float(row["rv_4h"]) / float(row["rv_24h"])
+    assert out["rv_accel_4_24"].iloc[0] == pytest.approx(expected_rv_accel, abs=1e-12)
+    assert ap.DOMAIN_FEATURES == ("slope_3m_9d", "vrp_z", "ts_curvature", "vix_butterfly", "rv_accel_4_24")
     # Per-row transform: mutated inputs change outputs (no stale cached values).
     assert out_mut["vrp_z"].iloc[0] != pytest.approx(out["vrp_z"].iloc[0], abs=1e-6)
     # NaNs are preserved, never silently filled.
@@ -195,6 +200,31 @@ def test_oos_deployment_gate_requires_both_improvements():
     assert equal["passed"] is False and equal["brier_delta"] == 0 and equal["pr_auc_delta"] == 0
 
 
+def test_caruana_greedy_ensemble_selection_unit():
+    y_val = np.array([0, 1, 0, 1, 0, 1, 0, 1])
+    perfect = np.array([0.1, 0.9, 0.1, 0.9, 0.1, 0.9, 0.1, 0.9])
+    noisy = 1.0 - perfect
+    mid = np.full(8, 0.5)
+    ensemble = ap.GreedyEnsembleSelection(["perfect", "mid", "noisy"], n_iterations=20, with_replacement=True)
+    ensemble.fit({"perfect": perfect, "mid": mid, "noisy": noisy}, y_val)
+    assert ensemble.weights["perfect"] == 1.0
+    assert ensemble.weights["mid"] == 0.0 and ensemble.weights["noisy"] == 0.0
+    assert sum(ensemble.weights.values()) == pytest.approx(1.0)
+    assert len(ensemble.selection_trace) == 20
+    assert np.allclose(ensemble.predict({"perfect": perfect, "mid": mid, "noisy": noisy}), perfect)
+
+    y4 = np.array([0, 1, 0, 1])
+    complements = {"m1": np.array([0.1, 0.9, 0.9, 0.1]), "m2": np.array([0.9, 0.1, 0.1, 0.9])}
+    e1 = ap.GreedyEnsembleSelection(["m1", "m2"], n_iterations=5).fit(complements, y4)
+    e2 = ap.GreedyEnsembleSelection(["m1", "m2"], n_iterations=5).fit(complements, y4)
+    assert e1.weights == e2.weights
+    assert e1.weights["m1"] > 0 and e1.weights["m2"] > 0
+    assert sum(e1.weights.values()) == pytest.approx(1.0, abs=1e-6)
+    assert sum(e1.counts.values()) == 5
+    with pytest.raises(ValueError):
+        ap.GreedyEnsembleSelection(["missing"], n_iterations=20).fit(complements, y4)
+
+
 # ---------------------------------------------------------------------------
 # Pipeline, rounds, report and CLI
 # ---------------------------------------------------------------------------
@@ -259,7 +289,30 @@ def test_offline_run_complete_and_honest(offline_run, reference):
     assert ablation["native_nan_wins_validation_pr_auc"] is bool(
         ablation["native_nan"]["validation"]["pr_auc"] > ablation["median_imputation"]["validation"]["pr_auc"]
     )
-    assert rounds[2]["feature_count"] == rounds[3]["feature_count"] == 24
+    assert rounds[2]["feature_count"] == rounds[3]["feature_count"] == 26
+
+    # R4 Caruana greedy forward ensemble selection ledger.
+    r4 = rounds[4]
+    assert r4["engine"] == "caruana_greedy_ensemble"
+    assert r4["ensemble_method"] == "caruana_greedy_forward_with_replacement"
+    assert r4["selection_split"] == "validation" and r4["n_iterations"] == 20
+    assert r4["with_replacement"] is True
+    candidates = set(r4["candidate_members"])
+    assert {
+        "tabpfn4_raw_native",
+        "tabpfn4_domain_imputed",
+        "tabpfn4_domain_native",
+        "logistic_raw",
+        "lightgbm_domain_native",
+        "logistic_domain_imputed",
+    }.issubset(candidates)
+    weights = r4["weights"]
+    assert set(weights) == candidates
+    assert sum(weights.values()) == pytest.approx(1.0, abs=1e-5)
+    assert sum(r4["selection_counts"].values()) == 20
+    assert len(r4["selection_trace"]) == 20
+    assert report["ensemble_selection"]["weights"] == weights
+    assert metrics["ensemble_selection"]["n_iterations"] == 20
 
     # Supporting Door 08 native-NaN benchmark really uses the second dataset.
     d08 = metrics["supporting_benchmarks"]["door08_nan_ablation"]
@@ -344,15 +397,38 @@ def test_cli_fail_closed_on_bad_input(tmp_path, datasets):
     assert not (out_dir / "metrics.json").exists()
 
 
+def test_offline_demo_does_not_overwrite_live_metrics(tmp_path):
+    out = tmp_path / "results"
+    out.mkdir()
+    live_payload = {
+        "meta": {"execution_mode": "live", "live_tabpfn_used": True},
+        "sentinel": "preserve-live-artifact",
+    }
+    (out / "metrics.json").write_text(json.dumps(live_payload), encoding="utf-8")
+    before = (out / "metrics.json").read_text(encoding="utf-8")
+    rc = ap.main(["--offline-demo", "--out-dir", str(out), "--quiet"])
+    assert rc == 0
+    assert (out / "metrics.json").read_text(encoding="utf-8") == before
+    offline = json.loads((out / "metrics_offline_demo.json").read_text(encoding="utf-8"))
+    assert offline["meta"]["execution_mode"] == "offline-demo"
+    assert offline["meta"]["live_tabpfn_used"] is False
+    assert offline["meta"]["output_files"]["live_metrics_preserved"] is True
+    assert (out / "autofit_session_report_offline_demo.json").is_file()
+
+
 # ---------------------------------------------------------------------------
 # Dual-mode adapter / live path
 # ---------------------------------------------------------------------------
 
 
 class _FakeLiveBackend:
-    def __init__(self, random_state=None):
+    last_kwargs: dict = {}
+
+    def __init__(self, model_path=None, random_state=None):
+        self.model_path = model_path
         self.random_state = random_state
         self.fitted_rows = 0
+        type(self).last_kwargs = {"model_path": model_path, "random_state": random_state}
 
     def fit(self, X, y):
         self.fitted_rows = len(y)
@@ -367,13 +443,45 @@ def test_live_adapter_uses_backend_when_available(monkeypatch):
     monkeypatch.setattr(ma, "load_live_tabpfn_class", lambda: _FakeLiveBackend)
     model = ma.make_tabpfn4("live", seed=7)
     assert isinstance(model, ma.LiveTabPFN4Classifier)
+    assert model.model_path == "v4_default"
     X = pd.DataFrame({"a": [1.0, 2.0, 3.0]})
     model.fit(X, [0, 1, 0])
+    assert _FakeLiveBackend.last_kwargs == {"model_path": "v4_default", "random_state": 7}
     proba = ma.predict_positive_proba(model, X)
     assert proba.shape == (3,)
     assert np.allclose(proba, 0.7)
     assert model.backend == __name__
     assert model.seed == 7
+
+
+def test_live_loader_fails_closed_without_credentials(monkeypatch, tmp_path):
+    monkeypatch.setattr(ma, "ENV_PATH", tmp_path / "absent-env-file")
+    monkeypatch.delenv("TABPFN_TOKEN", raising=False)
+    monkeypatch.delenv("TABPFN_API_KEY", raising=False)
+    with pytest.raises(ma.LiveTabPFNUnavailable):
+        ma.load_live_tabpfn_class()
+
+
+def test_env_credentials_loader_reads_dotenv_without_logging(monkeypatch, tmp_path):
+    import os
+
+    env_file = tmp_path / "test.env"
+    lines = [
+        "TABPFN_TOKEN" + chr(61) + "unit-fixture-value",
+        "KC_LOG_LEVEL" + chr(61) + "INFO",
+    ]
+    env_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    monkeypatch.setattr(ma, "ENV_PATH", env_file)
+    monkeypatch.delenv("TABPFN_TOKEN", raising=False)
+    monkeypatch.delenv("TABPFN_API_KEY", raising=False)
+    try:
+        loaded = ma.load_env_credentials()
+        assert loaded == "unit-fixture-value"
+    finally:
+        os.environ.pop("TABPFN_TOKEN", None)
+    monkeypatch.setattr(ma, "ENV_PATH", tmp_path / "missing.env")
+    monkeypatch.setenv("TABPFN_API_KEY", "fallback-fixture")
+    assert ma.load_env_credentials() == "fallback-fixture"
 
 
 def test_offline_adapter_is_labelled_and_deterministic():
@@ -399,6 +507,43 @@ def test_live_mode_fails_loud_without_backend(monkeypatch, tmp_path):
     rc = ap.main(["--live", "--out-dir", str(tmp_path), "--quiet"])
     assert rc == 2
     assert not (tmp_path / "metrics.json").exists()
+
+
+def test_live_mode_with_mocked_backend_and_live_chart(monkeypatch, tmp_path):
+    monkeypatch.setattr(ma, "load_live_tabpfn_class", lambda: _FakeLiveBackend)
+    out = tmp_path / "live_results"
+    rc = ap.main(["--live", "--out-dir", str(out), "--quiet"])
+    assert rc == 0
+    metrics = json.loads((out / "metrics.json").read_text(encoding="utf-8"))
+    report = json.loads((out / "autofit_session_report.json").read_text(encoding="utf-8"))
+    assert metrics["meta"]["execution_mode"] == "live"
+    assert metrics["meta"]["live_tabpfn_used"] is True
+    assert metrics["meta"]["engine_tabpfn"] == "tabpfn4_live"
+    assert metrics["meta"]["live_model_path"] == "v4_default"
+    assert "live" in metrics["meta"]["engine_tabpfn_display"].lower()
+    assert report["meta"]["live_tabpfn_used"] is True
+    assert metrics["supporting_benchmarks"]["door08_nan_ablation"]["metrics_engine"] == "tabpfn4_live"
+    option, copy = pa.build_option(metrics)
+    assert "Live TabPFN-4" in copy["title"]
+    assert "live tabpfn-4" in copy["subtitle"].lower()
+    assert "offline" not in copy["title"].lower()
+    assert copy["takeaway"].endswith(".") and ". " not in copy["takeaway"]
+    out_png, out_html = tmp_path / "live.png", tmp_path / "live.html"
+    rc = pa.main(
+        [
+            "--metrics",
+            str(out / "metrics.json"),
+            "--out-png",
+            str(out_png),
+            "--out-html",
+            str(out_html),
+            "--quiet",
+        ]
+    )
+    assert rc == 0
+    html = out_html.read_text(encoding="utf-8")
+    assert "LIVE TABPFN-4" in html.upper()
+    assert out_png.is_file()
 
 
 # ---------------------------------------------------------------------------
@@ -533,4 +678,22 @@ def test_chart_contract_and_renderer_outputs(offline_run, tmp_path):
         offline_run["metrics"]["rounds"][0]["validation"]["brier_skill_score"], abs=1e-4
     )
     assert "offline demo" in copy["title"].lower()
+    assert copy["takeaway"].endswith(".") and ". " not in copy["takeaway"]
+
+
+def test_committed_artifacts_are_live_tabpfn4():
+    metrics = json.loads((DOOR_DIR / "results" / "metrics.json").read_text(encoding="utf-8"))
+    report = json.loads((DOOR_DIR / "results" / "autofit_session_report.json").read_text(encoding="utf-8"))
+    meta = metrics["meta"]
+    assert meta["execution_mode"] == "live"
+    assert meta["live_tabpfn_used"] is True
+    assert meta["engine_tabpfn"] == "tabpfn4_live"
+    assert meta["live_model_path"] == "v4_default"
+    assert meta["engine_ensemble"] == "caruana_greedy_ensemble"
+    assert metrics["supporting_benchmarks"]["door08_nan_ablation"]["metrics_engine"] == "tabpfn4_live"
+    assert report["champion_round"] == metrics["champion_round"]
+    r4 = next(item for item in metrics["rounds"] if item["round_id"] == "R4")
+    assert r4["n_iterations"] == 20 and sum(r4["selection_counts"].values()) == 20
+    option, copy = pa.build_option(metrics)
+    assert "Live TabPFN-4" in copy["title"]
     assert copy["takeaway"].endswith(".") and ". " not in copy["takeaway"]

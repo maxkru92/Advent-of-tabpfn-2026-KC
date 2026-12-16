@@ -2,10 +2,11 @@
 
 Two interchangeable TabPFN-4 paths share the same fit / predict interface:
 
-* ``LiveTabPFN4Classifier`` — real TabPFN-4 via the local ``tabpfn`` package or
-  ``tabpfn_client`` (``TABPFN_API_KEY`` from the environment). Raises
-  ``LiveTabPFNUnavailable`` if no real backend is available; never fakes a
-  live result.
+* ``LiveTabPFN4Classifier`` — real TabPFN-4 via ``tabpfn-client >= 0.11.2``
+  (``model_path="v4_default"``; credentials from ``TABPFN_TOKEN`` or
+  ``TABPFN_API_KEY``, loaded from the ignored repo-root ``.env``). Raises
+  ``LiveTabPFNUnavailable`` if no real backend or credentials are available;
+  never fakes a live result.
 * ``OfflineTabPFN4Surrogate`` — deterministic, seeded, lightweight sklearn
   surrogate used by ``--offline-demo`` (clearly labelled "TabPFN-4 ·
   offline demo"). It is NOT the TabPFN-4 model.
@@ -21,6 +22,7 @@ import os
 for _thread_var in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"):
     os.environ.setdefault(_thread_var, "1")
 
+from pathlib import Path
 from typing import Any, Callable, Dict, Optional
 
 import numpy as np
@@ -31,6 +33,9 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
 SEED = 42
+LIVE_MODEL_PATH = "v4_default"
+REPO_ROOT = Path(__file__).resolve().parents[2]
+ENV_PATH = REPO_ROOT / ".env"
 
 SURROGATE_DEFAULT_PARAMS: Dict[str, Any] = {
     "max_iter": 80,
@@ -62,59 +67,96 @@ def predict_positive_proba(model: Any, X: Any) -> np.ndarray:
     return _positive_proba(model.predict_proba(X))
 
 
-def load_live_tabpfn_class() -> Any:
-    """Load a real TabPFN-4 classifier class or raise ``LiveTabPFNUnavailable``.
+def load_env_credentials() -> Optional[str]:
+    """Load ignored repo-root ``.env`` and return the hosted API credential.
 
-    Order: local ``tabpfn`` package first, then ``tabpfn_client`` when
-    ``TABPFN_API_KEY`` is exported. Never returns a surrogate.
+    ``TABPFN_TOKEN`` is the native tabpfn-client variable; ``TABPFN_API_KEY``
+    is accepted as a compatibility fallback. An already-exported CI variable
+    wins (``override=False``). The value is never logged.
     """
     try:
-        from tabpfn import TabPFNClassifier  # type: ignore
+        from dotenv import load_dotenv  # type: ignore
 
-        return TabPFNClassifier
+        if Path(ENV_PATH).is_file():
+            load_dotenv(Path(ENV_PATH), override=False)
     except Exception:
         pass
-    if os.environ.get("TABPFN_API_KEY"):
-        try:
-            import tabpfn_client  # type: ignore
+    return os.getenv("TABPFN_TOKEN") or os.getenv("TABPFN_API_KEY")
 
-            setter = getattr(tabpfn_client, "set_access_token", None)
-            if callable(setter):
-                setter(os.environ["TABPFN_API_KEY"])
-            cls = getattr(tabpfn_client, "TabPFNClassifier", None)
-            if cls is not None:
-                return cls
-        except Exception as exc:
+
+def load_live_tabpfn_class() -> Any:
+    """Load the real hosted TabPFN-4 classifier or raise ``LiveTabPFNUnavailable``.
+
+    Uses ``tabpfn_client >= 0.11.2`` (``model_path="v4_default"``) with auth
+    bridged through ``set_access_token``. Falls back to a local ``tabpfn``
+    package only when ``tabpfn_client`` is not installed. Never returns a
+    surrogate.
+    """
+    try:
+        import tabpfn_client  # type: ignore
+    except Exception as exc:
+        try:
+            from tabpfn import TabPFNClassifier  # type: ignore
+
+            return TabPFNClassifier
+        except Exception:
             raise LiveTabPFNUnavailable(
-                "Live TabPFN-4 requested (--live) but tabpfn_client could not be loaded: %s" % exc
+                "Live TabPFN-4 requested (--live) but neither tabpfn-client nor tabpfn is "
+                "installed: %s. No live results were produced; rerun with --offline-demo." % exc
             ) from exc
-    raise LiveTabPFNUnavailable(
-        "Live TabPFN-4 requested (--live) but no real backend is available: install the "
-        "`tabpfn` package or `tabpfn-client` with TABPFN_API_KEY exported. No live results "
-        "were produced; rerun with --offline-demo for the deterministic surrogate."
-    )
+
+    credential_value = load_env_credentials()
+    if not credential_value:
+        raise LiveTabPFNUnavailable(
+            "Live TabPFN-4 requested (--live) but no hosted API credential is available. "
+            "Set TABPFN_TOKEN (or TABPFN_API_KEY) in the ignored repo-root .env or the "
+            "environment. No live results were produced; rerun with --offline-demo."
+        )
+    try:
+        setter = getattr(tabpfn_client, "set_access_token", None)
+        if callable(setter):
+            setter(credential_value)
+        cls = getattr(tabpfn_client, "TabPFNClassifier", None)
+    except Exception as exc:
+        raise LiveTabPFNUnavailable(
+            "Live TabPFN-4 requested (--live) but tabpfn_client authentication failed: %s" % exc
+        ) from exc
+    if cls is None:
+        raise LiveTabPFNUnavailable(
+            "Live TabPFN-4 requested (--live) but tabpfn_client.TabPFNClassifier is missing."
+        )
+    return cls
 
 
 class LiveTabPFN4Classifier:
     """Thin live TabPFN-4 adapter; exits loudly if the backend is missing."""
 
     engine_name = "tabpfn4_live"
-    display_name = "TabPFN-4 · live"
+    display_name = "TabPFN-4 · live (v4_default)"
 
-    def __init__(self, seed: int = SEED, backend_loader: Optional[Callable[[], Any]] = None):
+    def __init__(
+        self,
+        seed: int = SEED,
+        backend_loader: Optional[Callable[[], Any]] = None,
+        model_path: str = LIVE_MODEL_PATH,
+    ):
         self.seed = seed
         self._backend_loader = backend_loader or load_live_tabpfn_class
+        self.model_path = model_path
         self.backend: Optional[str] = None
         self._model: Any = None
 
     def fit(self, X: Any, y: Any) -> "LiveTabPFN4Classifier":
         cls = self._backend_loader()
         try:
-            model = cls(random_state=self.seed)
+            model = cls(model_path=self.model_path, random_state=self.seed)
         except TypeError:
-            model = cls()
+            try:
+                model = cls(random_state=self.seed)
+            except TypeError:
+                model = cls()
         self._model = model.fit(X, np.asarray(y).astype(int))
-        self.backend = getattr(cls, "__module__", "tabpfn")
+        self.backend = getattr(cls, "__module__", "tabpfn_client")
         return self
 
     def predict_proba(self, X: Any) -> np.ndarray:

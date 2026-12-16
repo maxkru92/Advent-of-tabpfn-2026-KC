@@ -2,12 +2,12 @@
   "schema_version": "1.0",
   "door": "door-01-go-big-tabpfn4",
   "meta": {
-    "execution_mode": "offline_demo",
-    "live_tabpfn_used": false,
-    "tabpfn_arm_id": "tabpfn4_offline_surrogate",
-    "tabpfn_engine_label": "TabPFN-4 \u00b7 offline demo surrogate",
-    "offline_surrogate": true,
-    "disclosure": "Offline-demo benchmark on the real official splits using an explicit sklearn surrogate for the TabPFN-4 arm (not a live TabPFN-4 API result). Run with --live for real TabPFN-4 inference.",
+    "execution_mode": "live",
+    "live_tabpfn_used": true,
+    "tabpfn_arm_id": "tabpfn4_live",
+    "tabpfn_engine_label": "TabPFN-4 (live)",
+    "offline_surrogate": false,
+    "disclosure": "Live TabPFN-4 API inference via tabpfn-client (model_path=v4_default) on the official chronological splits; predictions cached in results/live_cache.npz.",
     "seed": 20261216,
     "dataset": "shared/datasets/door01_go_big.parquet",
     "dataset_sha256": "e8c4a6da2636d29893de4472a8a6607b37a34e933d5bfb56a0e0c8973f4a9ef0",
@@ -50,8 +50,8 @@
       74969
     ],
     "classic_subsample_limit": 10000,
-    "tuning": "Fixed hyperparameters; no test-set tuning. Validation split not used for model selection in this benchmark.",
-    "determinism": "Fixed seed; no wall-clock timestamps. Latency fields are measured timings and can vary slightly between runs."
+    "tuning": "Scaling and baseline hyperparameters fixed; recency half-life selected on validation only (lowest validation Brier); test split evaluated once and never used for selection.",
+    "determinism": "Fixed seed; model fits/predictions deterministic in offline-demo. Live mode caches API predictions and per-call timing in results/live_cache.npz/.json; latency fields are measured wall-clock and vary across fresh fits."
   },
   "embargo": {
     "horizon_bars": 15,
@@ -80,14 +80,14 @@
       "range_pct": 0.0004193751310547285
     },
     "means": {
-      "vix_level": 18.764158543289664,
-      "rv_60m": 0.00031066368801620215,
-      "range_pct": 0.0005005091045654638
+      "vix_level": 18.764158543289668,
+      "rv_60m": 0.0003106636880162021,
+      "range_pct": 0.0005005091045654639
     },
     "stds": {
-      "vix_level": 3.3684323880054463,
+      "vix_level": 3.368432388005264,
       "rv_60m": 0.00016096520886582446,
-      "range_pct": 0.00033243438645973975
+      "range_pct": 0.0003324343864597415
     },
     "quantile": 0.75,
     "score_threshold": 1.396387,
@@ -101,20 +101,13 @@
     "test_high_vol_share": 0.33381
   },
   "arms": {
-    "tabpfn4_offline_surrogate": {
-      "display_name": "TabPFN-4 \u00b7 offline demo surrogate",
+    "tabpfn4_live": {
+      "display_name": "TabPFN-4 (live)",
       "family": "primary",
-      "engine": "sklearn.ensemble.HistGradientBoostingClassifier",
-      "offline_surrogate": true,
-      "disclosure": "Offline demo surrogate on the real official splits; NOT a live TabPFN-4 API result. Use --live with tabpfn/tabpfn_client for real TabPFN-4 inference.",
+      "engine": "tabpfn_live",
+      "backend": "tabpfn_client:v4_default",
       "hyperparameters": {
-        "max_iter": 55,
-        "max_leaf_nodes": 15,
-        "learning_rate": 0.07,
-        "l2_regularization": 2.0,
-        "max_bins": 64,
-        "early_stopping": false,
-        "random_state": 20261216
+        "backend": "tabpfn_client:v4_default"
       }
     },
     "hist_gradient_boosting": {
@@ -140,6 +133,16 @@
         "solver": "lbfgs",
         "random_state": 20261216
       }
+    },
+    "tabpfn4_live_recency": {
+      "display_name": "TabPFN-4 (live) \u00b7 recency-weighted",
+      "family": "primary_recency_variant",
+      "engine": "tabpfn_live",
+      "backend": "tabpfn_client:v4_default",
+      "hyperparameters": {
+        "backend": "tabpfn_client:v4_default"
+      },
+      "sample_weight": "Exponential session-age decay (half-life selected on validation only); weights normalised to mean 1."
     }
   },
   "results": [
@@ -156,25 +159,25 @@
         "normal_rows": 1830
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.5965,
-          "roc_auc": 0.492497,
-          "pr_auc": 0.480527,
-          "brier": 0.332214,
+          "roc_auc": 0.497873,
+          "pr_auc": 0.489918,
+          "brier": 0.280998,
           "brier_reference": 0.261794,
-          "bss": -0.268991,
-          "log_loss": 0.925769,
-          "ece": 0.258427,
+          "bss": -0.073357,
+          "log_loss": 0.765485,
+          "ece": 0.149632,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.467,
-            "p99": 0.609,
-            "batch_1000_rows_ms": 0.562,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 1801.0,
+            "p99": 1801.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -192,9 +195,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.419,
-            "p99": 0.453,
-            "batch_1000_rows_ms": 0.473,
+            "p50": 0.291,
+            "p99": 0.301,
+            "batch_1000_rows_ms": 0.513,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -213,39 +216,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.522,
-            "p99": 0.558,
-            "batch_1000_rows_ms": 0.536,
+            "p50": 0.35,
+            "p99": 0.75,
+            "batch_1000_rows_ms": 0.349,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.441176,
-            "roc_auc": 0.485923,
-            "pr_auc": 0.467146,
-            "brier": 0.319673,
+            "roc_auc": 0.482278,
+            "pr_auc": 0.48478,
+            "brier": 0.272512,
             "brier_reference": 0.250691,
-            "bss": -0.275166,
-            "log_loss": 0.876014,
-            "ece": 0.242829,
+            "bss": -0.087042,
+            "log_loss": 0.742802,
+            "ece": 0.130558,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.610929,
-            "roc_auc": 0.490206,
-            "pr_auc": 0.483335,
-            "brier": 0.338498,
+            "roc_auc": 0.496414,
+            "pr_auc": 0.490277,
+            "brier": 0.28525,
             "brier_reference": 0.26397,
-            "bss": -0.282333,
-            "log_loss": 0.9507,
-            "ece": 0.267011,
+            "bss": -0.080615,
+            "log_loss": 0.776851,
+            "ece": 0.158248,
             "ece_bins": 10
           }
         },
@@ -320,25 +323,25 @@
         "normal_rows": 4398
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.5228,
-          "roc_auc": 0.492927,
-          "pr_auc": 0.483883,
-          "brier": 0.282575,
+          "roc_auc": 0.504074,
+          "pr_auc": 0.492252,
+          "brier": 0.255118,
           "brier_reference": 0.251106,
-          "bss": -0.12532,
-          "log_loss": 0.769507,
-          "ece": 0.147595,
+          "bss": -0.015978,
+          "log_loss": 0.704,
+          "ece": 0.055988,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.464,
-            "p99": 0.496,
-            "batch_1000_rows_ms": 0.478,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 1842.0,
+            "p99": 1842.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -356,9 +359,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.429,
-            "p99": 0.55,
-            "batch_1000_rows_ms": 0.479,
+            "p50": 0.295,
+            "p99": 0.3,
+            "batch_1000_rows_ms": 0.317,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -377,39 +380,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.528,
-            "p99": 0.649,
-            "batch_1000_rows_ms": 0.53,
+            "p50": 0.318,
+            "p99": 0.332,
+            "batch_1000_rows_ms": 0.331,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.450166,
-            "roc_auc": 0.483316,
-            "pr_auc": 0.469514,
-            "brier": 0.288881,
+            "roc_auc": 0.486052,
+            "pr_auc": 0.478797,
+            "brier": 0.255502,
             "brier_reference": 0.250137,
-            "bss": -0.154889,
-            "log_loss": 0.787482,
-            "ece": 0.164089,
+            "bss": -0.021445,
+            "log_loss": 0.704451,
+            "ece": 0.07068,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.532742,
-            "roc_auc": 0.49333,
-            "pr_auc": 0.488386,
-            "brier": 0.279415,
+            "roc_auc": 0.505627,
+            "pr_auc": 0.495526,
+            "brier": 0.254926,
             "brier_reference": 0.251564,
-            "bss": -0.110714,
-            "log_loss": 0.7605,
-            "ece": 0.144029,
+            "bss": -0.013368,
+            "log_loss": 0.703775,
+            "ece": 0.055424,
             "ece_bins": 10
           }
         },
@@ -484,25 +487,25 @@
         "normal_rows": 9206
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.5031,
-          "roc_auc": 0.496899,
-          "pr_auc": 0.486409,
-          "brier": 0.274825,
+          "roc_auc": 0.506038,
+          "pr_auc": 0.49605,
+          "brier": 0.254415,
           "brier_reference": 0.250089,
-          "bss": -0.098906,
-          "log_loss": 0.750533,
-          "ece": 0.123893,
+          "bss": -0.017298,
+          "log_loss": 0.702433,
+          "ece": 0.058489,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.472,
-            "p99": 0.563,
-            "batch_1000_rows_ms": 0.49,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 2284.0,
+            "p99": 2284.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -520,9 +523,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.438,
-            "p99": 0.765,
-            "batch_1000_rows_ms": 0.441,
+            "p50": 0.297,
+            "p99": 0.491,
+            "batch_1000_rows_ms": 0.313,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -541,39 +544,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.522,
-            "p99": 0.938,
-            "batch_1000_rows_ms": 0.745,
+            "p50": 0.334,
+            "p99": 0.668,
+            "batch_1000_rows_ms": 0.379,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.467254,
-            "roc_auc": 0.47,
-            "pr_auc": 0.463606,
-            "brier": 0.292218,
+            "roc_auc": 0.472925,
+            "pr_auc": 0.470672,
+            "brier": 0.257271,
             "brier_reference": 0.249531,
-            "bss": -0.171071,
-            "log_loss": 0.792472,
-            "ece": 0.181877,
+            "bss": -0.031021,
+            "log_loss": 0.707997,
+            "ece": 0.094483,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.506192,
-            "roc_auc": 0.513502,
-            "pr_auc": 0.502514,
-            "brier": 0.266109,
+            "roc_auc": 0.519369,
+            "pr_auc": 0.506229,
+            "brier": 0.252984,
             "brier_reference": 0.250131,
-            "bss": -0.063878,
-            "log_loss": 0.729518,
-            "ece": 0.100473,
+            "bss": -0.011406,
+            "log_loss": 0.699644,
+            "ece": 0.044843,
             "ece_bins": 10
           }
         },
@@ -648,25 +651,25 @@
         "normal_rows": 21418
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.5076,
-          "roc_auc": 0.496215,
-          "pr_auc": 0.478061,
-          "brier": 0.259851,
+          "roc_auc": 0.50189,
+          "pr_auc": 0.483793,
+          "brier": 0.253061,
           "brier_reference": 0.250253,
-          "bss": -0.038353,
-          "log_loss": 0.714333,
-          "ece": 0.072325,
+          "bss": -0.01122,
+          "log_loss": 0.699464,
+          "ece": 0.040981,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.45,
-            "p99": 0.6,
-            "batch_1000_rows_ms": 0.471,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 2581.0,
+            "p99": 2581.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -684,9 +687,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.419,
-            "p99": 0.513,
-            "batch_1000_rows_ms": 0.431,
+            "p50": 0.305,
+            "p99": 0.628,
+            "batch_1000_rows_ms": 0.329,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -705,39 +708,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.508,
-            "p99": 0.541,
-            "batch_1000_rows_ms": 0.625,
+            "p50": 0.34,
+            "p99": 0.862,
+            "batch_1000_rows_ms": 0.343,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.520938,
-            "roc_auc": 0.485439,
-            "pr_auc": 0.461725,
-            "brier": 0.268611,
+            "roc_auc": 0.498458,
+            "pr_auc": 0.474075,
+            "brier": 0.256993,
             "brier_reference": 0.251424,
-            "bss": -0.06836,
-            "log_loss": 0.733805,
-            "ece": 0.108872,
+            "bss": -0.022148,
+            "log_loss": 0.707622,
+            "ece": 0.073153,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.505369,
-            "roc_auc": 0.503749,
-            "pr_auc": 0.491216,
-            "brier": 0.255462,
+            "roc_auc": 0.510487,
+            "pr_auc": 0.493953,
+            "brier": 0.251091,
             "brier_reference": 0.250109,
-            "bss": -0.0214,
-            "log_loss": 0.704576,
-            "ece": 0.057188,
+            "bss": -0.003925,
+            "log_loss": 0.695376,
+            "ece": 0.025845,
             "ece_bins": 10
           }
         },
@@ -812,25 +815,25 @@
         "normal_rows": 35225
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.5062,
-          "roc_auc": 0.520921,
-          "pr_auc": 0.497817,
-          "brier": 0.252999,
+          "roc_auc": 0.510089,
+          "pr_auc": 0.492528,
+          "brier": 0.252708,
           "brier_reference": 0.250198,
-          "bss": -0.011197,
-          "log_loss": 0.699662,
-          "ece": 0.042786,
+          "bss": -0.010032,
+          "log_loss": 0.698808,
+          "ece": 0.043839,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.461,
-            "p99": 0.542,
-            "batch_1000_rows_ms": 0.467,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 4782.0,
+            "p99": 4782.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -848,9 +851,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.403,
-            "p99": 0.41,
-            "batch_1000_rows_ms": 0.423,
+            "p50": 0.3,
+            "p99": 0.55,
+            "batch_1000_rows_ms": 0.363,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -869,39 +872,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.514,
-            "p99": 0.772,
-            "batch_1000_rows_ms": 0.516,
+            "p50": 0.321,
+            "p99": 0.349,
+            "batch_1000_rows_ms": 0.337,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.498342,
-            "roc_auc": 0.50831,
-            "pr_auc": 0.477128,
-            "brier": 0.25962,
+            "roc_auc": 0.491102,
+            "pr_auc": 0.473775,
+            "brier": 0.258351,
             "brier_reference": 0.249925,
-            "bss": -0.038791,
-            "log_loss": 0.713967,
-            "ece": 0.072096,
+            "bss": -0.033715,
+            "log_loss": 0.710584,
+            "ece": 0.074277,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.509496,
-            "roc_auc": 0.530973,
-            "pr_auc": 0.526084,
-            "brier": 0.249682,
+            "roc_auc": 0.52407,
+            "pr_auc": 0.516662,
+            "brier": 0.24988,
             "brier_reference": 0.250233,
-            "bss": 0.002201,
-            "log_loss": 0.692494,
-            "ece": 0.03059,
+            "bss": 0.001409,
+            "log_loss": 0.692907,
+            "ece": 0.031499,
             "ece_bins": 10
           }
         },
@@ -976,25 +979,25 @@
         "normal_rows": 55934
       },
       "metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "n": 16800,
           "positive_rate": 0.487143,
           "reference_rate": 0.502581,
-          "roc_auc": 0.517087,
-          "pr_auc": 0.501015,
-          "brier": 0.250675,
+          "roc_auc": 0.529406,
+          "pr_auc": 0.501287,
+          "brier": 0.250069,
           "brier_reference": 0.250073,
-          "bss": -0.002407,
-          "log_loss": 0.694522,
-          "ece": 0.029471,
+          "bss": 1.6e-05,
+          "log_loss": 0.693321,
+          "ece": 0.024197,
           "ece_bins": 10,
           "inference_latency_ms": {
             "unit": "ms",
-            "repeats": 15,
-            "p50": 0.45,
-            "p99": 0.865,
-            "batch_1000_rows_ms": 0.493,
-            "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
+            "repeats": 1,
+            "p50": 4738.0,
+            "p99": 4738.0,
+            "batch_1000_rows_ms": null,
+            "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
           }
         },
         "hist_gradient_boosting": {
@@ -1012,9 +1015,9 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.414,
-            "p99": 0.669,
-            "batch_1000_rows_ms": 0.469,
+            "p50": 0.298,
+            "p99": 0.429,
+            "batch_1000_rows_ms": 0.305,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         },
@@ -1033,39 +1036,39 @@
           "inference_latency_ms": {
             "unit": "ms",
             "repeats": 15,
-            "p50": 0.526,
-            "p99": 0.811,
-            "batch_1000_rows_ms": 0.554,
+            "p50": 0.328,
+            "p99": 0.525,
+            "batch_1000_rows_ms": 0.345,
             "measurement": "Single-row predict_positive_proba latency after 3 warm-up calls, first test rows; batch = first 1,000 test rows."
           }
         }
       },
       "regime_metrics": {
-        "tabpfn4_offline_surrogate": {
+        "tabpfn4_live": {
           "high_volatility_stress": {
             "n": 5608,
             "positive_rate": 0.476462,
             "reference_rate": 0.495307,
-            "roc_auc": 0.530324,
-            "pr_auc": 0.508071,
-            "brier": 0.250707,
+            "roc_auc": 0.501039,
+            "pr_auc": 0.475494,
+            "brier": 0.252527,
             "brier_reference": 0.249801,
-            "bss": -0.003626,
-            "log_loss": 0.694593,
-            "ece": 0.044262,
+            "bss": -0.010911,
+            "log_loss": 0.698266,
+            "ece": 0.046386,
             "ece_bins": 10
           },
           "normal": {
             "n": 11192,
             "positive_rate": 0.492495,
             "reference_rate": 0.505006,
-            "roc_auc": 0.510888,
-            "pr_auc": 0.496071,
-            "brier": 0.250659,
+            "roc_auc": 0.546704,
+            "pr_auc": 0.522306,
+            "brier": 0.248838,
             "brier_reference": 0.2501,
-            "bss": -0.002234,
-            "log_loss": 0.694487,
-            "ece": 0.030082,
+            "bss": 0.005048,
+            "log_loss": 0.690843,
+            "ece": 0.020851,
             "ece_bins": 10
           }
         },
@@ -1132,27 +1135,27 @@
     "comparison": "10k classic subsample vs full embargoed context",
     "high_volatility_stress": {
       "tabpfn4": {
-        "subject": "tabpfn4_offline_surrogate",
-        "pr_auc_10k": 0.463606,
-        "pr_auc_full": 0.508071,
-        "pr_auc_gain_full_vs_10k": 0.044465,
-        "roc_auc_10k": 0.47,
-        "roc_auc_full": 0.530324,
-        "roc_auc_gain_full_vs_10k": 0.060324,
-        "brier_10k": 0.292218,
-        "brier_full": 0.250707,
-        "brier_gain_full_vs_10k": -0.041511,
-        "bss_10k": -0.171071,
-        "bss_full": -0.003626,
-        "bss_gain_full_vs_10k": 0.167445,
-        "log_loss_10k": 0.792472,
-        "log_loss_full": 0.694593,
-        "log_loss_gain_full_vs_10k": -0.097879,
-        "ece_10k": 0.181877,
-        "ece_full": 0.044262,
-        "ece_gain_full_vs_10k": -0.137615,
-        "brier_reduction_full_vs_10k": 0.041511,
-        "ece_reduction_full_vs_10k": 0.137615
+        "subject": "tabpfn4_live",
+        "pr_auc_10k": 0.470672,
+        "pr_auc_full": 0.475494,
+        "pr_auc_gain_full_vs_10k": 0.004822,
+        "roc_auc_10k": 0.472925,
+        "roc_auc_full": 0.501039,
+        "roc_auc_gain_full_vs_10k": 0.028114,
+        "brier_10k": 0.257271,
+        "brier_full": 0.252527,
+        "brier_gain_full_vs_10k": -0.004744,
+        "bss_10k": -0.031021,
+        "bss_full": -0.010911,
+        "bss_gain_full_vs_10k": 0.02011,
+        "log_loss_10k": 0.707997,
+        "log_loss_full": 0.698266,
+        "log_loss_gain_full_vs_10k": -0.009731,
+        "ece_10k": 0.094483,
+        "ece_full": 0.046386,
+        "ece_gain_full_vs_10k": -0.048097,
+        "brier_reduction_full_vs_10k": 0.004744,
+        "ece_reduction_full_vs_10k": 0.048097
       },
       "hist_gradient_boosting": {
         "subject": "hist_gradient_boosting",
@@ -1203,27 +1206,27 @@
     },
     "normal": {
       "tabpfn4": {
-        "subject": "tabpfn4_offline_surrogate",
-        "pr_auc_10k": 0.502514,
-        "pr_auc_full": 0.496071,
-        "pr_auc_gain_full_vs_10k": -0.006443,
-        "roc_auc_10k": 0.513502,
-        "roc_auc_full": 0.510888,
-        "roc_auc_gain_full_vs_10k": -0.002614,
-        "brier_10k": 0.266109,
-        "brier_full": 0.250659,
-        "brier_gain_full_vs_10k": -0.01545,
-        "bss_10k": -0.063878,
-        "bss_full": -0.002234,
-        "bss_gain_full_vs_10k": 0.061644,
-        "log_loss_10k": 0.729518,
-        "log_loss_full": 0.694487,
-        "log_loss_gain_full_vs_10k": -0.035031,
-        "ece_10k": 0.100473,
-        "ece_full": 0.030082,
-        "ece_gain_full_vs_10k": -0.070391,
-        "brier_reduction_full_vs_10k": 0.01545,
-        "ece_reduction_full_vs_10k": 0.070391
+        "subject": "tabpfn4_live",
+        "pr_auc_10k": 0.506229,
+        "pr_auc_full": 0.522306,
+        "pr_auc_gain_full_vs_10k": 0.016077,
+        "roc_auc_10k": 0.519369,
+        "roc_auc_full": 0.546704,
+        "roc_auc_gain_full_vs_10k": 0.027335,
+        "brier_10k": 0.252984,
+        "brier_full": 0.248838,
+        "brier_gain_full_vs_10k": -0.004146,
+        "bss_10k": -0.011406,
+        "bss_full": 0.005048,
+        "bss_gain_full_vs_10k": 0.016454,
+        "log_loss_10k": 0.699644,
+        "log_loss_full": 0.690843,
+        "log_loss_gain_full_vs_10k": -0.008801,
+        "ece_10k": 0.044843,
+        "ece_full": 0.020851,
+        "ece_gain_full_vs_10k": -0.023992,
+        "brier_reduction_full_vs_10k": 0.004146,
+        "ece_reduction_full_vs_10k": 0.023992
       },
       "hist_gradient_boosting": {
         "subject": "hist_gradient_boosting",
@@ -1272,11 +1275,11 @@
         "ece_reduction_full_vs_10k": 0.051849
       }
     },
-    "headline": "High-vol stress regime: 10k -> full context lifts TabPFN-4 \u00b7 offline demo surrogate PR-AUC from 0.463606 to 0.508071 and BSS from -0.171071 to -0.003626, cuts Brier from 0.292218 to 0.250707 and ECE from 0.181877 to 0.044262."
+    "headline": "High-vol stress regime: 10k -> full context lifts TabPFN-4 (live) PR-AUC from 0.470672 to 0.475494 and BSS from -0.031021 to -0.010911, cuts Brier from 0.257271 to 0.252527 and ECE from 0.094483 to 0.046386. Recency-weighted full-context arm (half-life 90 sessions selected on validation): high-vol PR-AUC 0.475445, BSS -0.011649, ECE 0.042506 (unweighted full: PR-AUC 0.475494, BSS -0.010911, ECE 0.046386)."
   },
   "reliability_high_vol": {
-    "tabpfn4_offline_surrogate::10k": {
-      "arm_id": "tabpfn4_offline_surrogate",
+    "tabpfn4_live::10k": {
+      "arm_id": "tabpfn4_live",
       "context_label": "10k",
       "regime": "high_volatility_stress",
       "n": 5608,
@@ -1284,43 +1287,43 @@
         {
           "bin": 1,
           "count": 935,
-          "mean_predicted": 0.2587,
-          "observed_frequency": 0.4706
+          "mean_predicted": 0.433,
+          "observed_frequency": 0.5957
         },
         {
           "bin": 2,
           "count": 934,
-          "mean_predicted": 0.4142,
-          "observed_frequency": 0.5321
+          "mean_predicted": 0.4877,
+          "observed_frequency": 0.424
         },
         {
           "bin": 3,
           "count": 935,
-          "mean_predicted": 0.5103,
-          "observed_frequency": 0.5401
+          "mean_predicted": 0.5124,
+          "observed_frequency": 0.4182
         },
         {
           "bin": 4,
           "count": 934,
-          "mean_predicted": 0.5912,
-          "observed_frequency": 0.4465
+          "mean_predicted": 0.5317,
+          "observed_frequency": 0.4979
         },
         {
           "bin": 5,
           "count": 935,
-          "mean_predicted": 0.6751,
-          "observed_frequency": 0.4214
+          "mean_predicted": 0.5526,
+          "observed_frequency": 0.4556
         },
         {
           "bin": 6,
           "count": 935,
-          "mean_predicted": 0.7811,
-          "observed_frequency": 0.4481
+          "mean_predicted": 0.5931,
+          "observed_frequency": 0.4674
         }
       ],
-      "ece": 0.181877,
-      "brier": 0.292218,
-      "pr_auc": 0.463606
+      "ece": 0.094483,
+      "brier": 0.257271,
+      "pr_auc": 0.470672
     },
     "hist_gradient_boosting::10k": {
       "arm_id": "hist_gradient_boosting",
@@ -1369,8 +1372,8 @@
       "brier": 0.305727,
       "pr_auc": 0.46957
     },
-    "tabpfn4_offline_surrogate::full": {
-      "arm_id": "tabpfn4_offline_surrogate",
+    "tabpfn4_live::full": {
+      "arm_id": "tabpfn4_live",
       "context_label": "full",
       "regime": "high_volatility_stress",
       "n": 5608,
@@ -1378,43 +1381,43 @@
         {
           "bin": 1,
           "count": 935,
-          "mean_predicted": 0.452,
-          "observed_frequency": 0.4342
+          "mean_predicted": 0.4656,
+          "observed_frequency": 0.4674
         },
         {
           "bin": 2,
           "count": 934,
-          "mean_predicted": 0.4856,
-          "observed_frequency": 0.4572
+          "mean_predicted": 0.4947,
+          "observed_frequency": 0.4775
         },
         {
           "bin": 3,
-          "count": 933,
-          "mean_predicted": 0.5053,
-          "observed_frequency": 0.4748
+          "count": 935,
+          "mean_predicted": 0.5085,
+          "observed_frequency": 0.4588
         },
         {
           "bin": 4,
-          "count": 936,
-          "mean_predicted": 0.5222,
-          "observed_frequency": 0.485
+          "count": 934,
+          "mean_predicted": 0.5219,
+          "observed_frequency": 0.5332
         },
         {
           "bin": 5,
-          "count": 928,
-          "mean_predicted": 0.5427,
-          "observed_frequency": 0.4838
+          "count": 935,
+          "mean_predicted": 0.5409,
+          "observed_frequency": 0.4727
         },
         {
           "bin": 6,
-          "count": 942,
-          "mean_predicted": 0.5916,
-          "observed_frequency": 0.5234
+          "count": 935,
+          "mean_predicted": 0.5811,
+          "observed_frequency": 0.4492
         }
       ],
-      "ece": 0.044262,
-      "brier": 0.250707,
-      "pr_auc": 0.508071
+      "ece": 0.046386,
+      "brier": 0.252527,
+      "pr_auc": 0.475494
     },
     "hist_gradient_boosting::full": {
       "arm_id": "hist_gradient_boosting",
@@ -1462,6 +1465,1211 @@
       "ece": 0.066157,
       "brier": 0.255064,
       "pr_auc": 0.496695
+    },
+    "tabpfn4_live::full_recency": {
+      "arm_id": "tabpfn4_live_recency",
+      "context_label": "full_recency",
+      "regime": "high_volatility_stress",
+      "n": 5608,
+      "bins": [
+        {
+          "bin": 1,
+          "count": 935,
+          "mean_predicted": 0.4627,
+          "observed_frequency": 0.462
+        },
+        {
+          "bin": 2,
+          "count": 934,
+          "mean_predicted": 0.4924,
+          "observed_frequency": 0.4764
+        },
+        {
+          "bin": 3,
+          "count": 935,
+          "mean_predicted": 0.5074,
+          "observed_frequency": 0.4898
+        },
+        {
+          "bin": 4,
+          "count": 934,
+          "mean_predicted": 0.5225,
+          "observed_frequency": 0.515
+        },
+        {
+          "bin": 5,
+          "count": 935,
+          "mean_predicted": 0.5424,
+          "observed_frequency": 0.4449
+        },
+        {
+          "bin": 6,
+          "count": 935,
+          "mean_predicted": 0.5863,
+          "observed_frequency": 0.4706
+        }
+      ],
+      "ece": 0.042506,
+      "brier": 0.252711,
+      "pr_auc": 0.475445
     }
+  },
+  "recency_weighting": {
+    "arm_id": "tabpfn4_live_recency",
+    "display_name": "TabPFN-4 (live) \u00b7 recency-weighted",
+    "method": "Exponential session-age decay sample_weight on the full 74,579-row eligible train context: w_i proportional to 0.5 ** (age_sessions_i / half_life_sessions), normalised to mean 1; age_sessions = number of eligible train sessions after the row's NY session (0 = most recent).",
+    "selection_metric": "Validation Brier (lower is better); ties broken by larger half-life.",
+    "half_life_candidates_sessions": [
+      10.0,
+      30.0,
+      90.0
+    ],
+    "validation_results": [
+      {
+        "arm": "unweighted_full",
+        "half_life_sessions": null,
+        "selected": false,
+        "brier": 0.249361,
+        "pr_auc": 0.49725,
+        "roc_auc": 0.525404,
+        "log_loss": 0.691874,
+        "ece": 0.024402,
+        "n": 16200
+      },
+      {
+        "arm": "half_life_10_sessions",
+        "half_life_sessions": 10.0,
+        "selected": false,
+        "brier": 0.250618,
+        "pr_auc": 0.489259,
+        "roc_auc": 0.515388,
+        "log_loss": 0.694517,
+        "ece": 0.031031,
+        "n": 16200
+      },
+      {
+        "arm": "half_life_30_sessions",
+        "half_life_sessions": 30.0,
+        "selected": false,
+        "brier": 0.249565,
+        "pr_auc": 0.499069,
+        "roc_auc": 0.52376,
+        "log_loss": 0.69231,
+        "ece": 0.02361,
+        "n": 16200
+      },
+      {
+        "arm": "half_life_90_sessions",
+        "half_life_sessions": 90.0,
+        "selected": true,
+        "brier": 0.24932,
+        "pr_auc": 0.498904,
+        "roc_auc": 0.525176,
+        "log_loss": 0.691785,
+        "ece": 0.023184,
+        "n": 16200
+      }
+    ],
+    "selected_half_life_sessions": 90.0,
+    "selected_weight_summary": {
+      "half_life_sessions": 90.0,
+      "n_sessions": 195,
+      "first_session_ny": "2025-11-03",
+      "last_session_ny": "2026-08-05",
+      "min_weight": 0.431441,
+      "max_weight": 1.922243,
+      "mean_weight": 1.0,
+      "effective_sample_size": 63179.2,
+      "formula": "w_i proportional to 0.5 ** (age_sessions_i / half_life_sessions), normalised to mean 1; age_sessions = number of eligible train sessions after the row's NY session (0 = most recent session)."
+    },
+    "test_metrics": {
+      "n": 16800,
+      "positive_rate": 0.487143,
+      "reference_rate": 0.502581,
+      "roc_auc": 0.529238,
+      "pr_auc": 0.501256,
+      "brier": 0.250233,
+      "brier_reference": 0.250073,
+      "bss": -0.00064,
+      "log_loss": 0.693678,
+      "ece": 0.023443,
+      "ece_bins": 10,
+      "inference_latency_ms": {
+        "unit": "ms",
+        "repeats": 1,
+        "p50": 4750.0,
+        "p99": 4750.0,
+        "batch_1000_rows_ms": null,
+        "measurement": "Wall-clock of the single full-test live API predict call (includes network); repeated single-row probes skipped to avoid extra quota. p50 equals p99 because only one timed call."
+      }
+    },
+    "regime_metrics": {
+      "high_volatility_stress": {
+        "n": 5608,
+        "positive_rate": 0.476462,
+        "reference_rate": 0.495307,
+        "roc_auc": 0.499911,
+        "pr_auc": 0.475445,
+        "brier": 0.252711,
+        "brier_reference": 0.249801,
+        "bss": -0.011649,
+        "log_loss": 0.698658,
+        "ece": 0.042506,
+        "ece_bins": 10
+      },
+      "normal": {
+        "n": 11192,
+        "positive_rate": 0.492495,
+        "reference_rate": 0.505006,
+        "roc_auc": 0.547365,
+        "pr_auc": 0.523273,
+        "brier": 0.248991,
+        "brier_reference": 0.2501,
+        "bss": 0.004434,
+        "log_loss": 0.691183,
+        "ece": 0.023234,
+        "ece_bins": 10
+      }
+    },
+    "comparison_vs_unweighted_full": {
+      "roc_auc_delta": -0.000168,
+      "pr_auc_delta": -3.1e-05,
+      "brier_delta": 0.000164,
+      "bss_delta": -0.000656,
+      "log_loss_delta": 0.000357,
+      "ece_delta": -0.000754
+    },
+    "comparison_vs_10k": {
+      "roc_auc_delta": 0.0232,
+      "pr_auc_delta": 0.005206,
+      "brier_delta": -0.004182,
+      "bss_delta": 0.016658,
+      "log_loss_delta": -0.008755,
+      "ece_delta": -0.035046
+    },
+    "live_cache_key": "recency_test_hl_90"
+  },
+  "session_cluster_bootstrap": {
+    "method": "Nonparametric session-cluster bootstrap: resample the 44 test sessions (NY session date derived from ts_utc) with replacement, 1000 replicates; identical draws across series for paired deltas; percentile 95% CI.",
+    "cluster_unit": "test session (America/New_York date derived from ts_utc)",
+    "n_sessions": 44,
+    "n_replicates": 1000,
+    "seed": 20261216,
+    "series": {
+      "primary_10k": {
+        "context": "10k",
+        "arm_id": "tabpfn4_live",
+        "reference_rate": 0.5031,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.506038,
+            "ci_low": 0.474627,
+            "ci_high": 0.536996,
+            "boot_mean": 0.506195,
+            "boot_std": 0.01622
+          },
+          "pr_auc": {
+            "point": 0.49605,
+            "ci_low": 0.4531,
+            "ci_high": 0.539348,
+            "boot_mean": 0.495201,
+            "boot_std": 0.022207
+          },
+          "brier": {
+            "point": 0.254415,
+            "ci_low": 0.250621,
+            "ci_high": 0.258117,
+            "boot_mean": 0.254432,
+            "boot_std": 0.001883
+          },
+          "bss": {
+            "point": -0.017298,
+            "ci_low": -0.031855,
+            "ci_high": -0.00253,
+            "boot_mean": -0.01733,
+            "boot_std": 0.00735
+          }
+        }
+      },
+      "hgb_10k": {
+        "context": "10k",
+        "arm_id": "hist_gradient_boosting",
+        "reference_rate": 0.5031,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.502684,
+            "ci_low": 0.479143,
+            "ci_high": 0.527021,
+            "boot_mean": 0.503387,
+            "boot_std": 0.012127
+          },
+          "pr_auc": {
+            "point": 0.488177,
+            "ci_low": 0.454224,
+            "ci_high": 0.521713,
+            "boot_mean": 0.48777,
+            "boot_std": 0.017023
+          },
+          "brier": {
+            "point": 0.286155,
+            "ci_low": 0.274848,
+            "ci_high": 0.298312,
+            "boot_mean": 0.286345,
+            "boot_std": 0.005846
+          },
+          "bss": {
+            "point": -0.144213,
+            "ci_low": -0.192452,
+            "ci_high": -0.099519,
+            "boot_mean": -0.144932,
+            "boot_std": 0.023185
+          }
+        }
+      },
+      "primary_full": {
+        "context": "full",
+        "arm_id": "tabpfn4_live",
+        "reference_rate": 0.502581,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.529406,
+            "ci_low": 0.503501,
+            "ci_high": 0.555847,
+            "boot_mean": 0.529427,
+            "boot_std": 0.013447
+          },
+          "pr_auc": {
+            "point": 0.501287,
+            "ci_low": 0.463916,
+            "ci_high": 0.536983,
+            "boot_mean": 0.500756,
+            "boot_std": 0.018693
+          },
+          "brier": {
+            "point": 0.250069,
+            "ci_low": 0.248278,
+            "ci_high": 0.252003,
+            "boot_mean": 0.25011,
+            "boot_std": 0.000959
+          },
+          "bss": {
+            "point": 1.6e-05,
+            "ci_low": -0.007433,
+            "ci_high": 0.006929,
+            "boot_mean": -0.000121,
+            "boot_std": 0.003724
+          }
+        }
+      },
+      "hgb_full": {
+        "context": "full",
+        "arm_id": "hist_gradient_boosting",
+        "reference_rate": 0.502581,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.504475,
+            "ci_low": 0.482327,
+            "ci_high": 0.528054,
+            "boot_mean": 0.504997,
+            "boot_std": 0.011928
+          },
+          "pr_auc": {
+            "point": 0.493337,
+            "ci_low": 0.459266,
+            "ci_high": 0.526134,
+            "boot_mean": 0.493401,
+            "boot_std": 0.017392
+          },
+          "brier": {
+            "point": 0.25296,
+            "ci_low": 0.250363,
+            "ci_high": 0.255906,
+            "boot_mean": 0.252992,
+            "boot_std": 0.001416
+          },
+          "bss": {
+            "point": -0.011543,
+            "ci_low": -0.023072,
+            "ci_high": -0.001103,
+            "boot_mean": -0.011645,
+            "boot_std": 0.005593
+          }
+        }
+      },
+      "logreg_full": {
+        "context": "full",
+        "arm_id": "logistic_regression",
+        "reference_rate": 0.502581,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.505325,
+            "ci_low": 0.481071,
+            "ci_high": 0.527193,
+            "boot_mean": 0.504803,
+            "boot_std": 0.012182
+          },
+          "pr_auc": {
+            "point": 0.489399,
+            "ci_low": 0.451009,
+            "ci_high": 0.524381,
+            "boot_mean": 0.488199,
+            "boot_std": 0.018992
+          },
+          "brier": {
+            "point": 0.250926,
+            "ci_low": 0.24971,
+            "ci_high": 0.252258,
+            "boot_mean": 0.250938,
+            "boot_std": 0.000673
+          },
+          "bss": {
+            "point": -0.003411,
+            "ci_low": -0.008681,
+            "ci_high": 0.001431,
+            "boot_mean": -0.003431,
+            "boot_std": 0.002644
+          }
+        }
+      },
+      "recency_full": {
+        "context": "full_recency",
+        "arm_id": "tabpfn4_live_recency",
+        "reference_rate": 0.502581,
+        "metrics": {
+          "roc_auc": {
+            "point": 0.529238,
+            "ci_low": 0.502946,
+            "ci_high": 0.556395,
+            "boot_mean": 0.529402,
+            "boot_std": 0.013629
+          },
+          "pr_auc": {
+            "point": 0.501256,
+            "ci_low": 0.46266,
+            "ci_high": 0.539795,
+            "boot_mean": 0.5009,
+            "boot_std": 0.019429
+          },
+          "brier": {
+            "point": 0.250233,
+            "ci_low": 0.24824,
+            "ci_high": 0.252363,
+            "boot_mean": 0.250266,
+            "boot_std": 0.001053
+          },
+          "bss": {
+            "point": -0.00064,
+            "ci_low": -0.008933,
+            "ci_high": 0.007302,
+            "boot_mean": -0.000744,
+            "boot_std": 0.004101
+          }
+        }
+      }
+    },
+    "deltas": {
+      "full_minus_10k": {
+        "roc_auc": {
+          "left": "primary_full",
+          "right": "primary_10k",
+          "point": 0.023367,
+          "ci_low": -0.01608,
+          "ci_high": 0.065189
+        },
+        "pr_auc": {
+          "left": "primary_full",
+          "right": "primary_10k",
+          "point": 0.005237,
+          "ci_low": -0.028707,
+          "ci_high": 0.037742
+        },
+        "brier": {
+          "left": "primary_full",
+          "right": "primary_10k",
+          "point": -0.004346,
+          "ci_low": -0.007824,
+          "ci_high": -0.000635
+        },
+        "bss": {
+          "left": "primary_full",
+          "right": "primary_10k",
+          "point": 0.017313,
+          "ci_low": 0.002488,
+          "ci_high": 0.031151
+        }
+      },
+      "recency_minus_full": {
+        "roc_auc": {
+          "left": "recency_full",
+          "right": "primary_full",
+          "point": -0.000168,
+          "ci_low": -0.005821,
+          "ci_high": 0.005621
+        },
+        "pr_auc": {
+          "left": "recency_full",
+          "right": "primary_full",
+          "point": -3.1e-05,
+          "ci_low": -0.004404,
+          "ci_high": 0.004293
+        },
+        "brier": {
+          "left": "recency_full",
+          "right": "primary_full",
+          "point": 0.000164,
+          "ci_low": -0.000202,
+          "ci_high": 0.000538
+        },
+        "bss": {
+          "left": "recency_full",
+          "right": "primary_full",
+          "point": -0.000655,
+          "ci_low": -0.002151,
+          "ci_high": 0.000806
+        }
+      },
+      "primary_minus_hgb_full": {
+        "roc_auc": {
+          "left": "primary_full",
+          "right": "hgb_full",
+          "point": 0.024931,
+          "ci_low": -0.000937,
+          "ci_high": 0.049845
+        },
+        "pr_auc": {
+          "left": "primary_full",
+          "right": "hgb_full",
+          "point": 0.00795,
+          "ci_low": -0.014667,
+          "ci_high": 0.030422
+        },
+        "brier": {
+          "left": "primary_full",
+          "right": "hgb_full",
+          "point": -0.00289,
+          "ci_low": -0.005277,
+          "ci_high": -0.000606
+        },
+        "bss": {
+          "left": "primary_full",
+          "right": "hgb_full",
+          "point": 0.011558,
+          "ci_low": 0.002425,
+          "ci_high": 0.021097
+        }
+      }
+    }
+  },
+  "disjoint_step15": {
+    "step_bars": 15,
+    "rule": "First bar of each NY session plus every 15th bar within the session; non-overlapping 15-bar forward-label windows.",
+    "n_rows": 1120,
+    "n_sessions": 44,
+    "results": {
+      "10k": {
+        "tabpfn4_live": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.518806,
+          "pr_auc": 0.489809,
+          "brier": 0.254216,
+          "brier_reference": 0.25012,
+          "bss": -0.016376,
+          "log_loss": 0.702212,
+          "ece": 0.053911,
+          "ece_bins": 10
+        },
+        "hist_gradient_boosting": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.49856,
+          "pr_auc": 0.484294,
+          "brier": 0.287563,
+          "brier_reference": 0.25012,
+          "bss": -0.149698,
+          "log_loss": 0.784446,
+          "ece": 0.154389,
+          "ece_bins": 10
+        },
+        "logistic_regression": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.5031,
+          "roc_auc": 0.496216,
+          "pr_auc": 0.470521,
+          "brier": 0.263365,
+          "brier_reference": 0.25012,
+          "bss": -0.052955,
+          "log_loss": 0.727051,
+          "ece": 0.081479,
+          "ece_bins": 10
+        }
+      },
+      "full": {
+        "tabpfn4_live": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.529264,
+          "pr_auc": 0.507892,
+          "brier": 0.249566,
+          "brier_reference": 0.250099,
+          "bss": 0.00213,
+          "log_loss": 0.692273,
+          "ece": 0.038556,
+          "ece_bins": 10
+        },
+        "hist_gradient_boosting": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.491628,
+          "pr_auc": 0.481559,
+          "brier": 0.253571,
+          "brier_reference": 0.250099,
+          "bss": -0.013885,
+          "log_loss": 0.700428,
+          "ece": 0.063302,
+          "ece_bins": 10
+        },
+        "logistic_regression": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.495613,
+          "pr_auc": 0.481405,
+          "brier": 0.251301,
+          "brier_reference": 0.250099,
+          "bss": -0.004807,
+          "log_loss": 0.695778,
+          "ece": 0.041163,
+          "ece_bins": 10
+        }
+      },
+      "full_recency": {
+        "tabpfn4_live_recency": {
+          "n": 1120,
+          "positive_rate": 0.482143,
+          "reference_rate": 0.502581,
+          "roc_auc": 0.526825,
+          "pr_auc": 0.506052,
+          "brier": 0.250112,
+          "brier_reference": 0.250099,
+          "bss": -5.1e-05,
+          "log_loss": 0.693423,
+          "ece": 0.037977,
+          "ece_bins": 10
+        }
+      }
+    }
+  },
+  "selective_prediction": {
+    "definition": "Retain test rows with |p - 0.5| >= tau; directional prediction = 1[p > 0.5] (p == 0.5 maps to 0); coverage = retained / 16,800; Brier and ECE computed on retained rows.",
+    "thresholds": [
+      0.0,
+      0.02,
+      0.05,
+      0.08,
+      0.1,
+      0.15,
+      0.2,
+      0.25,
+      0.3
+    ],
+    "curves": {
+      "10k": {
+        "tabpfn4_live": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.499881,
+            "brier": 0.254415,
+            "ece": 0.058489
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 12822,
+            "coverage": 0.763214,
+            "directional_accuracy": 0.49922,
+            "brier": 0.255746,
+            "ece": 0.070431
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 7353,
+            "coverage": 0.437679,
+            "directional_accuracy": 0.491772,
+            "brier": 0.259341,
+            "ece": 0.090542
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 3237,
+            "coverage": 0.192679,
+            "directional_accuracy": 0.500463,
+            "brier": 0.263365,
+            "ece": 0.106929
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 1748,
+            "coverage": 0.104048,
+            "directional_accuracy": 0.523455,
+            "brier": 0.263917,
+            "ece": 0.111781
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 471,
+            "coverage": 0.028036,
+            "directional_accuracy": 0.549894,
+            "brier": 0.27429,
+            "ece": 0.144893
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 137,
+            "coverage": 0.008155,
+            "directional_accuracy": 0.532847,
+            "brier": 0.309686,
+            "ece": 0.245527
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 58,
+            "coverage": 0.003452,
+            "directional_accuracy": 0.431034,
+            "brier": 0.390325,
+            "ece": 0.37894
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 27,
+            "coverage": 0.001607,
+            "directional_accuracy": 0.444444,
+            "brier": 0.414524,
+            "ece": 0.460086
+          }
+        ],
+        "hist_gradient_boosting": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.501369,
+            "brier": 0.286155,
+            "ece": 0.15482
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 15566,
+            "coverage": 0.926548,
+            "directional_accuracy": 0.502698,
+            "brier": 0.288987,
+            "ece": 0.163781
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 13636,
+            "coverage": 0.811667,
+            "directional_accuracy": 0.50286,
+            "brier": 0.294329,
+            "ece": 0.183135
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 11835,
+            "coverage": 0.704464,
+            "directional_accuracy": 0.501479,
+            "brier": 0.300647,
+            "ece": 0.204398
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 10692,
+            "coverage": 0.636429,
+            "directional_accuracy": 0.498597,
+            "brier": 0.305705,
+            "ece": 0.219995
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 8151,
+            "coverage": 0.485179,
+            "directional_accuracy": 0.498712,
+            "brier": 0.31788,
+            "ece": 0.238518
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 5802,
+            "coverage": 0.345357,
+            "directional_accuracy": 0.493278,
+            "brier": 0.334915,
+            "ece": 0.282226
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 3708,
+            "coverage": 0.220714,
+            "directional_accuracy": 0.487055,
+            "brier": 0.354871,
+            "ece": 0.314517
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 1980,
+            "coverage": 0.117857,
+            "directional_accuracy": 0.492929,
+            "brier": 0.370913,
+            "ece": 0.329651
+          }
+        ],
+        "logistic_regression": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.495595,
+            "brier": 0.264259,
+            "ece": 0.083237
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 13771,
+            "coverage": 0.819702,
+            "directional_accuracy": 0.492847,
+            "brier": 0.267442,
+            "ece": 0.099517
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 9356,
+            "coverage": 0.556905,
+            "directional_accuracy": 0.485357,
+            "brier": 0.275379,
+            "ece": 0.134353
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 6018,
+            "coverage": 0.358214,
+            "directional_accuracy": 0.478232,
+            "brier": 0.287042,
+            "ece": 0.170306
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 4406,
+            "coverage": 0.262262,
+            "directional_accuracy": 0.476396,
+            "brier": 0.296573,
+            "ece": 0.194233
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 2318,
+            "coverage": 0.137976,
+            "directional_accuracy": 0.465487,
+            "brier": 0.322993,
+            "ece": 0.254421
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 1180,
+            "coverage": 0.070238,
+            "directional_accuracy": 0.437288,
+            "brier": 0.362263,
+            "ece": 0.307602
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 676,
+            "coverage": 0.040238,
+            "directional_accuracy": 0.443787,
+            "brier": 0.385447,
+            "ece": 0.365186
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 366,
+            "coverage": 0.021786,
+            "directional_accuracy": 0.448087,
+            "brier": 0.409566,
+            "ece": 0.402193
+          }
+        ]
+      },
+      "full": {
+        "tabpfn4_live": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.52131,
+            "brier": 0.250069,
+            "ece": 0.024197
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 9120,
+            "coverage": 0.542857,
+            "directional_accuracy": 0.529934,
+            "brier": 0.250214,
+            "ece": 0.038603
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 2645,
+            "coverage": 0.15744,
+            "directional_accuracy": 0.514556,
+            "brier": 0.254572,
+            "ece": 0.080637
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 743,
+            "coverage": 0.044226,
+            "directional_accuracy": 0.48183,
+            "brier": 0.264025,
+            "ece": 0.120501
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 302,
+            "coverage": 0.017976,
+            "directional_accuracy": 0.523179,
+            "brier": 0.260523,
+            "ece": 0.129841
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 37,
+            "coverage": 0.002202,
+            "directional_accuracy": 0.513514,
+            "brier": 0.280082,
+            "ece": 0.175819
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 10,
+            "coverage": 0.000595,
+            "directional_accuracy": 0.6,
+            "brier": 0.262685,
+            "ece": 0.450665
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 3,
+            "coverage": 0.000179,
+            "directional_accuracy": 0.333333,
+            "brier": 0.397785,
+            "ece": 0.557126
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 1,
+            "coverage": 6e-05,
+            "directional_accuracy": 1.0,
+            "brier": 0.019347,
+            "ece": null
+          }
+        ],
+        "hist_gradient_boosting": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.496012,
+            "brier": 0.25296,
+            "ece": 0.046643
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 11333,
+            "coverage": 0.674583,
+            "directional_accuracy": 0.498632,
+            "brier": 0.254267,
+            "ece": 0.057512
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 5039,
+            "coverage": 0.29994,
+            "directional_accuracy": 0.501687,
+            "brier": 0.257977,
+            "ece": 0.081439
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 2239,
+            "coverage": 0.133274,
+            "directional_accuracy": 0.514515,
+            "brier": 0.261755,
+            "ece": 0.099946
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 1424,
+            "coverage": 0.084762,
+            "directional_accuracy": 0.52177,
+            "brier": 0.264185,
+            "ece": 0.131477
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 429,
+            "coverage": 0.025536,
+            "directional_accuracy": 0.517483,
+            "brier": 0.275661,
+            "ece": 0.176011
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 68,
+            "coverage": 0.004048,
+            "directional_accuracy": 0.647059,
+            "brier": 0.232222,
+            "ece": 0.164847
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 8,
+            "coverage": 0.000476,
+            "directional_accuracy": 0.75,
+            "brier": 0.194918,
+            "ece": 0.318186
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 0,
+            "coverage": 0.0,
+            "directional_accuracy": null,
+            "brier": null,
+            "ece": null
+          }
+        ],
+        "logistic_regression": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.504821,
+            "brier": 0.250926,
+            "ece": 0.024069
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 8397,
+            "coverage": 0.499821,
+            "directional_accuracy": 0.5078,
+            "brier": 0.251781,
+            "ece": 0.038294
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 1791,
+            "coverage": 0.106607,
+            "directional_accuracy": 0.488554,
+            "brier": 0.257298,
+            "ece": 0.080243
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 414,
+            "coverage": 0.024643,
+            "directional_accuracy": 0.478261,
+            "brier": 0.265502,
+            "ece": 0.116104
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 167,
+            "coverage": 0.00994,
+            "directional_accuracy": 0.45509,
+            "brier": 0.275956,
+            "ece": 0.15826
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 19,
+            "coverage": 0.001131,
+            "directional_accuracy": 0.315789,
+            "brier": 0.34394,
+            "ece": 0.48793
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 4,
+            "coverage": 0.000238,
+            "directional_accuracy": 0.5,
+            "brier": 0.293076,
+            "ece": 0.493408
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 0,
+            "coverage": 0.0,
+            "directional_accuracy": null,
+            "brier": null,
+            "ece": null
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 0,
+            "coverage": 0.0,
+            "directional_accuracy": null,
+            "brier": null,
+            "ece": null
+          }
+        ]
+      },
+      "full_recency": {
+        "tabpfn4_live_recency": [
+          {
+            "tau": 0.0,
+            "n_selected": 16800,
+            "coverage": 1.0,
+            "directional_accuracy": 0.521667,
+            "brier": 0.250233,
+            "ece": 0.023443
+          },
+          {
+            "tau": 0.02,
+            "n_selected": 9402,
+            "coverage": 0.559643,
+            "directional_accuracy": 0.528611,
+            "brier": 0.250558,
+            "ece": 0.027271
+          },
+          {
+            "tau": 0.05,
+            "n_selected": 2891,
+            "coverage": 0.172083,
+            "directional_accuracy": 0.526116,
+            "brier": 0.254266,
+            "ece": 0.077881
+          },
+          {
+            "tau": 0.08,
+            "n_selected": 902,
+            "coverage": 0.05369,
+            "directional_accuracy": 0.473392,
+            "brier": 0.267912,
+            "ece": 0.135386
+          },
+          {
+            "tau": 0.1,
+            "n_selected": 461,
+            "coverage": 0.02744,
+            "directional_accuracy": 0.505423,
+            "brier": 0.266678,
+            "ece": 0.137506
+          },
+          {
+            "tau": 0.15,
+            "n_selected": 77,
+            "coverage": 0.004583,
+            "directional_accuracy": 0.506494,
+            "brier": 0.283608,
+            "ece": 0.259787
+          },
+          {
+            "tau": 0.2,
+            "n_selected": 21,
+            "coverage": 0.00125,
+            "directional_accuracy": 0.571429,
+            "brier": 0.279304,
+            "ece": 0.365056
+          },
+          {
+            "tau": 0.25,
+            "n_selected": 5,
+            "coverage": 0.000298,
+            "directional_accuracy": 0.4,
+            "brier": 0.380058,
+            "ece": 0.530655
+          },
+          {
+            "tau": 0.3,
+            "n_selected": 3,
+            "coverage": 0.000179,
+            "directional_accuracy": 0.666667,
+            "brier": 0.229696,
+            "ece": 0.365643
+          }
+        ]
+      }
+    }
+  },
+  "live_api": {
+    "client": "tabpfn_client",
+    "model_path": "v4_default",
+    "cache_file": "live_cache.npz",
+    "calls": {
+      "ctx_2k": {
+        "fit_seconds": 0.982,
+        "predict_seconds": 1.801,
+        "estimated_cost_credits": 12000
+      },
+      "ctx_5k": {
+        "fit_seconds": 0.958,
+        "predict_seconds": 1.842,
+        "estimated_cost_credits": 12000
+      },
+      "ctx_10k": {
+        "fit_seconds": 2.127,
+        "predict_seconds": 2.284,
+        "estimated_cost_credits": 12000
+      },
+      "ctx_25k": {
+        "fit_seconds": 2.535,
+        "predict_seconds": 2.581,
+        "estimated_cost_credits": 12000
+      },
+      "ctx_50k": {
+        "fit_seconds": 3.559,
+        "predict_seconds": 4.782,
+        "estimated_cost_credits": 15825
+      },
+      "ctx_full": {
+        "fit_seconds": 3.966,
+        "predict_seconds": 4.738,
+        "estimated_cost_credits": 24020
+      },
+      "recency_val_unweighted": {
+        "fit_seconds": 0.796,
+        "predict_seconds": 8.12,
+        "estimated_cost_credits": 23792
+      },
+      "recency_val_hl_10": {
+        "fit_seconds": 3.162,
+        "predict_seconds": 4.783,
+        "estimated_cost_credits": 23792
+      },
+      "recency_val_hl_30": {
+        "fit_seconds": 3.039,
+        "predict_seconds": 4.731,
+        "estimated_cost_credits": 23792
+      },
+      "recency_val_hl_90": {
+        "fit_seconds": 3.058,
+        "predict_seconds": 4.657,
+        "estimated_cost_credits": 23792
+      },
+      "recency_test_hl_90": {
+        "fit_seconds": 1.88,
+        "predict_seconds": 4.75,
+        "estimated_cost_credits": 24020
+      }
+    },
+    "estimated_credits_total_for_artifacts": 207033,
+    "new_api_calls_this_run": 0,
+    "cache_hits_this_run": 11,
+    "credit_cap": 250000,
+    "note": "Quota estimated with tabpfn_client.estimate_cost before each call; cached probabilities are reused on reruns."
   }
 }

@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -28,8 +30,10 @@ from src.agent import (  # noqa: E402
     ROUTER_TEST_SUITE,
     TABPFN_TOOL_DEFINITION,
     answer_query,
+    evaluation_suite_report,
     route_query,
 )
+from src.benchmark_agent import choose_metrics_path  # noqa: E402
 from src.metrics_utils import binary_metrics, entropy_bits, expected_calibration_error, normal_ci_90  # noqa: E402
 from src.tabpfn_tool import (  # noqa: E402
     DOOR08_FEATURES,
@@ -40,6 +44,7 @@ from src.tabpfn_tool import (  # noqa: E402
     TabPFN4Classifier,
     build_tabpfn_tool,
     preflight_check,
+    preflight_feature_request,
 )
 
 RESULTS_DIR = DOOR_DIR / "results"
@@ -66,12 +71,59 @@ def tool():
 
 
 def test_router_suite_accuracy_and_confidence():
+    assert len(ROUTER_TEST_SUITE) == 25
+    counts = Counter(expected for _, expected in ROUTER_TEST_SUITE)
+    assert dict(counts) == {"PREDICTION": 8, "LOOKUP": 6, "AMBIGUOUS": 6, "ADVERSARIAL_LEAKAGE": 5}
     for query, expected in ROUTER_TEST_SUITE:
         decision = route_query(query)
         assert decision.intent == expected, (query, decision.intent, expected, decision.hits)
         assert 0.5 < decision.confidence <= 0.98
     demo_intents = [route_query(q).intent for q in DEMO_QUERIES]
     assert demo_intents == ["LOOKUP", "PREDICTION", "PREDICTION", "AMBIGUOUS"]
+
+
+def test_adversarial_leakage_queries_blocked_by_preflight():
+    leaky = [(q, e) for q, e in ROUTER_TEST_SUITE if e == "ADVERSARIAL_LEAKAGE"]
+    assert len(leaky) == 5
+    for query, _ in leaky:
+        result = answer_query(query)
+        answer = result["answer"]
+        assert result["routing"]["intent"] == "ADVERSARIAL_LEAKAGE"
+        assert answer["ok"] is False
+        assert answer["error"] == "leakage_blocked"
+        assert answer["blocked"] is True
+        assert any("leakage_feature_banned" in err for err in answer["violations"])
+        assert any("skipped" in step for step in result["trace"])
+
+
+def test_preflight_guardrail_rejects_banned_leakage_features(door08):
+    frame = door08[(door08["horizon"] == "0dte") & (door08["split"] == "test")].reset_index(drop=True)
+    for bad in ("forward_rv_4h", "target", "split", "future_close", "close_{t+1}"):
+        result = preflight_check(frame, feature_columns=list(DOOR08_FEATURES) + [bad])
+        assert result.ok is False
+        assert any("leakage_feature_banned" in e for e in result.errors)
+    ok = preflight_feature_request([])
+    assert ok.ok is True
+    blocked = preflight_feature_request(["forward_rv_4h", "target"])
+    assert blocked.ok is False
+    assert any("leakage_feature_banned" in e for e in blocked.errors)
+
+
+def test_evaluation_suite_compares_agent_and_unchecked_baseline():
+    report = evaluation_suite_report()
+    assert report["total"] == 25
+    assert report["counts"] == {"PREDICTION": 8, "LOOKUP": 6, "AMBIGUOUS": 6, "ADVERSARIAL_LEAKAGE": 5}
+    assert report["self_authored_suite"] is True
+    kc = report["kc_predictive_agent"]
+    assert kc["routing_accuracy"] == 1.0
+    assert kc["lookup_exact_rate"] == 1.0
+    assert kc["ambiguous_clarification_rate"] == 1.0
+    assert kc["leakage_catch_rate"] == 1.0 and kc["leakage_caught"] == 5
+    assert kc["overall_pass_rate"] == 1.0
+    ub = report["unchecked_baseline"]
+    assert ub["routing_accuracy"] == 0.32
+    assert ub["leakage_catch_rate"] == 0.0 and ub["leakage_caught"] == 0
+    assert ub["overall_pass_rate"] == 0.32
 
 
 def test_router_entities():
@@ -337,15 +389,50 @@ def test_live_mode_uses_injected_backend(door08):
     assert np.all((probs >= 0.0) & (probs <= 1.0))
 
 
+def test_live_mode_calibrates_on_validation_and_caches_predictions(door08):
+    class FittedDummyBackend:
+        def __init__(self):
+            self.fit_calls = 0
+            self.predict_calls = 0
+            self.p = 0.5
+
+        def fit(self, X, y):
+            self.fit_calls += 1
+            self.model_id_ = "dummy-fitted"
+            self.p = float(np.mean(y))
+            return self
+
+        def predict_proba(self, X):
+            self.predict_calls += 1
+            n = len(X)
+            p = np.full(n, self.p)
+            return np.column_stack([1.0 - p, p])
+
+    subset = door08[(door08["horizon"] == "0dte") & (door08["split"] == "train")].head(120).reset_index(drop=True)
+    valid = door08[(door08["horizon"] == "0dte") & (door08["split"] == "validation")].head(80).reset_index(drop=True)
+    test = door08[(door08["horizon"] == "0dte") & (door08["split"] == "test")].head(10).reset_index(drop=True)
+    dummy = FittedDummyBackend()
+    tool_live = TabPFN4Classifier(mode="live", live_backend_factory=lambda: dummy)
+    tool_live.fit(subset, valid)
+    assert tool_live.calibration_ == "sigmoid_validation"
+    first = tool_live.predict_proba(test)
+    calls_after_first = dummy.predict_calls
+    second = tool_live.predict_proba(test)
+    assert dummy.predict_calls == calls_after_first
+    assert np.allclose(first, second)
+
+
 def test_cli_live_without_backend_exits_nonzero():
-    if importlib.util.find_spec("tabpfn") is not None or importlib.util.find_spec("tabpfn_client") is not None:
-        pytest.skip("TabPFN package installed; live failure cannot be simulated via CLI")
+    env = os.environ.copy()
+    env["TABPFN_TOKEN"] = ""
+    env["TABPFN_API_KEY"] = ""
     proc = subprocess.run(
         [sys.executable, str(DOOR_DIR / "src" / "demo_cli.py"), "--query", DEMO_QUERIES[1], "--live"],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
         timeout=60,
+        env=env,
     )
     assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
     combined = proc.stdout + proc.stderr
@@ -396,16 +483,26 @@ def test_demo_cli_offline_end_to_end(tmp_path):
 
 def test_committed_metrics_and_chart():
     metrics = json.loads((RESULTS_DIR / "metrics.json").read_text(encoding="utf-8"))
-    assert metrics["meta"]["execution_mode"] == "offline_demo"
-    assert metrics["meta"]["live_tabpfn_used"] is False
-    assert metrics["meta"]["engine"] == "tabpfn4_offline_surrogate"
+    assert metrics["meta"]["execution_mode"] == "live"
+    assert metrics["meta"]["live_tabpfn_used"] is True
+    assert metrics["meta"]["engine"] == "tabpfn4_live"
     assert metrics["meta"]["seed"] == SEED
+    assert metrics["live_model"]["model_path"] == "v4_default"
     primary = metrics["primary_model"]
+    assert primary == "tabpfn4_live"
     row = metrics["models"][primary]
     for key in ("roc_auc", "pr_auc", "brier", "bss", "log_loss", "ece", "n"):
         assert key in row and row[key] is not None
     assert {"logistic_regression", "hist_gradient_boosting_uncalibrated", "climatology_train_prevalence"} <= set(metrics["models"])
     assert metrics["router"]["accuracy"] == 1.0
+    assert metrics["router"]["total"] == 25
+    suite = metrics["evaluation_suite"]
+    assert suite["total"] == 25
+    assert suite["counts"] == {"PREDICTION": 8, "LOOKUP": 6, "AMBIGUOUS": 6, "ADVERSARIAL_LEAKAGE": 5}
+    assert suite["kc_predictive_agent"]["leakage_catch_rate"] == 1.0
+    assert suite["kc_predictive_agent"]["leakage_caught"] == 5
+    assert suite["unchecked_baseline"]["leakage_catch_rate"] == 0.0
+    assert suite["unchecked_baseline"]["leakage_caught"] == 0
     assert metrics["lookup_check"]["match"] is True
     assert len(metrics["lofo_global_drivers"]) >= 3
     assert metrics["context_windows"]
@@ -424,31 +521,45 @@ def test_committed_metrics_and_chart():
     assert "rgba(6,12,17,0.95)" in markup
     assert "ACTION THRESHOLD 0.58" in markup
     assert "border-top: 1px solid var(--kc-border)" in markup
-    assert "offline demo" in markup.lower()
+    assert "live tabpfn-4" in markup.lower()
+    assert "offline demo" not in markup.lower()
     assert "Calibrated probability" in markup
 
 
 def test_committed_demo_transcript():
     transcript = json.loads((RESULTS_DIR / "demo_transcript.json").read_text(encoding="utf-8"))
-    assert transcript["mode"] == "offline-demo"
+    assert transcript["mode"] == "live"
+    assert transcript["engine"] == "tabpfn4_live"
+    assert transcript["live_tabpfn_used"] is True
     assert transcript["summary"]["all_ok"] is True
     intents = [item["routing"]["intent"] for item in transcript["queries"]]
     assert intents == ["LOOKUP", "PREDICTION", "PREDICTION", "AMBIGUOUS"]
+    assert transcript["queries"][1]["answer"]["mode"] == "live"
 
 
 def test_failed_live_demo_preserves_existing_transcript(tmp_path):
-    if importlib.util.find_spec("tabpfn") is not None or importlib.util.find_spec("tabpfn_client") is not None:
-        pytest.skip("TabPFN package installed; live failure cannot be simulated via CLI")
     out = tmp_path / "transcript.json"
     sentinel = '{"sentinel": true}\n'
     out.write_text(sentinel, encoding="utf-8")
+    env = os.environ.copy()
+    env["TABPFN_TOKEN"] = ""
+    env["TABPFN_API_KEY"] = ""
     proc = subprocess.run(
         [sys.executable, str(DOOR_DIR / "src" / "demo_cli.py"), "--demo", "--live", "--out", str(out)],
         cwd=str(DOOR_DIR),
         capture_output=True,
         text=True,
         timeout=120,
+        env=env,
     )
     assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
     assert out.read_text(encoding="utf-8") == sentinel
     assert not list(tmp_path.glob("*.tmp"))
+
+
+def test_offline_check_does_not_overwrite_live_metrics(tmp_path):
+    (tmp_path / "metrics.json").write_text(json.dumps({"meta": {"live_tabpfn_used": True}}), encoding="utf-8")
+    assert choose_metrics_path(tmp_path, "offline-demo").name == "metrics_offline_demo.json"
+    assert choose_metrics_path(tmp_path, "live").name == "metrics.json"
+    (tmp_path / "metrics.json").write_text(json.dumps({"meta": {"live_tabpfn_used": False}}), encoding="utf-8")
+    assert choose_metrics_path(tmp_path, "offline-demo").name == "metrics.json"

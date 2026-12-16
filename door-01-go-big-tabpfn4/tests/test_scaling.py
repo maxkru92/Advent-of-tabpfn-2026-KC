@@ -486,3 +486,151 @@ def test_plot_missing_metrics_fails_cleanly(plot_module, tmp_path, capsys):
     rc = plot_module.main(["--metrics", str(tmp_path / "missing.json"), "--out-dir", str(tmp_path), "--quiet"])
     assert rc == 2
     assert "ERROR" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------------------
+# Gemini-4 upgrades: recency weights, bootstrap, step-15, selective, live auth
+# ---------------------------------------------------------------------------
+
+
+def test_recency_weights_and_selection(benchmark_module, metrics_payload):
+    frame = pd.DataFrame(
+        {
+            "ts_utc": pd.to_datetime(
+                [
+                    "2026-01-05 14:30:00+00:00",
+                    "2026-01-05 15:00:00+00:00",
+                    "2026-01-06 14:30:00+00:00",
+                    "2026-01-07 14:30:00+00:00",
+                ]
+            )
+        }
+    )
+    weights, summary = benchmark_module.recency_weights(frame, 10.0)
+    assert weights.shape == (4,)
+    assert weights.mean() == pytest.approx(1.0, abs=1e-9)
+    assert weights[3] > weights[2] > weights[0] == weights[1]  # newer sessions weigh more
+    assert summary["n_sessions"] == 3
+    assert summary["effective_sample_size"] > 0
+    assert summary["mean_weight"] == pytest.approx(1.0, abs=1e-6)
+
+    rec = metrics_payload["recency_weighting"]
+    assert rec["selected_half_life_sessions"] in [float(v) for v in benchmark_module.RECENCY_HALF_LIFE_CANDIDATES]
+    assert len(rec["validation_results"]) == 1 + len(benchmark_module.RECENCY_HALF_LIFE_CANDIDATES)
+    selected = [row for row in rec["validation_results"] if row["selected"]]
+    assert len(selected) == 1 and selected[0]["half_life_sessions"] == rec["selected_half_life_sessions"]
+    candidates = [row for row in rec["validation_results"] if row["half_life_sessions"] is not None]
+    best = min(candidates, key=lambda row: (row["brier"], -row["half_life_sessions"]))
+    assert selected[0] is best
+    test_metrics = rec["test_metrics"]
+    for key in ("roc_auc", "pr_auc", "brier", "bss", "log_loss", "ece", "n"):
+        assert test_metrics[key] is not None
+    assert rec["regime_metrics"]["high_volatility_stress"]["n"] == metrics_payload["regime_proxy"]["test_high_vol_rows"]
+    assert "pr_auc_delta" in rec["comparison_vs_unweighted_full"]
+    assert rec["selected_weight_summary"]["mean_weight"] == pytest.approx(1.0, abs=1e-6)
+
+
+def test_weighted_rank_metrics_matches_sklearn(benchmark_module):
+    from sklearn.metrics import average_precision_score, roc_auc_score
+
+    rng = np.random.default_rng(3)
+    n = 400
+    y = rng.integers(0, 2, n)
+    p = np.round(rng.random(n), 2)  # includes ties
+    weights = rng.integers(0, 4, n).astype(float)
+    prep = benchmark_module._WeightedRankMetrics(y, p, 0.5)
+    got = prep.compute(weights)
+    assert got["roc_auc"] == pytest.approx(roc_auc_score(y, p, sample_weight=weights), abs=1e-9)
+    assert got["pr_auc"] == pytest.approx(average_precision_score(y, p, sample_weight=weights), abs=1e-9)
+    clipped = np.clip(p, 1e-6, 1.0 - 1e-6)
+    assert got["brier"] == pytest.approx(
+        np.average((y - clipped) ** 2, weights=weights), abs=1e-9
+    )
+
+
+def test_bootstrap_step15_and_selective_metrics_contract(benchmark_module, metrics_payload):
+    boot = metrics_payload["session_cluster_bootstrap"]
+    assert boot["n_replicates"] == 1000
+    assert boot["n_sessions"] == 44
+    for name in ("primary_10k", "primary_full", "hgb_full", "logreg_full", "recency_full"):
+        entry = boot["series"][name]
+        for metric in ("roc_auc", "pr_auc", "brier", "bss"):
+            ci = entry["metrics"][metric]
+            assert ci["point"] is not None
+            assert ci["ci_low"] is not None and ci["ci_high"] is not None
+            assert ci["ci_low"] <= ci["ci_high"]
+    for key in ("full_minus_10k", "recency_minus_full", "primary_minus_hgb_full"):
+        assert key in boot["deltas"]
+
+    disjoint = metrics_payload["disjoint_step15"]
+    assert disjoint["step_bars"] == 15
+    assert disjoint["n_rows"] == 1120 and disjoint["n_sessions"] == 44
+    frame = benchmark_module.load_dataset()
+    test = frame[frame["split"] == "test"].reset_index(drop=True)
+    idx = benchmark_module.disjoint_step15_indices(test)
+    sessions = benchmark_module.session_ids(test).to_numpy()[idx]
+    for name in np.unique(sessions):
+        positions = idx[sessions == name]
+        assert len(positions) >= 1
+        assert np.all(np.diff(positions) >= 15)
+
+    selective = metrics_payload["selective_prediction"]
+    curves = selective["curves"]["full"]["tabpfn4_offline_surrogate"]
+    assert curves[0]["tau"] == 0.0 and curves[0]["coverage"] == pytest.approx(1.0)
+    coverages = [point["coverage"] for point in curves]
+    assert all(a >= b for a, b in zip(coverages, coverages[1:]))
+    assert all(point["brier"] is not None for point in curves if point["n_selected"] > 0)
+    assert "full_recency" in selective["curves"]
+
+
+def test_resolve_metrics_path_preserves_live(tmp_path, benchmark_module):
+    live_dir = tmp_path / "live"
+    live_dir.mkdir()
+    (live_dir / "metrics.json").write_text('{"meta": {"live_tabpfn_used": true}}', encoding="utf-8")
+    assert benchmark_module.resolve_metrics_path(live_dir, "offline_demo").name == "metrics_offline_demo.json"
+    assert benchmark_module.resolve_metrics_path(live_dir, "live").name == "metrics.json"
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    assert benchmark_module.resolve_metrics_path(fresh, "offline_demo").name == "metrics.json"
+
+
+def test_live_factory_reads_credential_and_uses_v4_default(benchmark_module, monkeypatch):
+    tabpfn_client = pytest.importorskip("tabpfn_client")
+    captured = {}
+
+    class FakeClientClassifier:
+        def __init__(self, **kwargs):
+            captured["init_kwargs"] = kwargs
+
+    monkeypatch.setattr(benchmark_module, "load_live_credential", lambda: "unit-test-credential")
+    monkeypatch.setattr(tabpfn_client, "set_access_token", lambda value: captured.update(credential_value=value))
+    monkeypatch.setattr(tabpfn_client, "TabPFNClassifier", FakeClientClassifier)
+    classifier, backend = benchmark_module._make_live_tabpfn_classifier()
+    assert isinstance(classifier, FakeClientClassifier)
+    assert backend == "tabpfn_client:v4_default"
+    assert captured["init_kwargs"]["model_path"] == "v4_default"
+    assert captured["init_kwargs"]["random_state"] == benchmark_module.SEED
+    assert captured["credential_value"] == "unit-test-credential"
+    monkeypatch.setattr(benchmark_module, "load_live_credential", lambda: None)
+    with pytest.raises(RuntimeError, match="Live mode requires"):
+        benchmark_module._make_live_tabpfn_classifier()
+
+
+def test_committed_metrics_are_live_tabpfn4(benchmark_module, plot_module):
+    payload = json.loads((DOOR_DIR / "results" / "metrics.json").read_text(encoding="utf-8"))
+    meta = payload["meta"]
+    assert meta["execution_mode"] == "live"
+    assert meta["live_tabpfn_used"] is True
+    assert meta["offline_surrogate"] is False
+    assert meta["tabpfn_arm_id"] == "tabpfn4_live"
+    assert "live" in meta["tabpfn_engine_label"].lower()
+    assert payload["live_api"]["client"] == "tabpfn_client"
+    assert payload["live_api"]["estimated_credits_total_for_artifacts"] > 0
+    full = [row for row in payload["results"] if row["context"]["label"] == "full"][0]
+    assert full["metrics"]["tabpfn4_live"]["n"] == 16800
+    assert payload["session_cluster_bootstrap"]["n_replicates"] == 1000
+    assert payload["recency_weighting"]["selected_half_life_sessions"] in payload["recency_weighting"]["half_life_candidates_sessions"]
+    copy1 = plot_module.scaling_copy(payload)
+    copy2 = plot_module.reliability_copy(payload)
+    assert "live" in copy1["title"].lower() and "live" in copy2["title"].lower()
+    assert "live tabpfn-4 api" in copy1["takeaway"].lower()

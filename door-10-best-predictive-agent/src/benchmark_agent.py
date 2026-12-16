@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import json
 import platform
+import re
 import sys
 import time
 from pathlib import Path
@@ -36,7 +37,7 @@ if str(DOOR_DIR) not in sys.path:
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from src.agent import DEMO_QUERIES, router_suite_report, run_lookup  # noqa: E402
+from src.agent import DEMO_QUERIES, evaluation_suite_report, router_suite_report, run_lookup  # noqa: E402
 from src.metrics_utils import binary_metrics  # noqa: E402
 from src.tabpfn_tool import (  # noqa: E402
     DOOR08_FEATURES,
@@ -69,8 +70,38 @@ def _climatology_metrics(y_true: np.ndarray, p_const: float, brier_ref: float) -
     return metrics
 
 
+def choose_metrics_path(results_dir: Path, mode: str) -> Path:
+    """Keep committed live metrics intact when an offline check is run later."""
+    target = results_dir / "metrics.json"
+    if mode == "offline-demo" and target.is_file():
+        try:
+            existing = json.loads(target.read_text(encoding="utf-8"))
+            if bool(existing.get("meta", {}).get("live_tabpfn_used")):
+                return results_dir / "metrics_offline_demo.json"
+        except Exception:
+            pass
+    return target
+
+
+def _api_usage_credits() -> Optional[int]:
+    """Parse current hosted-API used credits without exposing any credential."""
+    try:
+        from tabpfn_client import get_api_usage, set_access_token
+        from src.tabpfn_tool import _load_live_credential
+
+        credential_value = _load_live_credential()
+        if credential_value:
+            set_access_token(credential_value)
+        text = str(get_api_usage())
+        match = re.search(r"used\s+(\d+)\s+of", text)
+        return int(match.group(1)) if match else None
+    except Exception:
+        return None
+
+
 def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, Any]:
     started = time.perf_counter()
+    credits_before = _api_usage_credits() if mode == "live" else None
 
     tool = build_tabpfn_tool(mode=mode, horizon="0dte")
     dataset_id = "door08_tabpfn4_thinking"
@@ -146,7 +177,7 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
         per_symbol[symbol] = binary_metrics(y_test[mask], primary_probs[mask], brier_reference=brier_ref)
 
     try:
-        lofo_global = tool.global_lofo(test, max_rows=120, top_k=10)
+        lofo_global = tool.global_lofo(test, max_rows=120, top_k=10, base_probs=primary_probs)
     except Exception:
         lofo_global = []
 
@@ -155,6 +186,7 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
     above_threshold = int(sum(1 for w in windows if w["above_threshold"]))
 
     router_report = router_suite_report()
+    eval_suite = evaluation_suite_report()
     lookup_result = run_lookup({"dataset": "door15_rel_vol_regime", "metric": "vix", "aggregation": "max", "split": "test"})
     door15 = pd.read_parquet(DOOR15_PATH)
     pandas_max = float(door15.loc[door15["split"] == "test", "vix"].max())
@@ -167,7 +199,30 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
     }
 
     runtime_seconds = round(time.perf_counter() - started, 2)
+    credits_after = _api_usage_credits() if mode == "live" else None
+    credits_spent = (
+        int(credits_after - credits_before)
+        if credits_before is not None and credits_after is not None
+        else None
+    )
     execution_mode = "offline_demo" if mode == "offline-demo" else "live"
+    notes = (
+        [
+            "Live results from tabpfn-client>=0.11.2 TabPFN-4 (model_path='v4_default') fitted on the official train split and Platt-calibrated on the official validation split; test is untouched.",
+            "The live path loads credentials from the repo-root .env via python-dotenv and fails closed if tabpfn-client or the credential is unavailable.",
+            "Target is the MDQO pfn_context binary label y (referred to as breakout probability in the agent UI); the tool is scoped to the official 0dte horizon.",
+            "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN and use TabPFN-4 native missingness handling.",
+            "The 25-query evaluation suite is self-authored; it is a sanity check, not an independent benchmark.",
+        ]
+        if mode == "live"
+        else [
+            "Offline-demo results use a deterministic HistGradientBoosting surrogate (Platt-calibrated on the official validation split) on the official chronological splits; they are not live TabPFN-4 API results.",
+            "Run with --live (tabpfn-client>=0.11.2 + repo-root .env credential) to replace the surrogate; --live fails closed if no backend or credential is available.",
+            "Target is the MDQO pfn_context binary label y (referred to as breakout probability in the agent UI); the tool is scoped to the official 0dte horizon.",
+            "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN.",
+            "The 25-query evaluation suite is self-authored; it is a sanity check, not an independent benchmark.",
+        ]
+    )
     metrics: Dict[str, Any] = {
         "meta": {
             "door": "door-10-best-predictive-agent",
@@ -183,12 +238,11 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
             "sklearn_version": sklearn.__version__,
             "python_version": platform.python_version(),
             "runtime_seconds": runtime_seconds,
-            "notes": [
-                "Offline-demo results use a deterministic HistGradientBoosting surrogate (Platt-calibrated on the official validation split) on the official chronological splits; they are not live TabPFN-4 API results.",
-                "Run with --live and an installed tabpfn/tabpfn_client backend to replace the surrogate; --live fails closed if no backend or key is available.",
-                "Target is the MDQO pfn_context binary label y (referred to as breakout probability in the agent UI); the tool is scoped to the official 0dte horizon.",
-                "All 26 canonical features are passed through; 12 all-NaN option-surface columns stay NaN.",
-            ],
+            "notes": notes,
+        },
+        "live_model": {
+            "model_path": "v4_default" if mode == "live" else None,
+            "client": "tabpfn-client" if mode == "live" else None,
         },
         "dataset": {
             "id": dataset_id,
@@ -222,19 +276,27 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
         "context_windows_above_threshold": above_threshold,
         "context_window_method": "Per symbol (ES/SPX/SPY), 75 chronological 0dte test rows split into 5 equal windows (n=15 each); 90% CI is the normal approximation for the mean calibrated probability.",
         "router": router_report,
+        "evaluation_suite": eval_suite,
         "lookup_check": lookup_check,
         "cost": {
             "runtime_seconds": runtime_seconds,
-            "external_api_calls": 0 if mode == "offline-demo" else None,
+            "external_api_calls": 0 if mode == "offline-demo" else "bounded live requests (cached test scores; batched LOFO)",
             "external_tokens": 0 if mode == "offline-demo" else None,
-            "offline_model_fit": "1x HistGradientBoostingClassifier on 1,050 train rows + Platt calibration on 225 validation rows",
+            "api_credits_before": credits_before,
+            "api_credits_after": credits_after,
+            "api_credits_spent": credits_spent,
+            "offline_model_fit": (
+                "1x HistGradientBoostingClassifier on 1,050 train rows + Platt calibration on 225 validation rows"
+                if mode == "offline-demo"
+                else "1x TabPFN-4 (v4_default) fit on 1,050 train rows + Platt calibration on 225 validation rows"
+            ),
             "tool_scope": "door08 0dte horizon; 26 PIT features; 225 test rows scored",
         },
     }
 
     results_dir = DOOR_DIR / "results"
     results_dir.mkdir(parents=True, exist_ok=True)
-    out_path = results_dir / "metrics.json"
+    out_path = choose_metrics_path(results_dir, mode)
     out_path.write_text(json.dumps(metrics, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
     if not quiet:
@@ -244,10 +306,16 @@ def run_benchmark(mode: str = "offline-demo", quiet: bool = False) -> Dict[str, 
             "[door10] %s: ROC-AUC=%.4f PR-AUC=%.4f Brier=%.4f BSS=%+.4f LogLoss=%.4f ECE=%.4f (n=%d)"
             % (primary_key, pm["roc_auc"], pm["pr_auc"], pm["brier"], pm["bss"], pm["log_loss"], pm["ece"], pm["n"])
         )
-        print("[door10] router accuracy=%.2f | lookup max VIX match=%s | windows above %.2f=%d/%d" % (
-            router_report["accuracy"], lookup_check["match"], ACTION_THRESHOLD, above_threshold, len(windows)
+        print("[door10] router accuracy=%.2f (%d/%d) | leakage catch=%.2f (%d/%d) | lookup max VIX match=%s | windows above %.2f=%d/%d" % (
+            router_report["accuracy"], router_report["correct"], router_report["total"],
+            eval_suite["kc_predictive_agent"]["leakage_catch_rate"],
+            eval_suite["kc_predictive_agent"]["leakage_caught"],
+            eval_suite["kc_predictive_agent"]["leakage_total"],
+            lookup_check["match"], ACTION_THRESHOLD, above_threshold, len(windows)
         ))
-        print("[door10] metrics written: results/metrics.json")
+        if mode == "live":
+            print("[door10] api credits spent=%s" % credits_spent)
+        print("[door10] metrics written: %s" % out_path.relative_to(DOOR_DIR))
     return metrics
 
 

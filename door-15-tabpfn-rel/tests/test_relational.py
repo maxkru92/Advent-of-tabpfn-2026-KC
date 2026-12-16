@@ -21,6 +21,12 @@ for _path in (str(SRC_DIR), str(REPO_ROOT)):
         sys.path.insert(0, _path)
 
 from glue_loc import count_glue_loc, count_glue_loc_source  # noqa: E402
+from leaky_join import build_leaky_naive_join  # noqa: E402
+from live_backends import (  # noqa: E402
+    LiveModeUnavailable,
+    build_tabpfn_rel_spec,
+    configure_live_auth,
+)
 from manual_flattening import (  # noqa: E402
     MANUAL_FEATURE_NAMES,
     MANUAL_SETUP_STEPS,
@@ -37,9 +43,12 @@ from relational_schema import (  # noqa: E402
 )
 from run_relational_benchmark import (  # noqa: E402
     ARM_KEYS,
+    ELIGIBLE_ARM_KEYS,
+    LEAKY_ARM_KEY,
     LeakageError,
-    LiveModeUnavailable,
+    LiveModeUnavailable as RunLiveModeUnavailable,
     TabPFNRelAdapter,
+    _make_gbdt,
     assert_chronological_split,
     assert_no_target_leakage,
     brier_skill_score,
@@ -47,6 +56,8 @@ from run_relational_benchmark import (  # noqa: E402
     expected_calibration_error,
     run_benchmark,
 )
+
+assert LiveModeUnavailable is RunLiveModeUnavailable
 
 BENCHMARK_SCRIPT = SRC_DIR / "run_relational_benchmark.py"
 PLOT_SCRIPT = SRC_DIR / "plot_rel_results.py"
@@ -244,7 +255,7 @@ def test_glue_loc_counter(tmp_path):
     assert count_glue_loc(SRC_DIR / "manual_flattening.py") >= 60
 
 
-def test_offline_adapter_and_live_unavailable():
+def test_offline_adapter_and_live_unavailable(monkeypatch, tmp_path):
     adapter = TabPFNRelAdapter(mode="offline-demo", seed=123)
     assert adapter.live_used is False
     assert "offline demo" in adapter.display_name.lower()
@@ -257,28 +268,69 @@ def test_offline_adapter_and_live_unavailable():
     assert proba.shape == (20,)
     assert ((proba >= 0) & (proba <= 1)).all()
 
-    if not _has_tabpfn_backend():
-        with pytest.raises(LiveModeUnavailable):
-            TabPFNRelAdapter(mode="live")
     with pytest.raises(ValueError):
         TabPFNRelAdapter(mode="nonsense")
 
+    # fail closed when no credential is available anywhere
+    monkeypatch.delenv("TABPFN_TOKEN", raising=False)
+    monkeypatch.delenv("TABPFN_API_KEY", raising=False)
+    monkeypatch.setenv("KC_ENV_FILE", str(tmp_path / "missing.env"))
+    with pytest.raises(LiveModeUnavailable):
+        configure_live_auth()
+    with pytest.raises(LiveModeUnavailable):
+        TabPFNRelAdapter(mode="live")
 
-def _has_tabpfn_backend() -> bool:
-    try:
-        import tabpfn  # noqa: F401
 
-        return True
-    except Exception:
-        pass
-    if os.environ.get("TABPFN_API_KEY"):
-        try:
-            import tabpfn_client  # noqa: F401
+def test_auth_fail_closed_without_env(monkeypatch, tmp_path):
+    monkeypatch.delenv("TABPFN_TOKEN", raising=False)
+    monkeypatch.delenv("TABPFN_API_KEY", raising=False)
+    monkeypatch.setenv("KC_ENV_FILE", str(tmp_path / "absent.env"))
+    with pytest.raises(LiveModeUnavailable) as excinfo:
+        configure_live_auth()
+    assert "TABPFN_TOKEN" in str(excinfo.value) or "TABPFN_API_KEY" in str(excinfo.value)
 
-            return True
-        except Exception:
-            return False
-    return False
+
+def test_leaky_controls_inflate_metrics(built_tables):
+    tables, _ = built_tables
+    clean_frame, clean_features, _ = build_manual_flattened(tables)
+    leaky_frame, leaky_features, engineered = build_leaky_naive_join(tables)
+    assert len(engineered) == 62
+    assert len(leaky_features) == len(clean_features) + 62
+    assert any(col.startswith("next_") for col in leaky_features)
+    assert any(col.startswith("sess_") for col in leaky_features)
+    assert "target" not in leaky_features and "split" not in leaky_features
+    clean_frame = clean_frame.sort_values("ts_utc", kind="mergesort").reset_index(drop=True)
+    leaky_frame = leaky_frame.sort_values("ts_utc", kind="mergesort").reset_index(drop=True)
+    train = clean_frame["split"] == "train"
+    test = clean_frame["split"] == "test"
+    y_train = clean_frame.loc[train, "target"].to_numpy(dtype=int)
+    y_test = clean_frame.loc[test, "target"].to_numpy(dtype=int)
+    clean_prob = _make_gbdt(20261216).fit(clean_frame.loc[train, clean_features], y_train).predict_proba(
+        clean_frame.loc[test, clean_features]
+    )[:, 1]
+    leaky_prob = _make_gbdt(20261216).fit(leaky_frame.loc[train, leaky_features], y_train).predict_proba(
+        leaky_frame.loc[test, leaky_features]
+    )[:, 1]
+    clean_m = compute_metrics(y_test, clean_prob, float(y_train.mean()))
+    leaky_m = compute_metrics(y_test, leaky_prob, float(y_train.mean()))
+    assert leaky_m["roc_auc"] > clean_m["roc_auc"] + 0.08
+    assert leaky_m["pr_auc"] > clean_m["pr_auc"] + 0.15
+
+
+def test_rpi_schema_context_counts_and_cutoffs(built_tables, tmp_path):
+    pytest.importorskip("relarena_core")
+    from relarena_core.userdb import PredictiveContext
+
+    tables, _ = built_tables
+    spec, meta = build_tabpfn_rel_spec(tables, tmp_path / "rpi")
+    assert len(meta["test_bar_ids"]) == 624
+    assert meta["anchor_offset_seconds"] == 1
+    assert meta["test_timestamp"].endswith("16:00:01")
+    ctx = PredictiveContext(spec, data_version="door15-rpi-test")
+    assert len(ctx._source._tables["train"].df) == 2915
+    assert len(ctx._source._tables["val"].df) == 625
+    assert len(ctx._source._tables["test"].df) == 1
+    assert ctx._source._tables["val"].df["target"].mean() == pytest.approx(0.2688, abs=1e-4)
 
 
 class _FakeLiveAdapter:
@@ -324,6 +376,7 @@ def test_benchmark_offline_and_mocked_live(tmp_path):
     assert loaded["meta"]["live_tabpfn_used"] is False
     assert loaded["meta"]["seed"] == 20261216
     assert set(loaded["arms"]) == set(ARM_KEYS)
+    assert len(ARM_KEYS) == 5 and len(ELIGIBLE_ARM_KEYS) == 4
     for key in ARM_KEYS:
         arm = loaded["arms"][key]
         assert arm["rows_test"] == 624
@@ -332,9 +385,19 @@ def test_benchmark_offline_and_mocked_live(tmp_path):
         for metric in ("roc_auc", "pr_auc", "brier", "brier_skill_score", "log_loss", "ece"):
             assert m[metric] is not None
             assert -10.0 <= float(m[metric]) <= 2.0
-        assert len(arm["probabilities"]) == 624
+        # compact metrics: no raw probability/target arrays and no wall-clock fields
+        assert "probabilities" not in arm
+        assert "test_targets" not in arm
+        assert "runtime_ms" not in arm
+        assert "probability_summary" in arm
     assert loaded["baselines"]["climatology"]["metrics"]["brier_skill_score"] == 0.0
-    assert loaded["decision_rule"]["chosen_arm"] in ARM_KEYS
+    assert loaded["decision_rule"]["chosen_arm"] in ELIGIBLE_ARM_KEYS
+    assert loaded["decision_rule"]["chosen_arm"] != LEAKY_ARM_KEY
+    assert loaded["arms"][LEAKY_ARM_KEY]["is_leaky_control"] is True
+    assert loaded["arms"][LEAKY_ARM_KEY]["eligible_for_decision"] is False
+    inflation = loaded["leakage_inflation"]
+    assert inflation["roc_auc_delta"] > 0.10
+    assert inflation["pr_auc_delta"] > 0.15
     assert loaded["relational_schema"]["row_counts"] == {
         "es_hourly_bars": 4164,
         "gex_microstructure": 4164,
@@ -344,31 +407,55 @@ def test_benchmark_offline_and_mocked_live(tmp_path):
     complexity = loaded["complexity"]
     assert complexity["manual_flattening_gbdt"]["engineered_features"] == 18
     assert complexity["manual_flattening_gbdt"]["lines_of_glue_code"] > complexity["tabpfn_rel"]["lines_of_glue_code"]
-    assert complexity["manual_flattening_gbdt"]["feature_engineering_time_ms"] > 0.0
-    # no absolute local paths in saved JSON
+    assert complexity[LEAKY_ARM_KEY]["lines_of_glue_code"] > complexity["manual_flattening_gbdt"]["lines_of_glue_code"]
+    assert "feature_engineering_time_ms" not in complexity["manual_flattening_gbdt"]
+    # timing + predictions artifacts are separate from metrics.json
+    timing = json.loads((tmp_path / "timing.json").read_text(encoding="utf-8"))
+    assert timing["feature_engineering_ms"] > 0.0
+    assert set(timing["arm_runtime_ms"]) == set(ARM_KEYS)
+    predictions = pd.read_csv(tmp_path / "predictions_test.csv")
+    assert len(predictions) == 624
+    for key in ARM_KEYS:
+        assert key + "_p" in predictions.columns
+    # no absolute local paths or timing fields in saved metrics JSON
     raw_text = metrics_path.read_text(encoding="utf-8")
     assert str(tmp_path) not in raw_text
     assert str(DOOR_DIR) not in raw_text
     assert "site-packages" not in raw_text
+    for forbidden in ("runtime_ms", "calculation_runtime_ms", "fit_seconds", "predict_seconds", "feature_engineering_time_ms"):
+        assert forbidden not in raw_text
 
-    # mocked live branch: marks live usage and uses injected adapter
+    # mocked live branch: marks live usage and uses injected adapters (no network)
     live_doc = run_benchmark(
         execution_mode="live",
         rel_dir=rel_dir,
         write=False,
         adapter=_FakeLiveAdapter(),
+        tabpfn4_adapter=_FakeLiveAdapter(),
+        env_path=str(tmp_path / "missing.env"),
     )
     assert live_doc["meta"]["execution_mode"] == "live"
     assert live_doc["meta"]["live_tabpfn_used"] is True
+    assert live_doc["meta"]["live_arms"] == ["manual_flattening_tabpfn4", "tabpfn_rel"]
     assert live_doc["arms"]["tabpfn_rel"]["engine"] == "mock_live_tabpfn"
     assert live_doc["arms"]["tabpfn_rel"]["label"] == "TabPFN-Rel · mock live"
+    assert live_doc["arms"]["manual_flattening_tabpfn4"]["engine"] == "mock_live_tabpfn"
+    assert live_doc["arms"]["manual_flattening_tabpfn4"]["label"] == "TabPFN-Rel · mock live"
 
 
 def test_offline_benchmark_cli_fast_and_live_cli_fails_cleanly(tmp_path):
     out = tmp_path / "metrics.json"
     started = time.perf_counter()
     proc = subprocess.run(
-        [sys.executable, str(BENCHMARK_SCRIPT), "--offline-demo", "--out", str(out)],
+        [
+            sys.executable,
+            str(BENCHMARK_SCRIPT),
+            "--offline-demo",
+            "--out",
+            str(out),
+            "--rel-dir",
+            str(tmp_path / "relational"),
+        ],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
@@ -381,19 +468,68 @@ def test_offline_benchmark_cli_fast_and_live_cli_fails_cleanly(tmp_path):
     assert "offline_demo" in proc.stdout
     assert "metrics written" in proc.stdout
 
+    env = os.environ.copy()
+    env.pop("TABPFN_TOKEN", None)
+    env.pop("TABPFN_API_KEY", None)
+    env["KC_ENV_FILE"] = str(tmp_path / "missing.env")
     live_proc = subprocess.run(
-        [sys.executable, str(BENCHMARK_SCRIPT), "--live", "--out", str(tmp_path / "live.json")],
+        [
+            sys.executable,
+            str(BENCHMARK_SCRIPT),
+            "--live",
+            "--out",
+            str(tmp_path / "live.json"),
+            "--rel-dir",
+            str(tmp_path / "relational"),
+        ],
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
         timeout=30,
+        env=env,
     )
-    if _has_tabpfn_backend():
-        pytest.skip("Live TabPFN backend is available in this environment")
-    assert live_proc.returncode != 0
+    assert live_proc.returncode == 2, (live_proc.returncode, live_proc.stdout, live_proc.stderr)
     assert "LIVE MODE UNAVAILABLE" in live_proc.stderr
-    assert "TABPFN_API_KEY" in live_proc.stderr
+    assert "TABPFN_TOKEN" in live_proc.stderr
     assert not (tmp_path / "live.json").exists()
+
+
+def test_committed_live_metrics_compact_and_wall_clock_free():
+    metrics_path = DOOR_DIR / "results" / "metrics.json"
+    metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+    assert metrics["meta"]["execution_mode"] == "live"
+    assert metrics["meta"]["live_tabpfn_used"] is True
+    assert metrics["meta"]["live_arms"] == ["manual_flattening_tabpfn4", "tabpfn_rel"]
+    assert metrics["arms"]["manual_flattening_tabpfn4"]["engine"] == "tabpfn_client_v4_default"
+    assert metrics["arms"]["tabpfn_rel"]["engine"] == "tabpfn_rel_client_v4_rpi"
+    assert metrics["arms"]["tabpfn_rel"]["is_leaky_control"] is False
+    assert metrics["arms"][LEAKY_ARM_KEY]["is_leaky_control"] is True
+    assert metrics["decision_rule"]["chosen_arm"] in ELIGIBLE_ARM_KEYS
+    assert LEAKY_ARM_KEY in metrics["decision_rule"]["excluded_arms"]
+    assert metrics["leakage_inflation"]["roc_auc_delta"] > 0.10
+    raw = metrics_path.read_text(encoding="utf-8")
+    for arm in metrics["arms"].values():
+        assert "probabilities" not in arm and "test_targets" not in arm
+        assert "runtime_ms" not in arm
+    for forbidden in (
+        "runtime_ms",
+        "calculation_runtime_ms",
+        "fit_seconds",
+        "predict_seconds",
+        "feature_engineering_time_ms",
+        "/Users/",
+        "tabpfn_sk_",
+    ):
+        assert forbidden not in raw, forbidden
+    timing = json.loads((DOOR_DIR / "results" / "timing.json").read_text(encoding="utf-8"))
+    assert timing["execution_mode"] == "live"
+    assert set(timing["arm_runtime_ms"]) == set(ARM_KEYS)
+    assert timing["tabpfn_rel_live"]["fit_seconds"] > 0.0
+    assert timing["tabpfn_rel_live"]["predict_seconds"] > 0.0
+    predictions = pd.read_csv(DOOR_DIR / "results" / "predictions_test.csv")
+    assert len(predictions) == 624
+    assert 140 <= int(predictions["target"].sum()) <= 160
+    assert all(key + "_p" in predictions.columns for key in ARM_KEYS)
 
 
 def test_chart_option_and_render(tmp_path):
@@ -404,6 +540,7 @@ def test_chart_option_and_render(tmp_path):
         "Brier Skill Score (test)",
         "Lines of glue code (right)",
     ]
+    assert len(option["xAxis"]["data"]) == 5
     mark = option["series"][0]["markLine"]["data"][0]
     assert mark["yAxis"] == 0
     assert "NO-SKILL" in mark["label"]["formatter"]
@@ -425,8 +562,10 @@ def test_chart_option_and_render(tmp_path):
     assert "background: var(--kc-panel2)" in markup
     assert 'class="kc-legend-item"' in markup
     legend_count = markup.count('class="kc-legend-item"')
-    assert legend_count == len(result["legend_items"]) == 5
-    assert "offline-demo mode" in markup
+    assert legend_count == len(result["legend_items"]) == 7
+    expected_mode = "live mode" if metrics["meta"].get("live_tabpfn_used") else "offline-demo mode"
+    assert expected_mode in markup
+    assert "TRAP" in markup or "Leaky" in markup
     assert "tabpfn-rel vs" in markup.lower() or "tabpfn-rel VS" in markup or "TABPFN-REL VS" in markup
     assert "results/metrics.json" in markup
     assert "624 rows" in markup

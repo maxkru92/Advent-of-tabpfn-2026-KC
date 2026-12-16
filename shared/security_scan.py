@@ -13,7 +13,7 @@ Regex-based gate that blocks real credentials before they reach a commit:
 
 Usage:
     python3 shared/security_scan.py                 # scan what would be committed
-    python3 shared/security_scan.py --all           # scan the whole working tree
+    python3 shared/security_scan.py --all           # scan the working tree (skips local .env, .venv, chat attachments)
     python3 shared/security_scan.py --root /path    # scan another directory
 """
 from __future__ import annotations
@@ -40,9 +40,19 @@ SKIP_DIRS = {
     ".ruff_cache",
     "node_modules",
     ".freebuff",
+    ".cloud-attachments",
+    ".secrets",
     ".idea",
     ".vscode",
 }
+
+
+def _is_local_secret_file(path: Path) -> bool:
+    """Local secret files are gitignored and never scanned (except the example)."""
+    name = path.name
+    if name == ".env.example":
+        return False
+    return name == ".env" or name.startswith(".env.")
 
 BINARY_SUFFIXES = {
     ".parquet",
@@ -236,6 +246,8 @@ def _walk_candidate_files(root: Path) -> List[Path]:
         dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
         for filename in sorted(filenames):
             path = Path(dirpath) / filename
+            if _is_local_secret_file(path):
+                continue
             if path.is_file() and not path.is_symlink():
                 candidates.append(path)
     return candidates
@@ -257,6 +269,8 @@ def scan_paths(root: Path, files: Sequence[Path]) -> Tuple[List[str], List[Tuple
     findings: List[Tuple[str, int, str, str]] = []
     scanned: List[str] = []
     for path in files:
+        # Candidate lists from git are authoritative: a force-added .env must be
+        # scanned. Only the --all tree walker skips gitignored local secret files.
         relative = path.relative_to(root).as_posix()
         try:
             size = path.stat().st_size

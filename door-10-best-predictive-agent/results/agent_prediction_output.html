@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DOOR 10 · AGENT BREAKOUT CONTEXTS (OFFLINE DEMO) · KC Chart</title>
+<title>DOOR 10 · AGENT BREAKOUT CONTEXTS (LIVE) · KC Chart</title>
 <style>
 :root {
   --kc-bg: #04080c;
@@ -205,16 +205,16 @@ body {
 <main class="kc-card" data-kc-brand="KRUPP CAPITAL · ADVENT OF TABPFN-4">
   <header class="kc-header">
     <div class="kc-header-left">
-      <h1 class="kc-title">DOOR 10 · AGENT BREAKOUT CONTEXTS (OFFLINE DEMO)</h1>
-      <p class="kc-subtitle">0DTE test windows · calibrated P(target=1) + 90% CI · offline-demo surrogate</p>
+      <h1 class="kc-title">DOOR 10 · AGENT BREAKOUT CONTEXTS (LIVE)</h1>
+      <p class="kc-subtitle">0DTE test windows · calibrated P(target=1) + 90% CI · live TabPFN-4</p>
     </div>
     <div class="kc-brand"><span class="kc-brand-dot"></span>KRUPP CAPITAL · ADVENT OF TABPFN-4</div>
   </header>
-  <section class="kc-chart-wrap"><div id="kc-chart" class="kc-chart" role="img" aria-label="DOOR 10 · AGENT BREAKOUT CONTEXTS (OFFLINE DEMO)"></div></section>
+  <section class="kc-chart-wrap"><div id="kc-chart" class="kc-chart" role="img" aria-label="DOOR 10 · AGENT BREAKOUT CONTEXTS (LIVE)"></div></section>
   <footer class="kc-bottom">
-    <div class="kc-legend" aria-label="Series legend"><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><line x1="1" y1="5" x2="15" y2="5" stroke="#00e5ff" stroke-width="2"/></svg><span class="kc-legend-label">Calibrated probability · offline demo</span></span><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><rect x="1" y="1.5" width="14" height="7" rx="1" fill="rgba(0,229,255,0.24)" stroke="#00e5ff" stroke-width="1"/></svg><span class="kc-legend-label">90% CI band</span></span><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><line x1="1" y1="5" x2="15" y2="5" stroke="#d4af37" stroke-width="1.8" stroke-dasharray="4 3"/></svg><span class="kc-legend-label">Action threshold 0.58</span></span></div>
+    <div class="kc-legend" aria-label="Series legend"><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><line x1="1" y1="5" x2="15" y2="5" stroke="#00e5ff" stroke-width="2"/></svg><span class="kc-legend-label">Calibrated probability · live TabPFN-4</span></span><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><rect x="1" y="1.5" width="14" height="7" rx="1" fill="rgba(0,229,255,0.24)" stroke="#00e5ff" stroke-width="1"/></svg><span class="kc-legend-label">90% CI band</span></span><span class="kc-legend-item"><svg class="kc-swatch" width="16" height="10" viewBox="0 0 16 10" aria-hidden="true"><line x1="1" y1="5" x2="15" y2="5" stroke="#d4af37" stroke-width="1.8" stroke-dasharray="4 3"/></svg><span class="kc-legend-label">Action threshold 0.58</span></span></div>
     <div class="kc-footer">
-      <div class="kc-takeaway"><span class="kc-micro">Takeaway</span><p>2 of 15 0DTE windows clear the 0.58 action threshold, led by SPY 0DTE W2 at P=0.62 (offline-demo surrogate).</p></div>
+      <div class="kc-takeaway"><span class="kc-micro">Takeaway</span><p>15 of 15 0DTE windows clear the 0.58 action threshold, led by ES 0DTE W4 at P=0.69 (live TabPFN-4).</p></div>
       <div class="kc-provenance"><span class="kc-micro">Source</span><p>shared/datasets/door08_tabpfn4_thinking.parquet · 225 rows · calibrated P(target=1) · 90% CI</p></div>
     </div>
   </footer>
@@ -808,7 +808,7 @@ var Fr={},Gr={};var Wr,Hr=function(){function t(t,e,n){var i=this;this._sleepAft
 });
 </script>
 <script>(function () {
-  var payload = {"grid":{"left":44,"right":24,"top":30,"bottom":44,"containLabel":false},"tooltip":{"trigger":"axis"},"xAxis":{"type":"category","data":["SPY 0DTE W2","SPY 0DTE W1","ES 0DTE W2","SPX 0DTE W2","SPX 0DTE W1","ES 0DTE W1","SPY 0DTE W3","SPY 0DTE W5"],"axisLabel":{"interval":0,"rotate":20,"hideOverlap":false}},"yAxis":{"type":"value","min":0,"max":1,"splitNumber":5,"name":"PROBABILITY","nameGap":8,"nameTextStyle":{"align":"left"}},"series":[{"name":"90% CI band","type":"bar","stack":"ci","data":[0.415,0.406,0.361,0.354,0.343,0.322,0.271,0.264],"barWidth":22,"silent":true,"z":1,"itemStyle":{"color":"rgba(0,0,0,0)"}},{"name":"90% CI band","type":"bar","stack":"ci","data":[0.412,0.414,0.42,0.421,0.422,0.424,0.424,0.424],"barWidth":22,"silent":true,"z":1,"itemStyle":{"color":"rgba(0,229,255,0.16)"}},{"name":"Calibrated probability · offline demo","type":"line","data":[0.621,0.612,0.571,0.564,0.554,0.534,0.483,0.476],"symbol":"circle","symbolSize":7,"smooth":false,"lineStyle":{"color":"#00e5ff","width":1.8},"itemStyle":{"color":"#00e5ff"},"z":5,"markLine":{"silent":true,"symbol":"none","data":[{"yAxis":0.58,"lineStyle":{"color":"#d4af37","type":"dashed","width":1.2},"label":{"show":true,"formatter":"ACTION THRESHOLD 0.58","color":"#d4af37","fontSize":9,"fontFamily":"ui-monospace, \"SF Mono\", \"Roboto Mono\", Menlo, Consolas, monospace","position":"insideEndTop"}}]}}]};
+  var payload = {"grid":{"left":44,"right":24,"top":30,"bottom":44,"containLabel":false},"tooltip":{"trigger":"axis"},"xAxis":{"type":"category","data":["ES 0DTE W4","SPY 0DTE W4","SPX 0DTE W4","SPY 0DTE W5","SPX 0DTE W5","ES 0DTE W5","SPY 0DTE W3","ES 0DTE W3"],"axisLabel":{"interval":0,"rotate":20,"hideOverlap":false}},"yAxis":{"type":"value","min":0,"max":1,"splitNumber":5,"name":"PROBABILITY","nameGap":8,"nameTextStyle":{"align":"left"}},"series":[{"name":"90% CI band","type":"bar","stack":"ci","data":[0.498,0.491,0.485,0.441,0.439,0.427,0.422,0.419],"barWidth":22,"silent":true,"z":1,"itemStyle":{"color":"rgba(0,0,0,0)"}},{"name":"90% CI band","type":"bar","stack":"ci","data":[0.391,0.394,0.395,0.407,0.407,0.41,0.411,0.411],"barWidth":22,"silent":true,"z":1,"itemStyle":{"color":"rgba(0,229,255,0.16)"}},{"name":"Calibrated probability · live TabPFN-4","type":"line","data":[0.694,0.688,0.683,0.645,0.642,0.632,0.627,0.625],"symbol":"circle","symbolSize":7,"smooth":false,"lineStyle":{"color":"#00e5ff","width":1.8},"itemStyle":{"color":"#00e5ff"},"z":5,"markLine":{"silent":true,"symbol":"none","data":[{"yAxis":0.58,"lineStyle":{"color":"#d4af37","type":"dashed","width":1.2},"label":{"show":true,"formatter":"ACTION THRESHOLD 0.58","color":"#d4af37","fontSize":9,"fontFamily":"ui-monospace, \"SF Mono\", \"Roboto Mono\", Menlo, Consolas, monospace","position":"insideStartTop"}}]}}]};
   var option = window.KCTheme.applyToOption(payload, window.KCTheme.TOKENS);
   var el = document.getElementById('kc-chart');
   var chart = window.echarts.init(el, null, { renderer: 'canvas' });

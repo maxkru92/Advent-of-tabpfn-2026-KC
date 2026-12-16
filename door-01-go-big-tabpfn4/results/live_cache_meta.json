@@ -1,0 +1,68 @@
+{
+  "ctx_2k": {
+    "fit_seconds": 0.982,
+    "predict_seconds": 1.801,
+    "estimated_cost_credits": 12000,
+    "cache_hit": false
+  },
+  "ctx_5k": {
+    "fit_seconds": 0.958,
+    "predict_seconds": 1.842,
+    "estimated_cost_credits": 12000,
+    "cache_hit": false
+  },
+  "ctx_10k": {
+    "fit_seconds": 2.127,
+    "predict_seconds": 2.284,
+    "estimated_cost_credits": 12000,
+    "cache_hit": false
+  },
+  "ctx_25k": {
+    "fit_seconds": 2.535,
+    "predict_seconds": 2.581,
+    "estimated_cost_credits": 12000,
+    "cache_hit": false
+  },
+  "ctx_50k": {
+    "fit_seconds": 3.559,
+    "predict_seconds": 4.782,
+    "estimated_cost_credits": 15825,
+    "cache_hit": false
+  },
+  "ctx_full": {
+    "fit_seconds": 3.966,
+    "predict_seconds": 4.738,
+    "estimated_cost_credits": 24020,
+    "cache_hit": false
+  },
+  "recency_val_unweighted": {
+    "fit_seconds": 0.796,
+    "predict_seconds": 8.12,
+    "estimated_cost_credits": 23792,
+    "cache_hit": false
+  },
+  "recency_val_hl_10": {
+    "fit_seconds": 3.162,
+    "predict_seconds": 4.783,
+    "estimated_cost_credits": 23792,
+    "cache_hit": false
+  },
+  "recency_val_hl_30": {
+    "fit_seconds": 3.039,
+    "predict_seconds": 4.731,
+    "estimated_cost_credits": 23792,
+    "cache_hit": false
+  },
+  "recency_val_hl_90": {
+    "fit_seconds": 3.058,
+    "predict_seconds": 4.657,
+    "estimated_cost_credits": 23792,
+    "cache_hit": false
+  },
+  "recency_test_hl_90": {
+    "fit_seconds": 1.88,
+    "predict_seconds": 4.75,
+    "estimated_cost_credits": 24020,
+    "cache_hit": false
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "arm_runtime_ms": {
+    "leaky_naive_join": 754.322,
+    "manual_flattening_gbdt": 555.904,
+    "manual_flattening_tabpfn4": 4057.287,
+    "single_table": 587.464,
+    "tabpfn_rel": 47216.463
+  },
+  "door": "door-15-tabpfn-rel",
+  "execution_mode": "live",
+  "feature_engineering_ms": 11.263,
+  "leaky_feature_engineering_ms": 20.986,
+  "note": "Single-run wall-clock measurements; excluded from metrics.json and from determinism claims.",
+  "seed": 20261216,
+  "tabpfn_rel_live": {
+    "fit_seconds": 25.287,
+    "predict_seconds": 21.237
+  },
+  "total_runtime_ms": 53382.524
+}

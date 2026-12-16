@@ -1,40 +1,48 @@
-# Door 08 — Video Script (105 seconds)
+# Door 08 — Video Script (115 seconds)
 
 **Krupp Capital · Advent of TabPFN-4 2026**
 
 | | |
 | --- | --- |
 | **Door** | 08 — TabPFN-4 Thinking |
-| **Target length** | 105 seconds (within 60–120 s) |
+| **Target length** | 115 seconds (within 60–120 s) |
 | **Format** | Screen recording (16:9, 1080p) + voice-over |
-| **Assets** | `results/pareto_thinking_tradeoff.png`, `results/regime_thinking_delta.png`, `results/*.html`, `results/metrics.json` |
-| **Mode note** | All numbers are **offline-demo surrogates** on the official splits, not live TabPFN-4 API results. |
+| **Assets** | `results/pareto_thinking_tradeoff.png`, `results/regime_thinking_delta.png`, `results/*.html`, `results/metrics.json`, `results/timing.json` |
+| **Mode note** | All numbers are **live TabPFN-4 API results** (`model_path="v4_default"`, `meta.live_tabpfn_used=true`). Wall-clock timings come from `results/timing.json`; the offline-demo surrogate path is separate and not shown as live. |
 
 ## Scene plan
 
 | Time | Visual | Voice-over |
 | --- | --- | --- |
-| 0:00–0:10 | Title card: Door 08 — TabPFN-4 Thinking · `Krupp Capital · Advent of TabPFN-4 2026` | "Is extra thinking compute worth its latency — and when should a fast path take the routine ticks?" |
-| 0:10–0:25 | Dataset card: `door08_tabpfn4_thinking.parquet` — 4,344 rows, 9 PIT contexts, 26 features, 12 always-NaN option-surface features; split 3,042 / 654 / 648 | "Door 08 has 4,344 rows across nine market contexts with 26 point-in-time features. Twelve are always missing. Splits are 3,042 train, 654 validation, 648 test." |
-| 0:25–0:40 | Method: Thinking OFF = fast logistic surrogate; Thinking ON = HistGradientBoosting + ExtraTrees + RandomForest; gate = `0dte` uncertainty < 0.04 or effective missingness > 20% | "In this offline demo, OFF is a fast logistic model, ON is a nonlinear ensemble. The gate runs OFF first and escalates uncertain 0DTE ticks or high-missingness rows." |
-| 0:40–0:58 | `results/pareto_thinking_tradeoff.png` (KC Terminal Card): OFF 0.74 ms mean, hybrid 4.30 ms, ON 28.71 ms; BSS −0.161, −0.162, −0.050; gold 200 ms budget line | "On the official test split, Thinking ON improves Brier score from 0.316 to 0.285, and Brier Skill Score from −0.161 to −0.050 — at 39 times the mean compute of OFF." |
-| 0:58–1:15 | `results/regime_thinking_delta.png`: 0dte +0.005, short_swing −0.007, swing +0.098; call out validation: ON worse than OFF (0.258 vs 0.235) | "But the gain is not where the gate looks. Test improvement is plus 0.098 in swing, plus 0.005 in 0DTE, and minus 0.007 in short swing. Validation actually preferred OFF, 0.235 versus 0.258." |
-| 1:15–1:30 | Gate card: margin 0.04 tuned on validation, validation routed 20.8%, test routed 16.5%, capture ratio −0.5% (0.9 target missed); hybrid p99 32.71 ms, ON p99 39.33 ms, OFF p99 0.97 ms — all under 200 ms | "The validation-tuned gate routes 20.8 percent of validation and 16.5 percent of test ticks to ON, about 13 percent extra latency versus always-ON, inside the 25 percent target. But it captures none of the pooled ON test gain: the 0.9 target is not met." |
-| 1:30–1:45 | Failure-mode slide: train positive rate 0.546 → test 0.284; test swing positive rate 0.093; native NaN ablation test Brier 0.2929 vs 0.2939; side-by-side repo URL + `OK — 0 findings` | "Label drift is large: test positive rate falls from 0.546 to 0.284. All test Brier Skill Scores are negative, and native NaN handling only beats imputation by 0.0010 Brier. Honest conclusion: re-validate the gate on fresher data. Code, tests and charts are in the public repo." |
-| 1:45 | End card: `github.com/maxkru92/Advent-of-tabpfn-2026-KC` · Door 08 · `python3 shared/security_scan.py` → 0 findings | — |
+| 0:00–0:10 | Title card: Door 08 — TabPFN-4 Thinking · `Krupp Capital · Advent of TabPFN-4 2026` | "Is extra thinking compute worth its latency — and when should a fast path take the routine ticks? This time the numbers are live TabPFN-4 API results." |
+| 0:10–0:25 | Dataset card: `door08_tabpfn4_thinking.parquet` — 4,344 rows, 9 PIT contexts, 26 features, 12 always-NaN option-surface features; split 3,042 / 654 / 648 | "Door 08 has 4,344 rows across nine market contexts with 26 point-in-time features. Twelve are always missing and us10y is all-NaN in train. Splits are 3,042 train, 654 validation, 648 test." |
+| 0:25–0:40 | Method card: live hosted TabPFN-4 `v4_default`; Thinking ON pooled with `group_col=context`, `group_time_col=row_order`, `thinking_metric=log_loss`, efforts micro and mini; gate learned on validation only | "OFF is hosted TabPFN-4 v4_default. ON is pooled multi-context thinking at micro and mini effort, using context groups and row-order time hints. The gate and effort choice use validation only." |
+| 0:40–0:58 | `results/pareto_thinking_tradeoff.png` (KC Terminal Card): Thinking OFF 3.85 ms, 119.52 ms for Thinking ON (micro), BSS −0.187 vs −0.396; gold 200 ms budget line | "On the official test split, Thinking OFF reaches Brier 0.3228 and BSS minus 0.187. Thinking ON micro is worse at Brier 0.3796 and BSS minus 0.396 — at 119.5 milliseconds per tick on our wall-clock proxy." |
+| 0:58–1:15 | `results/regime_thinking_delta.png`: 0dte +0.006, short_swing +0.092, swing −0.286; call out validation: ON worse on all three horizons | "Test Brier moves plus 0.006 in 0DTE, plus 0.092 in short swing, and minus 0.286 in swing. But validation is consistent against thinking: ON is worse on all three horizons, by 0.016, 0.017 and 0.004 Brier." |
+| 1:15–1:30 | Gate card: `enabled_horizons = []`, 0% routed on validation and test, hybrid equals OFF; effort sweep micro 0.2983 vs mini 0.2985 validation Brier; medium skipped by quota cap | "So the validation-derived gate enables no horizon and routes zero percent of ticks to thinking. The hybrid is identical to Thinking OFF. Micro and mini were nearly tied on validation, and medium was skipped to respect the quota cap." |
+| 1:30–1:45 | Timing + ablation slide: fit 1.58 s OFF vs 68.46 s ON (43 times); total 2.50 s vs 77.45 s; native NaN 0.3228, Active-13 identical, median-imputed keep-empty 0.3187 test Brier; bootstrap Brier CI OFF [0.295, 0.350] vs ON [0.352, 0.408] | "Live API time tells the cost story: 68 seconds to fit thinking versus 1.6 seconds for OFF. The ablation shows Active-13 is identical to native-26, while median imputation with keep-empty is slightly better on Brier. Cluster-bootstrap intervals stay wide and confirm OFF is better on pooled test." |
+| 1:45–1:55 | Failure-mode slide: train positive rate 0.546 → test 0.284; all test BSS negative; test swing Brier 0.288 vs 0.574; repo URL + `OK — 0 findings` | "This is an honest negative result: Thinking ON did not generalize here, label drift is large, and the gate correctly refused it. Code, timing, tests and charts are in the public repo with zero security findings." |
+| 1:55 | End card: `github.com/maxkru92/Advent-of-tabpfn-2026-KC` · Door 08 · `python3 shared/security_scan.py --all` → 0 findings | — |
 
 ## On-screen rules
 
-- Show **offline-demo** on screen wherever numbers appear; never imply these are live TabPFN-4 API results.
+- Show **Live TabPFN-4 API** on screen wherever numbers appear; never imply the live numbers come from the offline surrogates.
 - Show only official `test`-split numbers for test claims and label validation numbers as validation.
-- Charts shown must be the committed KC Terminal Card PNG (`results/*.png`) or the interactive HTML (`results/*.html`) — no Matplotlib screenshots.
-- Report the negative result honestly: the hybrid gate target (90% gain capture at ~25% extra latency) is not met; latency target is met.
-- Never show credentials, raw cache paths, absolute local paths or environment files.
+- Charts shown must be the committed KC Terminal Card PNG (`results/pareto_thinking_tradeoff.png`, `results/regime_thinking_delta.png`) or their `.html` versions — no Matplotlib screenshots.
+- Report the negative result honestly: Thinking ON loses to OFF on validation for every horizon, the validation-derived gate enables no horizon (0% routed), and the old 90% gain-capture target is not met.
+- Never show credentials, `.env`, raw cache paths, absolute local paths or environment files.
 
 ## Checklist
 
-- [x] 105 seconds (within 60–120 s), 1080p, readable chart labels
+- [x] ~115 seconds (within 60–120 s), 1080p, readable chart labels
 - [x] Dataset facts match `README.md` and `shared/datasets/MANIFEST.json`
-- [x] Numbers match `src/` outputs and `results/metrics.json` (OFF 0.3157 → ON 0.2854 test Brier; BSS −0.161 → −0.050; hybrid capture −0.5%; routed 20.8% validation / 16.5% test; latencies 0.74 / 4.30 / 28.71 ms mean and 0.97 / 32.71 / 39.33 ms p99; NaN ablation 0.2929 vs 0.2939)
+- [x] Numbers match live `results/metrics.json` and `results/timing.json`:
+      test Brier OFF 0.3228 / ON 0.3796 / Hybrid 0.3228; BSS −0.187 / −0.396 / −0.187;
+      test BSS CI OFF [−0.290, −0.082]; Δ Brier OFF−ON point −0.0568, CI [−0.0936, −0.0228];
+      test Δ Brier 0dte +0.0064, short_swing +0.0921, swing −0.2863;
+      validation ON−OFF Brier +0.0158 / +0.0165 / +0.0039; enabled_horizons [];
+      efforts micro val 0.2983 / mini val 0.2985; fit 1.58 s vs 68.46 s; total 2.50 s vs 77.45 s;
+      Pareto proxy 3.85 ms vs 119.52 ms; ablation test Brier native 0.3228, Active-13 0.3228
+      (Δ 0.0000), imputed keep-empty 0.3187 (Δ −0.0041)
 - [x] Baseline, calibration metrics (Brier, BSS, log loss), per-horizon table and `results/*.png` charts shown
-- [x] `python3 shared/security_scan.py` → `OK — 0 findings` before publishing
+- [x] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing

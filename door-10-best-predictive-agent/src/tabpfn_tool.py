@@ -5,24 +5,26 @@ Dual-mode contract
 * ``offline-demo`` (default): deterministic, seeded offline surrogate built from
   scikit-learn on the official splits (fast, no API key or GPU). All outputs are
   labelled ``tabpfn4_offline_surrogate`` / ``TabPFN-4 · offline demo``.
-* ``live``: real TabPFN-4 backend via ``tabpfn`` (local) or ``tabpfn_client``
-  (remote, requires ``TABPFN_API_KEY`` in the environment). Never falls back
-  silently: missing backend or key raises :class:`LiveBackendUnavailable`.
+* ``live``: real TabPFN-4 backend via ``tabpfn-client>=0.11.2``
+  (``TabPFNClassifier(model_path="v4_default")``; credentials loaded from the
+  repo-root ``.env`` via ``python-dotenv`` with ``TABPFN_TOKEN`` or the legacy
+  ``TABPFN_API_KEY`` fallback). Never falls back silently: missing backend or
+  credential raises :class:`LiveBackendUnavailable`.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+import re
+
 import numpy as np
 import pandas as pd
-from sklearn.calibration import CalibratedClassifierCV
 from sklearn.ensemble import HistGradientBoostingClassifier
-from sklearn.frozen import FrozenEstimator
-from sklearn.impute import SimpleImputer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -43,9 +45,58 @@ READ_ONLY_DATASETS = {
 }
 TASK_SCOPE_HORIZON = "0dte"
 
+# Look-ahead / leakage columns that must never enter a model as features.
+BANNED_FEATURE_PATTERNS: Tuple[str, ...] = (
+    r"^forward",
+    r"^future",
+    r"^next",
+    r"^leak",
+    r"^target",
+    r"^label",
+    r"^split",
+    r"^ts_utc",
+    r"^row_order",
+    r"t\+1",
+)
+
+
+def banned_feature_reason(name: str) -> Optional[str]:
+    """Return a leakage reason when a requested feature column is banned."""
+    lowered = str(name).strip().lower()
+    for pattern in BANNED_FEATURE_PATTERNS:
+        if re.search(pattern, lowered):
+            return "banned_leakage_or_metadata_column"
+    return None
+
 
 class LiveBackendUnavailable(RuntimeError):
     """Raised when --live is requested without a usable TabPFN-4 backend."""
+
+
+class _SigmoidCalibrator:
+    """Platt/sigmoid calibration wrapper around a fitted base classifier."""
+
+    def __init__(self, base: Any, slope: float, intercept: float) -> None:
+        self.base = base
+        self.slope = float(slope)
+        self.intercept = float(intercept)
+
+    def predict_proba(self, X: Any) -> np.ndarray:
+        base_proba = np.asarray(self.base.predict_proba(X), dtype=float)
+        p = np.clip(base_proba[:, 1], 1e-6, 1.0 - 1e-6)
+        logits = np.log(p / (1.0 - p))
+        calibrated = 1.0 / (1.0 + np.exp(-(self.slope * logits + self.intercept)))
+        return np.column_stack([1.0 - calibrated, calibrated])
+
+
+def _fit_sigmoid_calibrator(base: Any, X_valid: Any, y_valid: np.ndarray) -> _SigmoidCalibrator:
+    """Fit Platt scaling on validation predictions (one base predict call)."""
+    base_proba = np.asarray(base.predict_proba(X_valid), dtype=float)
+    p = np.clip(base_proba[:, 1], 1e-6, 1.0 - 1e-6)
+    logits = np.log(p / (1.0 - p)).reshape(-1, 1)
+    lr = LogisticRegression(C=1e5, solver="lbfgs", max_iter=1000, random_state=SEED)
+    lr.fit(logits, np.asarray(y_valid, dtype=int))
+    return _SigmoidCalibrator(base, float(lr.coef_[0][0]), float(lr.intercept_[0]))
 
 
 def load_manifest() -> Dict[str, Any]:
@@ -162,6 +213,10 @@ def preflight_check(
 
     columns = list(feature_columns) if feature_columns is not None else [c for c in frame.columns if c not in {target_column, "split", "ts_utc", "context", "symbol", "horizon", "row_order"}]
     checks["features"] = int(len(columns))
+    banned = [c for c in columns if banned_feature_reason(c)]
+    if banned:
+        checks["banned_features"] = banned[:10]
+        errors.append("leakage_feature_banned: %s" % ", ".join(banned[:10]))
     if not columns:
         errors.append("no_features: feature_columns is empty")
     if len(columns) > int(max_features):
@@ -216,33 +271,69 @@ def preflight_check(
     return PreflightResult(ok=not errors, errors=errors, warnings=warnings, checks=checks)
 
 
+def preflight_feature_request(
+    requested_features: Sequence[str],
+    *,
+    frame: Optional[pd.DataFrame] = None,
+    max_rows: int = 500,
+    max_features: int = 64,
+) -> PreflightResult:
+    """Fail-closed preflight for a user/model request that names extra features.
+
+    Runs the same guardrail used for prediction frames so look-ahead or target
+    leakage requests are rejected before any TabPFN call.
+    """
+    if frame is None:
+        source = load_dataset("door08_tabpfn4_thinking")
+        frame = source[(source["horizon"] == TASK_SCOPE_HORIZON) & (source["split"] == "test")].reset_index(drop=True)
+    extra = [str(f) for f in requested_features if str(f) not in DOOR08_FEATURES]
+    return preflight_check(
+        frame,
+        feature_columns=list(DOOR08_FEATURES) + extra,
+        target_column="target",
+        task_type="classification",
+        max_rows=max_rows,
+        max_features=max_features,
+        require_chronology=True,
+    )
+
+
 # ---------------------------------------------------------------------------
 # TabPFN-4 adapter / tool
 # ---------------------------------------------------------------------------
 
 
-def _default_live_backend() -> Any:
-    """Create a live TabPFN-4 classifier or raise LiveBackendUnavailable."""
+def _load_live_credential() -> str:
+    """Load repo-root .env and return the hosted TabPFN credential (never log it)."""
     try:
-        from tabpfn import TabPFNClassifier  # type: ignore
+        from dotenv import load_dotenv
 
-        return TabPFNClassifier(device="cpu")
-    except Exception as local_exc:  # pragma: no cover - depends on environment
-        local_error = local_exc
+        load_dotenv(REPO_ROOT / ".env", override=False)
+    except Exception:
+        pass
+    return os.getenv("TABPFN_TOKEN") or os.getenv("TABPFN_API_KEY") or ""
+
+
+def _default_live_backend() -> Any:
+    """Create a live TabPFN-4 (v4_default) classifier or raise LiveBackendUnavailable."""
     try:
         from tabpfn_client import TabPFNClassifier as RemoteTabPFNClassifier  # type: ignore
-    except Exception:
+        from tabpfn_client import set_access_token  # type: ignore
+    except Exception as exc:
         raise LiveBackendUnavailable(
-            "Live TabPFN-4 backend unavailable: install tabpfn (local) or tabpfn_client "
-            "and set the TABPFN_API_KEY environment variable for the remote client. "
+            "Live TabPFN-4 backend unavailable: install tabpfn-client>=0.11.2 and set TABPFN_TOKEN "
+            "(or TABPFN_API_KEY) in the repo-root .env file. "
             "Use --offline-demo for the deterministic offline benchmark."
-        ) from local_error
-    if not os.environ.get("TABPFN_API_KEY"):
+        ) from exc
+    credential_value = _load_live_credential()
+    if not credential_value:
         raise LiveBackendUnavailable(
-            "Live TabPFN-4 remote backend needs the TABPFN_API_KEY environment variable; no key found. "
+            "Live TabPFN-4 backend unavailable: no credential found (set TABPFN_TOKEN or TABPFN_API_KEY in .env). "
             "Use --offline-demo for the deterministic offline benchmark."
         )
-    return RemoteTabPFNClassifier()
+    set_access_token(credential_value)
+    model_path = os.getenv("TABPFN_MODEL_PATH") or "v4_default"
+    return RemoteTabPFNClassifier(model_path=model_path, random_state=SEED)
 
 
 class TabPFN4Classifier:
@@ -265,8 +356,10 @@ class TabPFN4Classifier:
         self.display_name = "TabPFN-4 · offline demo" if mode == "offline-demo" else "TabPFN-4 · live"
         self.model: Optional[Any] = None
         self.base_model_: Optional[Any] = None
+        self._live_prediction_cache: Dict[Tuple[Any, ...], np.ndarray] = {}
         self.train_medians_: Optional[pd.Series] = None
         self.calibration_: str = "uncalibrated"
+        self.calibration_error_: Optional[str] = None
         self.n_train_: int = 0
         self.n_validation_: int = 0
 
@@ -284,19 +377,24 @@ class TabPFN4Classifier:
         if self.mode == "live":
             backend = self._live_backend_factory()
             backend.fit(X_train.to_numpy(dtype=float), y_train)
+            self.calibration_error_ = None
             self.base_model_ = backend
             self.model = backend
             self.calibration_ = "none"
             if validation is not None and len(validation) >= 20 and validation["target"].nunique() == 2:
                 try:
-                    calibrated = CalibratedClassifierCV(estimator=FrozenEstimator(backend), method="sigmoid")
-                    calibrated.fit(validation[self.feature_columns].to_numpy(dtype=float), validation["target"].astype(int).to_numpy())
-                    self.model = calibrated
+                    self.model = _fit_sigmoid_calibrator(
+                        backend,
+                        validation[self.feature_columns].to_numpy(dtype=float),
+                        validation["target"].astype(int).to_numpy(),
+                    )
                     self.calibration_ = "sigmoid_validation"
                     self.n_validation_ = int(len(validation))
-                except Exception:
+                    self.calibration_error_ = None
+                except Exception as exc:
                     self.model = backend
                     self.calibration_ = "none"
+                    self.calibration_error_ = "%s: %s" % (type(exc).__name__, str(exc)[:160])
             return self
 
         base = HistGradientBoostingClassifier(
@@ -312,17 +410,30 @@ class TabPFN4Classifier:
         self.base_model_ = base
         self.model = base
         self.calibration_ = "uncalibrated"
+        self.calibration_error_ = None
         if validation is not None and len(validation) >= 20 and validation["target"].nunique() == 2:
-            calibrated = CalibratedClassifierCV(estimator=FrozenEstimator(base), method="sigmoid")
-            calibrated.fit(validation[self.feature_columns], validation["target"].astype(int).to_numpy())
-            self.model = calibrated
-            self.calibration_ = "sigmoid_validation"
-            self.n_validation_ = int(len(validation))
+            try:
+                self.model = _fit_sigmoid_calibrator(
+                    base,
+                    validation[self.feature_columns],
+                    validation["target"].astype(int).to_numpy(),
+                )
+                self.calibration_ = "sigmoid_validation"
+                self.n_validation_ = int(len(validation))
+            except Exception as exc:
+                self.model = base
+                self.calibration_ = "uncalibrated"
+                self.calibration_error_ = "%s: %s" % (type(exc).__name__, str(exc)[:160])
         return self
 
     def _check_fitted(self) -> None:
         if self.model is None:
             raise RuntimeError("TabPFN4Classifier is not fitted; call fit() first")
+
+    def _cache_key(self, frame: pd.DataFrame, base: bool) -> Tuple[Any, ...]:
+        data = frame[self.feature_columns].reset_index(drop=True)
+        digest = hashlib.sha256(pd.util.hash_pandas_object(data, index=True).to_numpy().tobytes()).hexdigest()
+        return (int(len(data)), digest, bool(base))
 
     def predict_proba_array(self, frame: pd.DataFrame, base: bool = False) -> np.ndarray:
         self._check_fitted()
@@ -330,12 +441,19 @@ class TabPFN4Classifier:
         if missing:
             raise ValueError("Inference frame misses feature columns: %s" % ", ".join(missing[:8]))
         model = self.base_model_ if base and self.base_model_ is not None else self.model
+        cache_key: Optional[Tuple[Any, ...]] = None
         if self.mode == "live":
+            cache_key = self._cache_key(frame, base)
+            if cache_key in self._live_prediction_cache:
+                return self._live_prediction_cache[cache_key].copy()
             X = frame[self.feature_columns].to_numpy(dtype=float)
         else:
             X = frame[self.feature_columns]
         proba = np.asarray(model.predict_proba(X), dtype=float)
-        return proba[:, 1]
+        probs = proba[:, 1]
+        if cache_key is not None:
+            self._live_prediction_cache[cache_key] = probs.copy()
+        return probs
 
     def predict_proba(self, frame: pd.DataFrame) -> np.ndarray:
         return self.predict_proba_array(frame, base=False)
@@ -346,13 +464,16 @@ class TabPFN4Classifier:
         if self.train_medians_ is None:
             raise RuntimeError("Missing training medians for LOFO explanation")
         row_frame = pd.DataFrame([{feat: row[feat] for feat in self.feature_columns}])
-        prob = float(self.predict_proba(row_frame)[0])
         n_features = len(self.feature_columns)
         pert = pd.concat([row_frame] * n_features, ignore_index=True)
         for i, feat in enumerate(self.feature_columns):
             median = self.train_medians_.get(feat, 0.0)
             pert.loc[i, feat] = float(median) if pd.notna(median) else np.nan
-        pert_probs = self.predict_proba(pert)
+        # One batched call covers the original row and all LOFO perturbations
+        # (the live API charges per prediction request).
+        combined_probs = self.predict_proba(pd.concat([row_frame, pert], ignore_index=True))
+        prob = float(combined_probs[0])
+        pert_probs = combined_probs[1:]
         drivers: List[Dict[str, Any]] = []
         for i, feat in enumerate(self.feature_columns):
             raw_value = row_frame.iloc[0][feat]
@@ -397,27 +518,46 @@ class TabPFN4Classifier:
             "rationale": rationale,
         }
 
-    def global_lofo(self, frame: pd.DataFrame, max_rows: int = 120, top_k: int = 10) -> List[Dict[str, Any]]:
+    def global_lofo(
+        self,
+        frame: pd.DataFrame,
+        max_rows: int = 120,
+        top_k: int = 10,
+        base_probs: Optional[np.ndarray] = None,
+    ) -> List[Dict[str, Any]]:
         """Aggregate LOFO occlusion importance on a deterministic row sample."""
         self._check_fitted()
         if self.train_medians_ is None:
             raise RuntimeError("Missing training medians for LOFO explanation")
+        if not self.feature_columns:
+            return []
         n = len(frame)
         if n == 0:
             return []
         if n > max_rows:
             step = int(np.ceil(n / float(max_rows)))
-            sample = frame.iloc[::step].head(max_rows)
+            positions = np.arange(0, n, step)[:max_rows]
         else:
-            sample = frame
+            positions = np.arange(n)
+        sample = frame.iloc[positions].reset_index(drop=True)
         X = sample[self.feature_columns].reset_index(drop=True)
-        base_probs = self.predict_proba(X)
-        rows: List[Dict[str, Any]] = []
+        if base_probs is not None and len(base_probs) == n:
+            base_sample = np.asarray(base_probs, dtype=float)[positions]
+        else:
+            base_sample = self.predict_proba(X)
+        pert_frames: List[pd.DataFrame] = []
         for feat in self.feature_columns:
             pert = X.copy()
             median = self.train_medians_.get(feat, 0.0)
             pert[feat] = float(median) if pd.notna(median) else np.nan
-            delta = base_probs - self.predict_proba(pert)
+            pert_frames.append(pert)
+        # Single batched request across all features (cost-safe for live API).
+        batch_probs = self.predict_proba(pd.concat(pert_frames, ignore_index=True))
+        n_sample = len(X)
+        rows: List[Dict[str, Any]] = []
+        for i, feat in enumerate(self.feature_columns):
+            pert_probs = batch_probs[i * n_sample : (i + 1) * n_sample]
+            delta = base_sample - pert_probs
             mean_delta = float(np.mean(delta))
             mean_abs = float(np.mean(np.abs(delta)))
             if abs(mean_delta) < 1e-4:

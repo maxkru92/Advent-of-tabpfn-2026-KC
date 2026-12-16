@@ -1,0 +1,875 @@
+{
+  "meta": {
+    "door": "door-03-impress-grandmaster",
+    "track": "Track B \"In the Wild\" \u2014 fail-closed autofit modelling loop",
+    "execution_mode": "offline-demo",
+    "live_tabpfn_used": false,
+    "seed": 42,
+    "engine_tabpfn": "tabpfn4_offline_surrogate",
+    "engine_tabpfn_display": "TabPFN-4 \u00b7 offline demo",
+    "live_model_path": null,
+    "live_client": null,
+    "engine_baseline_logistic": "logistic_regression_baseline",
+    "engine_ensemble": "caruana_greedy_ensemble",
+    "ensemble_method": "caruana_greedy_forward_with_replacement",
+    "ensemble_iterations": 20,
+    "ensemble_selection_split": "validation",
+    "primary_dataset": "shared/datasets/door15_rel_vol_regime.parquet",
+    "supporting_dataset": "shared/datasets/door08_tabpfn4_thinking.parquet",
+    "split_policy": "official chronological 70/15/15 (train/validation/test) from shared/datasets/MANIFEST.json",
+    "split_counts": {
+      "train": 2915,
+      "validation": 625,
+      "test": 624
+    },
+    "domain_features": [
+      "slope_3m_9d",
+      "vrp_z",
+      "ts_curvature",
+      "vix_butterfly",
+      "rv_accel_4_24"
+    ],
+    "domain_stats_fit_on": "train",
+    "domain_stats": {
+      "iv_rv_ratio_mean": 126.92955338493036,
+      "iv_rv_ratio_std": 52.766195376824115,
+      "fit_rows": 2915,
+      "fit_split": "train"
+    },
+    "surrogate_params": {
+      "max_iter": 80,
+      "learning_rate": 0.05,
+      "max_leaf_nodes": 7,
+      "min_samples_leaf": 30,
+      "l2_regularization": 1.0,
+      "early_stopping": false,
+      "random_state": 42
+    },
+    "calibration_reference": "train prevalence climatology for BSS; Brier Skill Score = 1 - Brier_model / Brier_climatology",
+    "decision_rule": {
+      "deployment_gate": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+      "signal_threshold": "validation F1-maximising probability threshold on the champion round",
+      "regime_label_rule": "p >= decision_threshold -> ELEVATED VOL EXPANSION RISK"
+    },
+    "disclaimer": "Offline-demo research output on the official shared dataset split; not investment advice.",
+    "offline_demo_note": "Offline-demo results use the deterministic sklearn surrogate labelled 'TabPFN-4 \u00b7 offline demo', not the live TabPFN-4 API. Run --live with tabpfn / tabpfn-client to evaluate the real model.",
+    "output_files": {
+      "metrics": "metrics_offline_demo.json",
+      "report": "autofit_session_report_offline_demo.json",
+      "live_metrics_preserved": true
+    }
+  },
+  "data_gate": {
+    "status": "passed",
+    "policy": "fail_closed",
+    "reference": "shared/datasets/MANIFEST.json",
+    "door15": {
+      "dataset_id": "door15_rel_vol_regime",
+      "path": "shared/datasets/door15_rel_vol_regime.parquet",
+      "rows": 4164,
+      "features": 21,
+      "split_counts": {
+        "train": 2915,
+        "validation": 625,
+        "test": 624
+      },
+      "max_nan_drift": 0.0,
+      "worst_nan_drift_feature": "vix_z_120",
+      "checks": [
+        "schema_exact_columns",
+        "numeric_feature_dtypes",
+        "binary_target_no_nan",
+        "official_split_labels",
+        "pit_timestamps_monotonic_unique_chronological",
+        "nan_drift_vs_manifest"
+      ],
+      "timestamp_min": "2024-04-26T16:00:00+00:00",
+      "timestamp_max": "2026-09-18T16:00:00+00:00",
+      "monotonic_increasing": true,
+      "duplicate_timestamps": 0,
+      "as_of_bound": "2026-09-18T16:00:00+00:00"
+    },
+    "door08": {
+      "dataset_id": "door08_tabpfn4_thinking",
+      "rows": 4344,
+      "features": 26,
+      "contexts": 9,
+      "split_counts": {
+        "train": 3042,
+        "validation": 654,
+        "test": 648
+      },
+      "max_nan_drift": 0.0,
+      "native_nan_contract_features": [
+        "atm_iv",
+        "atm_spread_bps",
+        "call_wall_dist_pct",
+        "fragility",
+        "iv_minus_rv",
+        "net_charm",
+        "net_gex_norm",
+        "net_vanna",
+        "put_wall_dist_pct",
+        "skew_25d",
+        "spot_flip_dist_pct",
+        "ssvi_residual"
+      ]
+    }
+  },
+  "rounds": [
+    {
+      "round_id": "R0",
+      "name": "Naive Baseline",
+      "short_label": "R0 Naive",
+      "engine": "logistic_regression_baseline",
+      "display_name": "Logistic Regression baseline",
+      "feature_set": "raw_21",
+      "feature_count": 21,
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.719405,
+        "pr_auc": 0.432625,
+        "brier": 0.179117,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.089714,
+        "log_loss": 0.528613,
+        "ece": 0.065052
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.677994,
+        "pr_auc": 0.444364,
+        "brier": 0.16605,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.087597,
+        "log_loss": 0.508746,
+        "ece": 0.033205
+      },
+      "gate": {
+        "rule": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+        "compared_to": null,
+        "brier_delta": null,
+        "pr_auc_delta": null,
+        "passed": true,
+        "seed_champion": true,
+        "champion_after": "R0"
+      },
+      "becomes_champion": true
+    },
+    {
+      "round_id": "R1",
+      "name": "TabPFN-4 Raw Features",
+      "short_label": "R1 Raw",
+      "engine": "tabpfn4_offline_surrogate",
+      "display_name": "TabPFN-4 \u00b7 offline demo",
+      "feature_set": "raw_21_native_nan",
+      "feature_count": 21,
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.707721,
+        "pr_auc": 0.472859,
+        "brier": 0.176091,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.105093,
+        "log_loss": 0.528712,
+        "ece": 0.062374
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.665475,
+        "pr_auc": 0.417528,
+        "brier": 0.168102,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.076325,
+        "log_loss": 0.516308,
+        "ece": 0.028696
+      },
+      "gate": {
+        "rule": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+        "compared_to": "R0",
+        "brier_delta": -0.003026,
+        "pr_auc_delta": 0.040234,
+        "passed": true,
+        "seed_champion": false,
+        "champion_after": "R1"
+      },
+      "becomes_champion": true
+    },
+    {
+      "round_id": "R2",
+      "name": "Domain Feature Engineering",
+      "short_label": "R2 Domain FE",
+      "engine": "tabpfn4_offline_surrogate",
+      "display_name": "TabPFN-4 \u00b7 offline demo",
+      "feature_set": "raw_21+5_domain_imputed",
+      "feature_count": 26,
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.704432,
+        "pr_auc": 0.477816,
+        "brier": 0.175964,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.105738,
+        "log_loss": 0.528283,
+        "ece": 0.057591
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.662988,
+        "pr_auc": 0.421878,
+        "brier": 0.168709,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.072987,
+        "log_loss": 0.517496,
+        "ece": 0.037702
+      },
+      "gate": {
+        "rule": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+        "compared_to": "R1",
+        "brier_delta": -0.000127,
+        "pr_auc_delta": 0.004957,
+        "passed": true,
+        "seed_champion": false,
+        "champion_after": "R2"
+      },
+      "becomes_champion": true
+    },
+    {
+      "round_id": "R3",
+      "name": "Native-NaN Preservation",
+      "short_label": "R3 Native NaN",
+      "engine": "tabpfn4_offline_surrogate",
+      "display_name": "TabPFN-4 \u00b7 offline demo",
+      "feature_set": "raw_21+5_domain_native_nan",
+      "feature_count": 26,
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.703781,
+        "pr_auc": 0.481293,
+        "brier": 0.175894,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.106092,
+        "log_loss": 0.528294,
+        "ece": 0.051715
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.662098,
+        "pr_auc": 0.418647,
+        "brier": 0.168674,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.07318,
+        "log_loss": 0.517661,
+        "ece": 0.030143
+      },
+      "gate": {
+        "rule": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+        "compared_to": "R2",
+        "brier_delta": -7e-05,
+        "pr_auc_delta": 0.003477,
+        "passed": true,
+        "seed_champion": false,
+        "champion_after": "R3"
+      },
+      "becomes_champion": true,
+      "ablation_vs": "R2",
+      "native_nan_validation_brier_delta": -7e-05,
+      "native_nan_validation_pr_auc_delta": 0.003477
+    },
+    {
+      "round_id": "R4",
+      "name": "Caruana Greedy Ensemble",
+      "short_label": "R4 Greedy Ens",
+      "engine": "caruana_greedy_ensemble",
+      "display_name": "Caruana Greedy Forward Ensemble (20 iterations) \u00b7 TabPFN-4 \u00b7 offline demo",
+      "feature_set": "ensemble_of_validated_members",
+      "feature_count": 26,
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.715471,
+        "pr_auc": 0.478218,
+        "brier": 0.175385,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.10868,
+        "log_loss": 0.524638,
+        "ece": 0.053782
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.674264,
+        "pr_auc": 0.436572,
+        "brier": 0.166792,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.083525,
+        "log_loss": 0.512376,
+        "ece": 0.021923
+      },
+      "gate": {
+        "rule": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+        "compared_to": "R3",
+        "brier_delta": -0.000509,
+        "pr_auc_delta": -0.003075,
+        "passed": false,
+        "seed_champion": false,
+        "champion_after": "R3"
+      },
+      "becomes_champion": false,
+      "ensemble_method": "caruana_greedy_forward_with_replacement",
+      "selection_split": "validation",
+      "selection_metric": "brier",
+      "n_iterations": 20,
+      "with_replacement": true,
+      "candidate_members": [
+        "tabpfn4_raw_native",
+        "tabpfn4_domain_imputed",
+        "tabpfn4_domain_native",
+        "logistic_raw",
+        "lightgbm_domain_native",
+        "logistic_domain_imputed"
+      ],
+      "weights": {
+        "tabpfn4_raw_native": 0.2,
+        "tabpfn4_domain_imputed": 0.15,
+        "tabpfn4_domain_native": 0.4,
+        "logistic_raw": 0.0,
+        "lightgbm_domain_native": 0.0,
+        "logistic_domain_imputed": 0.25
+      },
+      "selection_counts": {
+        "tabpfn4_raw_native": 4,
+        "tabpfn4_domain_imputed": 3,
+        "tabpfn4_domain_native": 8,
+        "logistic_raw": 0,
+        "lightgbm_domain_native": 0,
+        "logistic_domain_imputed": 5
+      },
+      "member_validation_brier": {
+        "tabpfn4_raw_native": 0.176091,
+        "tabpfn4_domain_imputed": 0.175964,
+        "tabpfn4_domain_native": 0.175894,
+        "logistic_raw": 0.179117,
+        "lightgbm_domain_native": 0.183387,
+        "logistic_domain_imputed": 0.178142
+      },
+      "selection_trace": [
+        {
+          "iteration": 1,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175894
+        },
+        {
+          "iteration": 2,
+          "selected_member": "logistic_domain_imputed",
+          "running_val_brier": 0.17567
+        },
+        {
+          "iteration": 3,
+          "selected_member": "tabpfn4_raw_native",
+          "running_val_brier": 0.175432
+        },
+        {
+          "iteration": 4,
+          "selected_member": "tabpfn4_domain_imputed",
+          "running_val_brier": 0.175393
+        },
+        {
+          "iteration": 5,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175404
+        },
+        {
+          "iteration": 6,
+          "selected_member": "logistic_domain_imputed",
+          "running_val_brier": 0.175411
+        },
+        {
+          "iteration": 7,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175388
+        },
+        {
+          "iteration": 8,
+          "selected_member": "tabpfn4_raw_native",
+          "running_val_brier": 0.175387
+        },
+        {
+          "iteration": 9,
+          "selected_member": "tabpfn4_domain_imputed",
+          "running_val_brier": 0.175394
+        },
+        {
+          "iteration": 10,
+          "selected_member": "logistic_domain_imputed",
+          "running_val_brier": 0.175395
+        },
+        {
+          "iteration": 11,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175385
+        },
+        {
+          "iteration": 12,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175386
+        },
+        {
+          "iteration": 13,
+          "selected_member": "tabpfn4_raw_native",
+          "running_val_brier": 0.175389
+        },
+        {
+          "iteration": 14,
+          "selected_member": "logistic_domain_imputed",
+          "running_val_brier": 0.175388
+        },
+        {
+          "iteration": 15,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175384
+        },
+        {
+          "iteration": 16,
+          "selected_member": "tabpfn4_domain_imputed",
+          "running_val_brier": 0.175385
+        },
+        {
+          "iteration": 17,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175388
+        },
+        {
+          "iteration": 18,
+          "selected_member": "logistic_domain_imputed",
+          "running_val_brier": 0.175386
+        },
+        {
+          "iteration": 19,
+          "selected_member": "tabpfn4_raw_native",
+          "running_val_brier": 0.175384
+        },
+        {
+          "iteration": 20,
+          "selected_member": "tabpfn4_domain_native",
+          "running_val_brier": 0.175385
+        }
+      ],
+      "member_engines": {
+        "tabpfn4_raw_native": "tabpfn4_offline_surrogate (R1, raw 21 features, native NaN)",
+        "tabpfn4_domain_imputed": "tabpfn4_offline_surrogate (R2, 26 engineered features, train median imputation)",
+        "tabpfn4_domain_native": "tabpfn4_offline_surrogate (R3, 26 engineered features, native NaN)",
+        "logistic_raw": "logistic_regression_baseline (R0, raw 21 features, train median imputation)",
+        "lightgbm_domain_native": "lightgbm (26 engineered features, native NaN)",
+        "logistic_domain_imputed": "logistic_regression (26 engineered features, train median imputation)"
+      }
+    }
+  ],
+  "champion_round": "R3",
+  "champion_label": "R3 \u2014 Native-NaN Preservation",
+  "champion_validation": {
+    "n": 625,
+    "positives": 168,
+    "positive_rate": 0.2688,
+    "roc_auc": 0.703781,
+    "pr_auc": 0.481293,
+    "brier": 0.175894,
+    "brier_climatology": 0.19677,
+    "brier_skill_score": 0.106092,
+    "log_loss": 0.528294,
+    "ece": 0.051715
+  },
+  "champion_test": {
+    "n": 624,
+    "positives": 149,
+    "positive_rate": 0.238782,
+    "roc_auc": 0.662098,
+    "pr_auc": 0.418647,
+    "brier": 0.168674,
+    "brier_climatology": 0.181993,
+    "brier_skill_score": 0.07318,
+    "log_loss": 0.517661,
+    "ece": 0.030143
+  },
+  "reference_baselines": {
+    "climatology": {
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.5,
+        "pr_auc": 0.2688,
+        "brier": 0.19677,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.0,
+        "log_loss": 0.582644,
+        "ece": 0.014941
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.5,
+        "pr_auc": 0.238782,
+        "brier": 0.181993,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.0,
+        "log_loss": 0.55028,
+        "ece": 0.015077
+      }
+    }
+  },
+  "ablation_native_nan_vs_imputation": {
+    "feature_set": "raw_21 + 5 domain features",
+    "native_nan_round": "R3",
+    "median_imputation_round": "R2",
+    "native_nan": {
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.703781,
+        "pr_auc": 0.481293,
+        "brier": 0.175894,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.106092,
+        "log_loss": 0.528294,
+        "ece": 0.051715
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.662098,
+        "pr_auc": 0.418647,
+        "brier": 0.168674,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.07318,
+        "log_loss": 0.517661,
+        "ece": 0.030143
+      }
+    },
+    "median_imputation": {
+      "validation": {
+        "n": 625,
+        "positives": 168,
+        "positive_rate": 0.2688,
+        "roc_auc": 0.704432,
+        "pr_auc": 0.477816,
+        "brier": 0.175964,
+        "brier_climatology": 0.19677,
+        "brier_skill_score": 0.105738,
+        "log_loss": 0.528283,
+        "ece": 0.057591
+      },
+      "test": {
+        "n": 624,
+        "positives": 149,
+        "positive_rate": 0.238782,
+        "roc_auc": 0.662988,
+        "pr_auc": 0.421878,
+        "brier": 0.168709,
+        "brier_climatology": 0.181993,
+        "brier_skill_score": 0.072987,
+        "log_loss": 0.517496,
+        "ece": 0.037702
+      }
+    },
+    "native_nan_validation_brier_delta": -7e-05,
+    "native_nan_validation_pr_auc_delta": 0.003477,
+    "native_nan_test_brier_delta": -3.5e-05,
+    "native_nan_test_pr_auc_delta": -0.003231,
+    "native_nan_wins_validation_brier": true,
+    "native_nan_wins_validation_pr_auc": true
+  },
+  "ensemble_selection": {
+    "round": "R4",
+    "method": "caruana_greedy_forward_with_replacement",
+    "selection_split": "validation",
+    "selection_metric": "brier",
+    "n_iterations": 20,
+    "with_replacement": true,
+    "candidate_members": [
+      "tabpfn4_raw_native",
+      "tabpfn4_domain_imputed",
+      "tabpfn4_domain_native",
+      "logistic_raw",
+      "lightgbm_domain_native",
+      "logistic_domain_imputed"
+    ],
+    "weights": {
+      "tabpfn4_raw_native": 0.2,
+      "tabpfn4_domain_imputed": 0.15,
+      "tabpfn4_domain_native": 0.4,
+      "logistic_raw": 0.0,
+      "lightgbm_domain_native": 0.0,
+      "logistic_domain_imputed": 0.25
+    },
+    "selection_counts": {
+      "tabpfn4_raw_native": 4,
+      "tabpfn4_domain_imputed": 3,
+      "tabpfn4_domain_native": 8,
+      "logistic_raw": 0,
+      "lightgbm_domain_native": 0,
+      "logistic_domain_imputed": 5
+    },
+    "member_validation_brier": {
+      "tabpfn4_raw_native": 0.176091,
+      "tabpfn4_domain_imputed": 0.175964,
+      "tabpfn4_domain_native": 0.175894,
+      "logistic_raw": 0.179117,
+      "lightgbm_domain_native": 0.183387,
+      "logistic_domain_imputed": 0.178142
+    },
+    "selection_trace": [
+      {
+        "iteration": 1,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175894
+      },
+      {
+        "iteration": 2,
+        "selected_member": "logistic_domain_imputed",
+        "running_val_brier": 0.17567
+      },
+      {
+        "iteration": 3,
+        "selected_member": "tabpfn4_raw_native",
+        "running_val_brier": 0.175432
+      },
+      {
+        "iteration": 4,
+        "selected_member": "tabpfn4_domain_imputed",
+        "running_val_brier": 0.175393
+      },
+      {
+        "iteration": 5,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175404
+      },
+      {
+        "iteration": 6,
+        "selected_member": "logistic_domain_imputed",
+        "running_val_brier": 0.175411
+      },
+      {
+        "iteration": 7,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175388
+      },
+      {
+        "iteration": 8,
+        "selected_member": "tabpfn4_raw_native",
+        "running_val_brier": 0.175387
+      },
+      {
+        "iteration": 9,
+        "selected_member": "tabpfn4_domain_imputed",
+        "running_val_brier": 0.175394
+      },
+      {
+        "iteration": 10,
+        "selected_member": "logistic_domain_imputed",
+        "running_val_brier": 0.175395
+      },
+      {
+        "iteration": 11,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175385
+      },
+      {
+        "iteration": 12,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175386
+      },
+      {
+        "iteration": 13,
+        "selected_member": "tabpfn4_raw_native",
+        "running_val_brier": 0.175389
+      },
+      {
+        "iteration": 14,
+        "selected_member": "logistic_domain_imputed",
+        "running_val_brier": 0.175388
+      },
+      {
+        "iteration": 15,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175384
+      },
+      {
+        "iteration": 16,
+        "selected_member": "tabpfn4_domain_imputed",
+        "running_val_brier": 0.175385
+      },
+      {
+        "iteration": 17,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175388
+      },
+      {
+        "iteration": 18,
+        "selected_member": "logistic_domain_imputed",
+        "running_val_brier": 0.175386
+      },
+      {
+        "iteration": 19,
+        "selected_member": "tabpfn4_raw_native",
+        "running_val_brier": 0.175384
+      },
+      {
+        "iteration": 20,
+        "selected_member": "tabpfn4_domain_native",
+        "running_val_brier": 0.175385
+      }
+    ],
+    "member_engines": {
+      "tabpfn4_raw_native": "tabpfn4_offline_surrogate (R1, raw 21 features, native NaN)",
+      "tabpfn4_domain_imputed": "tabpfn4_offline_surrogate (R2, 26 engineered features, train median imputation)",
+      "tabpfn4_domain_native": "tabpfn4_offline_surrogate (R3, 26 engineered features, native NaN)",
+      "logistic_raw": "logistic_regression_baseline (R0, raw 21 features, train median imputation)",
+      "lightgbm_domain_native": "lightgbm (26 engineered features, native NaN)",
+      "logistic_domain_imputed": "logistic_regression (26 engineered features, train median imputation)"
+    }
+  },
+  "supporting_benchmarks": {
+    "door08_nan_ablation": {
+      "dataset": "shared/datasets/door08_tabpfn4_thinking.parquet",
+      "rows": 4344,
+      "features": 26,
+      "native_nan_features_fully_missing": [
+        "atm_iv",
+        "atm_spread_bps",
+        "call_wall_dist_pct",
+        "fragility",
+        "iv_minus_rv",
+        "net_charm",
+        "net_gex_norm",
+        "net_vanna",
+        "put_wall_dist_pct",
+        "skew_25d",
+        "spot_flip_dist_pct",
+        "ssvi_residual",
+        "us10y"
+      ],
+      "execution_mode": "offline-demo",
+      "metrics_engine": "tabpfn4_offline_surrogate",
+      "calibration_reference": "train prevalence climatology",
+      "native_nan": {
+        "validation": {
+          "n": 654,
+          "positives": 372,
+          "positive_rate": 0.568807,
+          "roc_auc": 0.558115,
+          "pr_auc": 0.655119,
+          "brier": 0.267236,
+          "brier_climatology": 0.2458,
+          "brier_skill_score": -0.087212,
+          "log_loss": 0.729912,
+          "ece": 0.15971
+        },
+        "test": {
+          "n": 648,
+          "positives": 184,
+          "positive_rate": 0.283951,
+          "roc_auc": 0.430648,
+          "pr_auc": 0.234912,
+          "brier": 0.288524,
+          "brier_climatology": 0.271832,
+          "brier_skill_score": -0.061404,
+          "log_loss": 0.777094,
+          "ece": 0.234779
+        }
+      },
+      "median_imputation_with_indicators": {
+        "validation": {
+          "n": 654,
+          "positives": 372,
+          "positive_rate": 0.568807,
+          "roc_auc": 0.54424,
+          "pr_auc": 0.653554,
+          "brier": 0.271625,
+          "brier_climatology": 0.2458,
+          "brier_skill_score": -0.105065,
+          "log_loss": 0.739766,
+          "ece": 0.169313
+        },
+        "test": {
+          "n": 648,
+          "positives": 184,
+          "positive_rate": 0.283951,
+          "roc_auc": 0.423497,
+          "pr_auc": 0.233204,
+          "brier": 0.291807,
+          "brier_climatology": 0.271832,
+          "brier_skill_score": -0.073481,
+          "log_loss": 0.78302,
+          "ece": 0.238186
+        }
+      },
+      "native_nan_wins_validation_brier": true,
+      "native_nan_wins_validation_pr_auc": true,
+      "interpretation": "Native NaN preservation beat median imputation + missing indicators on BOTH validation Brier and validation PR-AUC in this supporting Door 08 check."
+    }
+  },
+  "latest_signal": {
+    "as_of_utc": "2026-09-18T16:00:00+00:00",
+    "symbol": "ES",
+    "champion_round": "R3",
+    "regime_probability": 0.306368,
+    "decision_threshold": 0.2527,
+    "regime_label": "ELEVATED VOL EXPANSION RISK",
+    "drivers": [
+      {
+        "feature": "iv_rv_ratio",
+        "spearman_rho": 0.3085,
+        "latest_value": 198.79815185956656
+      },
+      {
+        "feature": "vrp_z",
+        "spearman_rho": 0.3085,
+        "latest_value": 1.3620197166271764
+      },
+      {
+        "feature": "rv_24h",
+        "spearman_rho": -0.2487,
+        "latest_value": 0.0007751581039997757
+      },
+      {
+        "feature": "vix_chg_24h",
+        "spearman_rho": 0.1916,
+        "latest_value": -0.2200002670288086
+      },
+      {
+        "feature": "rv_4h",
+        "spearman_rho": -0.1198,
+        "latest_value": 0.0008948478522268942
+      }
+    ],
+    "source": "shared/datasets/door15_rel_vol_regime.parquet"
+  },
+  "decision_rule": {
+    "deployment_gate": "deploy only if validation Brier < champion validation Brier AND validation PR-AUC > champion validation PR-AUC",
+    "signal_threshold": "validation F1-maximising probability threshold on the champion round",
+    "regime_label_rule": "p >= decision_threshold -> ELEVATED VOL EXPANSION RISK"
+  },
+  "report_source": "results/autofit_session_report_offline_demo.json"
+}
