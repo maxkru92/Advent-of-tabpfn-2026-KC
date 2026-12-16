@@ -57,7 +57,7 @@ DEFAULT_HEIGHT = 410
 DEFAULT_SCALE = 2
 
 _TOKEN_BLOCK_RX = re.compile(r"var TOKENS = Object\.freeze\(\{(?P<body>.*?)\}\)", re.DOTALL)
-_TOKEN_PAIR_RX = re.compile(r"(\w+):\s*'([^']*)'")
+_TOKEN_PAIR_RX = re.compile(r"(\w+):\s*(['\"])(.*?)\2")
 _REQUIRED_TOKENS = (
     "bg",
     "panel",
@@ -86,7 +86,7 @@ def load_kc_tokens() -> Dict[str, str]:
     block = _TOKEN_BLOCK_RX.search(source)
     if not block:
         raise RuntimeError("Could not locate TOKENS block in %s" % THEME_JS_PATH.name)
-    tokens = dict(_TOKEN_PAIR_RX.findall(block.group("body")))
+    tokens = {name: value for name, _quote, value in _TOKEN_PAIR_RX.findall(block.group("body"))}
     missing = [name for name in _REQUIRED_TOKENS if name not in tokens]
     if missing:
         raise RuntimeError("Missing KC tokens in theme JS: %s" % ", ".join(missing))
@@ -137,7 +137,12 @@ def _jsonable(value: Any) -> Any:
     return str(value)
 
 
-def _series_color(series: Dict[str, Any], tokens: Dict[str, str], index: int) -> str:
+def _series_color(
+    series: Dict[str, Any],
+    tokens: Dict[str, str],
+    index: int,
+    palette: Optional[Sequence[str]] = None,
+) -> str:
     for key in ("lineStyle", "itemStyle"):
         block = series.get(key)
         if isinstance(block, dict) and isinstance(block.get("color"), str):
@@ -153,6 +158,10 @@ def _series_color(series: Dict[str, Any], tokens: Dict[str, str], index: int) ->
         value = series.get(key)
         if isinstance(value, str):
             return value
+    if palette:
+        candidate = palette[index % len(palette)]
+        if isinstance(candidate, str):
+            return candidate
     return tokens[_PALETTE_KEYS[index % len(_PALETTE_KEYS)]]
 
 
@@ -172,79 +181,98 @@ def _legend_kind(series: Dict[str, Any]) -> str:
     return "line"
 
 
+def _required_legend_items(
+    option: Dict[str, Any],
+    tokens: Dict[str, str],
+    palette: Optional[Sequence[str]] = None,
+) -> List[Dict[str, str]]:
+    """Legend entries a chart must show: named series + labelled markLines."""
+    items: List[Dict[str, str]] = []
+    seen = set()
+    for index, series in enumerate(option.get("series") or []):
+        if not isinstance(series, dict):
+            continue
+        name = series.get("name")
+        if not name or str(name) in seen:
+            continue
+        if series.get("type") == "custom" and series.get("silent"):
+            continue
+        # Marker-only carrier series (empty data + markLine) contribute their
+        # labelled thresholds below, not a phantom series swatch.
+        marker_data = series.get("data")
+        carries_only_markline = isinstance(series.get("markLine"), dict) and (
+            marker_data is None or (isinstance(marker_data, (list, tuple, dict)) and len(marker_data) == 0)
+        )
+        if carries_only_markline:
+            continue
+        seen.add(str(name))
+        items.append(
+            {
+                "name": str(name),
+                "color": _series_color(series, tokens, index, palette),
+                "kind": _legend_kind(series),
+            }
+        )
+    # Add labelled markLine thresholds (for example SPOT / zero-gamma / regime thresholds).
+    for series in option.get("series") or []:
+        if not isinstance(series, dict):
+            continue
+        mark_line = series.get("markLine")
+        if not isinstance(mark_line, dict):
+            continue
+        for entry in mark_line.get("data") or []:
+            if not isinstance(entry, dict):
+                continue
+            label = entry.get("label") if isinstance(entry.get("label"), dict) else {}
+            text = label.get("formatter") if isinstance(label.get("formatter"), str) else ""
+            if not text or text in seen:
+                continue
+            line_style = entry.get("lineStyle") if isinstance(entry.get("lineStyle"), dict) else {}
+            color = line_style.get("color") or label.get("color") or tokens["gold"]
+            seen.add(text)
+            items.append({"name": text, "color": str(color), "kind": "dash"})
+    return items
+
+
 def _normalize_legend(
     option: Dict[str, Any],
     tokens: Dict[str, str],
     legend: Optional[Sequence[Dict[str, Any]]],
 ) -> List[Dict[str, str]]:
-    items: List[Dict[str, str]] = []
-    seen = set()
-    if legend is not None:
-        raw_items: Sequence[Any] = legend
-        explicit = True
-    else:
-        explicit = False
-        raw_items = []
-        for index, series in enumerate(option.get("series") or []):
-            if not isinstance(series, dict):
-                continue
-            name = series.get("name")
-            if not name or str(name) in seen:
-                continue
-            if series.get("type") == "custom" and series.get("silent"):
-                continue
-            # Marker-only carrier series (empty data + markLine) contribute their
-            # labelled thresholds below, not a phantom series swatch.
-            marker_data = series.get("data")
-            carries_only_markline = isinstance(series.get("markLine"), dict) and (
-                marker_data is None or (isinstance(marker_data, (list, tuple, dict)) and len(marker_data) == 0)
-            )
-            if carries_only_markline:
-                continue
-            seen.add(str(name))
-            raw_items.append(
-                {"name": str(name), "color": _series_color(series, tokens, index), "kind": _legend_kind(series)}
-            )
-        # Add labelled markLine thresholds (for example SPOT / zero-gamma / regime thresholds).
-        for series in option.get("series") or []:
-            if not isinstance(series, dict):
-                continue
-            mark_line = series.get("markLine")
-            if not isinstance(mark_line, dict):
-                continue
-            for entry in mark_line.get("data") or []:
-                if not isinstance(entry, dict):
-                    continue
-                label = entry.get("label") if isinstance(entry.get("label"), dict) else {}
-                text = label.get("formatter") if isinstance(label.get("formatter"), str) else ""
-                if not text or text in seen:
-                    continue
-                line_style = entry.get("lineStyle") if isinstance(entry.get("lineStyle"), dict) else {}
-                color = line_style.get("color") or label.get("color") or tokens["gold"]
-                seen.add(text)
-                raw_items.append({"name": text, "color": str(color), "kind": "dash"})
+    palette = option.get("color")
+    if not isinstance(palette, list) or not palette or not all(isinstance(c, str) for c in palette):
+        palette = None
+    required = _required_legend_items(option, tokens, palette)
 
-    for item in raw_items:
-        if isinstance(item, str):
-            name, color, kind = item, tokens["cyan"], "line"
-        elif isinstance(item, dict):
-            name = str(item.get("name", "")).strip()
-            color = str(item.get("color", tokens["cyan"]))
-            kind = str(item.get("kind", "line")).lower()
-        else:
-            raise TypeError("legend items must be strings or dicts, got %r" % type(item))
-        if not name:
-            raise ValueError("legend item needs a non-empty 'name'")
-        if kind not in _VALID_LEGEND_KINDS:
-            raise ValueError("legend kind must be one of %s, got %r" % (sorted(_VALID_LEGEND_KINDS), kind))
-        unique_name = name
-        suffix = 2
-        while unique_name in seen and explicit:
-            unique_name = "%s (%d)" % (name, suffix)
-            suffix += 1
-        if explicit and unique_name in {i["name"] for i in items}:
-            continue
-        items.append({"name": name, "color": color, "kind": kind})
+    if legend is None:
+        items = list(required)
+    else:
+        items = []
+        names = set()
+        for item in legend:
+            if isinstance(item, str):
+                name, color, kind = item, tokens["cyan"], "line"
+            elif isinstance(item, dict):
+                name = str(item.get("name", "")).strip()
+                color = str(item.get("color", tokens["cyan"]))
+                kind = str(item.get("kind", "line")).lower()
+            else:
+                raise TypeError("legend items must be strings or dicts, got %r" % type(item))
+            if not name:
+                raise ValueError("legend item needs a non-empty 'name'")
+            if kind not in _VALID_LEGEND_KINDS:
+                raise ValueError("legend kind must be one of %s, got %r" % (sorted(_VALID_LEGEND_KINDS), kind))
+            if name in names:
+                raise ValueError("Duplicate legend item name: %r" % name)
+            names.add(name)
+            items.append({"name": name, "color": color, "kind": kind})
+        if len(items) < len(required):
+            missing = ", ".join(req["name"] for req in required)
+            raise ValueError(
+                "Explicit legend has %d item(s) but the chart defines %d series/threshold(s) (%s). "
+                "Include a swatch for every series or omit legend= to auto-derive it."
+                % (len(items), len(required), missing)
+            )
     if not items:
         raise ValueError("No legend items found. Name at least one series or pass legend=[...].")
     return items
@@ -883,7 +911,7 @@ def build_sample_chart(
     return render_kc_chart(
         option,
         title="Door 15 · Volatility Regime Monitor",
-        subtitle="ES hourly · VIX / VIX9D / VIX3M · monthly aggregates · 2024-04 → 2026-09",
+        subtitle="ES hourly · VIX / VIX9D / VIX3M · monthly aggregates · %s → %s" % (months[0], months[-1]),
         takeaway=(
             "Monthly realized volatility tracks the VIX regime: expansion episodes cluster "
             "when the VIX bar rises above its long-run mean."

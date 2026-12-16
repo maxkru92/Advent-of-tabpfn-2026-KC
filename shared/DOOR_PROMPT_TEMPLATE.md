@@ -30,6 +30,9 @@ Kontext
   shared/datasets links and pyproject.toml name accordingly).
 - The folder already has the uniform scaffold: README.md, pyproject.toml,
   src/__init__.py, data/.gitkeep, results/.gitkeep, VIDEO_SCRIPT.md.
+- Verbindliche Shared-Dateien (relativ zum Door-Ordner):
+  ../shared/kc_echarts_renderer.py, ../shared/CHART_GUIDELINES.md,
+  ../shared/security_scan.py (vom Repo-Root: python3 shared/security_scan.py).
 
 Fachliche Aufgabe
 {{TASK_BRIEF}}

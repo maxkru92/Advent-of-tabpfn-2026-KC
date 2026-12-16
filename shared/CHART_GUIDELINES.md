@@ -102,6 +102,11 @@ Use the theme helpers instead of ad-hoc colours:
 - `KCTheme.surfaceCyanRamp()` — deep panel → cyan for surface plots.
 - `KCTheme.ivRamp()` — cyan → gold for IV surfaces and their legend swatch.
 
+Series without explicit `itemStyle`/`lineStyle` colours automatically take the
+KC series palette `cyan → green → gold → red → violet → blue → amber` (applied
+as the ECharts top-level `color`), so the canvas and the auto-derived bottom
+legend always match.
+
 Concrete series colours: `TOKENS["cyan"]`, `TOKENS["green"]`, `TOKENS["red"]`,
 `TOKENS["gold"]`, … from `shared.kc_echarts_renderer.KC_TOKENS`.
 

@@ -465,6 +465,8 @@
     if (opt.animationDuration === undefined) opt.animationDuration = 0;
     if (opt.animationDurationUpdate === undefined) opt.animationDurationUpdate = 0;
     opt.textStyle = deepMerge(base.textStyle, opt.textStyle || {});
+    // KC series palette: uncoloured series must never fall back to ECharts defaults.
+    if (opt.color === undefined) opt.color = SERIES_PALETTE.slice();
 
     // Tooltip: always KC rgba(6,12,17,0.95) by default; keep user trigger/formatter.
     var userTooltip = isPlainObject(opt.tooltip) ? opt.tooltip : {};

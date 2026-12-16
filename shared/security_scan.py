@@ -173,8 +173,16 @@ def _check_assignment(line: str, suffix: str) -> Optional[Tuple[str, str]]:
         raw_value = match.group("value").strip()
         if _is_placeholder(raw_value):
             continue
-        # A bare dotted identifier in code files is usually a variable reference.
-        if suffix in CODE_SUFFIXES and re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", raw_value):
+        # A bare identifier in code files is usually a variable reference. Shell
+        # uses plain words as literals (variable refs need `$`), so the exemption
+        # never applies there; in other code files an identifier with a long
+        # digit run looks like an opaque literal, not a variable name.
+        if (
+            suffix in CODE_SUFFIXES
+            and suffix not in (".sh", ".zsh")
+            and re.match(r"^[A-Za-z_][A-Za-z0-9_.]*$", raw_value)
+            and not re.search(r"\d{4,}", raw_value)
+        ):
             continue
         return ("secret-assignment:%s" % name, _mask(raw_value))
     return None
