@@ -367,7 +367,7 @@ Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are 
 - **Great guardrails, poor calibration on this slice.** The router and preflight are doing exactly what they were designed to do (25/25, 5/5), while the live model's probability quality fails on the 225-row, regime-shifted 0dte slice. The threshold flag is not calibrated edge; treat the output as a calibration failure / research flag.
 - **Prevalence shift and tiny windows.** Validation positive rate 0.5867 vs test 0.4578 with only 225 rows each makes Platt calibration unstable. No test rows were used for fitting or tuning. Each context window has 15 rows; 90% CIs heavily overlap the threshold.
 - **Missing features.** 12 of 26 features are all-NaN in the shared export and stay `NaN`; 49.11% of test-slice feature cells are missing, so they cannot contribute signal.
-- **Label semantics.** `target` is the MDQO binary context label `y`; "breakout probability" is the UI name for `P(target=1)`, not a tradeable breakout definition. Other horizons return `unsupported_horizon`.
+- **Label semantics.** `target` is the binary context label `y`; "breakout probability" is the UI name for `P(target=1)`, not a tradeable breakout definition. Other horizons return `unsupported_horizon`.
 - **Self-authored router suite and single-run timing.** The 25-query suite is a sanity check; keyword routing is deterministic and can fail on novel paraphrases. Benchmark runtime 4.07 s and demo CLI ~5.2 s are single measurements; no latency SLA is claimed. An early usage-read bug left `api_credits_before` null; the helper now authenticates before reading usage.
 
 **Decision rule:** reject any look-ahead/target/split request before model execution; score each 15-row `0dte` test window with mean calibrated probability and 90% CI; never act on a failed or stale guardrail; treat the 0.58 threshold flags as a calibration warning, not an action signal.
@@ -571,7 +571,7 @@ python3 shared/security_scan.py                # must print: OK — 0 findings
 
 ## Full verified results — live TabPFN-4 API reference table
 
-All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`, `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 142 tests pass. The shared API key ended the session at 657,476 of 5,000,000 credits used (including smoke tests and prototypes).
+All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`, `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 142 tests pass.
 
 | Door | Submission (live mode) | Headline official-test-split result | Artifacts |
 | :---: | --- | --- | --- |
@@ -590,6 +590,7 @@ Per-door reproduction commands are in each section above and in each `README.md`
 ```text
 Advent-of-tabpfn-2026-KC/
 ├── README.md
+├── LICENSE                      # Apache License 2.0 (code, docs and derived datasets)
 ├── .env.example                 # optional placeholders only
 ├── .gitignore                   # secrets, caches, logs, raw data (> 85 MB)
 ├── pyproject.toml               # uv / PEP 621 dependencies + root pytest config
@@ -666,10 +667,10 @@ All files use Parquet with `zstd` compression and stay well below the 60 MB per-
 
 `shared/extract_clean_datasets.py` scans neighbouring repositories **read-only**: it inventories Parquet/DuckDB/snapshot caches, reads the relevant market-data sources and never writes to them. The manifest recorded this local scan:
 
-- **MDQO_v3_Complete** — 7,955 snapshot Parquet files, 1 DuckDB store, 9 context `.npz` files and 4 compressed minute-bar files; bars and contexts used read-only for Doors 01 and 08.
-- **trading suite v12** — hourly ES/VIX/VIX9D/VIX3M CSVs used read-only for Door 15 (account and ledger tables are not touched).
-- **Data-Warehouse-KC--main** — no local Parquet/DuckDB data cache; `warehouse/oracle_schema.sql` used as a schema reference.
-- **orderflow-terminal** — read-only reference for the KC Orderflow Terminal chart design system; no Parquet/DuckDB caches used for this export.
+- **internal intraday futures & options cache** — 7,955 snapshot Parquet files, 1 DuckDB store, 9 context `.npz` files and 4 compressed minute-bar files; bars and contexts used read-only for Doors 01 and 08.
+- **internal hourly volatility & futures archive** — hourly ES/VIX/VIX9D/VIX3M series used read-only for Door 15 (account and ledger tables are not touched).
+- **internal warehouse SQL schema reference** — no local Parquet/DuckDB data cache; the internal schema contract was used as a reference only.
+- **internal ECharts terminal theme reference** — read-only reference for the KC Orderflow Terminal chart design system; no Parquet/DuckDB caches used for this export.
 
 Anonymization: only derived market features, public instrument symbols (`ES`, `SPX`, `SPY`), UTC timestamps and binary labels are exported. Account IDs, client/order IDs, hostnames, absolute local paths and credentials never enter a dataset.
 
@@ -760,6 +761,8 @@ Shared rules for every submission:
 8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–120-second scene plan and only the numbers from `results/`.
 9. **Dual-mode execution with live-committed results.** Every verified door commits genuine `--live` hosted results (`results/metrics.json` declares `meta.execution_mode = "live"` and `meta.live_tabpfn_used = true`, using `tabpfn-client >= 0.11.2` with `model_path="v4_default"` or `tabpfn-rel` in Door 15; auth via the gitignored `.env`; fails closed without package or credential; no silent fallback). The seeded `--offline-demo` path (< 15 s, sklearn surrogates on the official splits) stays runnable for credential-free checks and writes `results/metrics_offline_demo.json` when live results exist, so live artifacts are never overwritten. Offline numbers are never presented as live TabPFN-4 API results; measured wall-clock timings live outside deterministic metrics where charts depend on them (Door 08 and Door 15 `results/timing.json`).
 
+**Independent Challenge entries.** Each door folder is a separate submission for its own Challenge, with its own brief, code and results. Shared infrastructure, security gates and derived datasets are reused, but no door project is resubmitted as another Challenge entry. The repository is public and the project code is licensed under Apache-2.0 (see [License](#license)).
+
 ---
 
 ## Security & zero-leakage
@@ -785,6 +788,16 @@ The scanner never prints full secret values; findings are masked and return a no
 
 ---
 
+## License
+
+Copyright 2026 Maximilian Krupp (Research Project Label: Krupp Capital)
+
+Project code, documentation, charts and the derived datasets in this repository are licensed under the [Apache License, Version 2.0](LICENSE). The full licence text is in [`LICENSE`](LICENSE).
+
+Third-party components keep their own licences: Apache ECharts 5.6.0 is vendored in [`shared/vendor/echarts.min.js`](shared/vendor/echarts.min.js) under Apache-2.0 with its licence header retained (see [`shared/vendor/README.md`](shared/vendor/README.md)). Python dependencies are installed from their upstream packages under their respective licences.
+
+---
+
 ## Disclaimer
 
-This repository is an independent research and education project by Krupp Capital. It is not affiliated with Prior Labs (the developer of TabPFN). All datasets are derived, anonymized research samples; nothing here is investment advice or a solicitation to trade. Do not redistribute raw exchange data or third-party credentials.
+"Krupp Capital" is a personal quantitative research project label by Maximilian Krupp, not a registered investment firm or regulated financial entity. This repository is an independent research and education project. It is not affiliated with Prior Labs (the developer of TabPFN). All datasets are derived, anonymized research samples; nothing here is investment advice or a solicitation to trade. Do not redistribute raw exchange data or third-party credentials.

@@ -10,33 +10,33 @@
     "mode": "read_only",
     "repositories": [
       {
-        "repository": "Data-Warehouse-KC--main",
+        "repository": "internal warehouse SQL schema reference",
         "present": true,
         "parquet_files": 0,
         "duckdb_files": 0,
-        "schema_reference": "warehouse/oracle_schema.sql",
+        "schema_reference": "internal warehouse schema contract (read-only reference)",
         "used_for_export": false,
         "note": "Schema contract reviewed; no local parquet/duckdb data cache found in scanned folders."
       },
       {
-        "repository": "MDQO_v3_Complete",
+        "repository": "internal intraday futures & options cache",
         "present": true,
         "parquet_files": 7955,
         "duckdb_files": 1,
         "npz_contexts": 9,
         "compressed_bars": 4,
         "used_for_export": true,
-        "note": "Snapshot parquet files (payload JSON) inventoried; bars_*.jsonl.gz and context_*.npz used read-only for Doors 01 and 08."
+        "note": "Snapshot parquet files (payload JSON) inventoried; compressed minute-bar and context files used read-only for Doors 01 and 08."
       },
       {
-        "repository": "trading suite v12",
+        "repository": "internal hourly volatility & futures archive",
         "present": true,
         "gex_csv_files": 10,
         "used_for_export": true,
         "note": "Hourly ES/VIX/VIX9D/VIX3M CSVs used read-only for Door 15; account/ledger files are not touched."
       },
       {
-        "repository": "orderflow-terminal",
+        "repository": "internal ECharts terminal theme reference",
         "present": true,
         "parquet_files": 0,
         "duckdb_files": 0,
@@ -127,20 +127,20 @@
         "read_only_sources": true,
         "sources": [
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/bars_ES.jsonl.gz",
+            "repository": "internal intraday futures & options cache",
+            "path": "minute-bar series (ES)",
             "rows_read": 386817,
             "detail": "ES 1-minute bars, RTH filter 570-959 ET minutes"
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/bars_VIX.jsonl.gz",
+            "repository": "internal intraday futures & options cache",
+            "path": "minute-bar series (VIX close)",
             "rows_read": 181075,
             "detail": "VIX close aligned backward via as-of join (max staleness 30 min)"
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/bars_SPX.jsonl.gz",
+            "repository": "internal intraday futures & options cache",
+            "path": "minute-bar series (SPX cash close)",
             "rows_read": 107276,
             "detail": "SPX cash close aligned backward via as-of join (max staleness 5 min) for basis feature"
           }
@@ -227,7 +227,7 @@
         "name": "target",
         "type": "binary",
         "positive_rate": 0.510129,
-        "definition": "target = binary context label y from the MDQO pfn_context export (positive rate approx. 0.51 across the nine contexts)."
+        "definition": "target = binary context label y from the internal PIT context export (positive rate approx. 0.51 across the nine contexts)."
       },
       "split": {
         "policy": "Chronological 70/15/15 split on row order within each context (rows follow source time order; context first/last dates 2025-12-08 to 2026-12-04 per source manifest).",
@@ -271,62 +271,62 @@
         "read_only_sources": true,
         "sources": [
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_ES_0dte.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (ES_0dte)",
             "rows_read": 500,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_ES_swing.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (ES_swing)",
             "rows_read": 458,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_ES_swing_short.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (ES_swing_short)",
             "rows_read": 490,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPX_0dte.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPX_0dte)",
             "rows_read": 500,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPX_swing.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPX_swing)",
             "rows_read": 458,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPX_swing_short.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPX_swing_short)",
             "rows_read": 490,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPY_0dte.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPY_0dte)",
             "rows_read": 500,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPY_swing.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPY_swing)",
             "rows_read": 458,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/context_SPY_swing_short.npz",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature matrix (SPY_swing_short)",
             "rows_read": 490,
             "features": 26
           },
           {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/manifest.json",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature manifest (feature order and PIT contract)",
             "detail": "Feature order, context list and PIT-only missingness contract"
           }
         ],
@@ -452,26 +452,26 @@
         "read_only_sources": true,
         "sources": [
           {
-            "repository": "trading suite v12",
-            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-es_future.csv",
+            "repository": "internal hourly volatility & futures archive",
+            "path": "hourly ES futures OHLCV series",
             "rows_read": 13730,
             "detail": "Hourly ES futures OHLCV"
           },
           {
-            "repository": "trading suite v12",
-            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix.csv",
+            "repository": "internal hourly volatility & futures archive",
+            "path": "hourly VIX close series",
             "rows_read": 9961,
             "detail": "Hourly VIX close, joined as-of backward (max staleness 90 min)"
           },
           {
-            "repository": "trading suite v12",
-            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix9d.csv",
+            "repository": "internal hourly volatility & futures archive",
+            "path": "hourly VIX9D close series",
             "rows_read": 4889,
             "detail": "Hourly VIX9D close, joined as-of backward (max staleness 90 min)"
           },
           {
-            "repository": "trading suite v12",
-            "path": "trading suite v12/Kilo Code V12-13.09.2026- KRUPP CAPITAL QUANTITATIVE TRADING SUITE/data/gex/hourly-vix3m.csv",
+            "repository": "internal hourly volatility & futures archive",
+            "path": "hourly VIX3M close series",
             "rows_read": 4889,
             "detail": "Hourly VIX3M close, joined as-of backward (max staleness 90 min)"
           }

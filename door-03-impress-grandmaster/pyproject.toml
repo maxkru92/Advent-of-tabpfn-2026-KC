@@ -2,6 +2,7 @@
 name = "door-03-impress-grandmaster"
 version = "0.1.0"
 description = "Advent of TabPFN-4 2026 — Door 03: Impress the Grandmaster"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

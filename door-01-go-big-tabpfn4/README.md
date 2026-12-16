@@ -60,7 +60,7 @@ checksums are documented in [`shared/datasets/MANIFEST.json`](../shared/datasets
   Live probabilities and per-call timing are cached in
   `results/live_cache.npz` / `results/live_cache_meta.json`, so a rerun from the
   committed cache makes **0 new API calls** (delete the two cache files to
-  force a fresh paid run). This live run used **11 calls, 207,033 estimated
+  force a fresh live API run). This live run used **11 calls, 207,033 estimated
   credits** (cap 250,000) and took **77.3 s** including local baselines and
   post-processing.
 - **`--offline-demo` (default CLI mode, seeded, ~7–8 s; committed results use `--live`):** CPU-only benchmark on the
@@ -301,7 +301,7 @@ ECE 0.45).
 - **Live API dependency & quota:** `--live` needs `tabpfn-client>=0.11.2`
   (Python >= 3.10) and a hosted credential; this run used 207,033 estimated
   credits across 11 calls. Committed predictions are cached in
-  `results/live_cache.npz`; delete cache files to force a fresh paid run.
+  `results/live_cache.npz`; delete cache files to force a fresh live API run.
 - **Offline surrogate is not live TabPFN-4:** `results/metrics_offline_demo.json`
   is retained only for mode checking and must not be quoted as live numbers.
 - **No test-set tuning:** hyperparameters fixed; validation used only for

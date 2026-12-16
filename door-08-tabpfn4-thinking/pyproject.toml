@@ -2,6 +2,7 @@
 name = "door-08-tabpfn4-thinking"
 version = "0.2.0"
 description = "Advent of TabPFN-4 2026 — Door 08: TabPFN-4 Thinking (live API + offline demo)"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

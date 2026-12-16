@@ -2,6 +2,7 @@
 name = "door-15-tabpfn-rel"
 version = "0.1.0"
 description = "Advent of TabPFN-4 2026 — Door 15: TabPFN REL (relational volatility-regime benchmark)"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

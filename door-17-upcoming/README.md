@@ -34,10 +34,9 @@ _Placeholder: evaluation protocol, naive baselines, calibration metric and any d
 Run from the repository root:
 
 ```bash
-python3 -m venv .venv && source .venv/bin/activate   # Python >= 3.9
-pip install -r requirements.txt                       # numpy, pandas, pyarrow, playwright
+python3 -m venv .venv && source .venv/bin/activate   # Python >= 3.10
+pip install -r requirements.txt                       # includes tabpfn-client>=0.11.2 (hosted TabPFN-4), pandas, pyarrow, playwright
 pip install playwright && playwright install chromium # optional: only for PNG chart export (Google Chrome is auto-detected)
-pip install tabpfn                                    # official TabPFN-4 instructions, if model inference is needed
 ```
 
 Rebuild shared assets (already committed; only needed after changes):

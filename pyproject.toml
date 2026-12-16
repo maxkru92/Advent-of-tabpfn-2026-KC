@@ -2,6 +2,7 @@
 name = "advent-of-tabpfn-2026-kc"
 version = "0.1.0"
 description = "Advent of TabPFN-4 — Krupp Capital Quantitative Research"
+license = { text = "Apache-2.0" }
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [

@@ -2,6 +2,7 @@
 name = "door-10-best-predictive-agent"
 version = "0.1.0"
 description = "Advent of TabPFN-4 2026 — Door 10: Best Predictive Agent"
+license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",

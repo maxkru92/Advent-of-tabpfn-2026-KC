@@ -2,7 +2,8 @@
 name = "door-17-upcoming"
 version = "0.1.0"
 description = "Advent of TabPFN-4 2026 — Door 17 (upcoming, opens 2026-12-17)"
-requires-python = ">=3.9"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.1",

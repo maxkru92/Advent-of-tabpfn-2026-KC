@@ -301,13 +301,13 @@ def _scan_local_caches(
     warehouse_dir = workspace_root / "Data-Warehouse-KC--main"
     repositories.append(
         {
-            "repository": "Data-Warehouse-KC--main",
+            "repository": "internal warehouse SQL schema reference",
             "present": warehouse_dir.is_dir(),
             "parquet_files": _count_files(warehouse_dir / "warehouse", [".parquet"])
             + _count_files(warehouse_dir / "historic", [".parquet"]),
             "duckdb_files": _count_files(warehouse_dir / "warehouse", [".duckdb"])
             + _count_files(warehouse_dir / "historic", [".duckdb"]),
-            "schema_reference": "warehouse/oracle_schema.sql"
+            "schema_reference": "internal warehouse schema contract (read-only reference)"
             if (warehouse_dir / "warehouse" / "oracle_schema.sql").is_file()
             else None,
             "used_for_export": False,
@@ -320,23 +320,23 @@ def _scan_local_caches(
         pfn_dir = mdqo_dir / "data" / "pfn_context"
         repositories.append(
             {
-                "repository": "MDQO_v3_Complete",
+                "repository": "internal intraday futures & options cache",
                 "present": True,
                 "parquet_files": _count_files(snapshots_dir / "parquet", [".parquet"], cap=12000),
                 "duckdb_files": _count_files(snapshots_dir, [".duckdb"]),
                 "npz_contexts": _count_files(pfn_dir, [".npz"]),
                 "compressed_bars": _count_files(pfn_dir, [".jsonl.gz"]),
                 "used_for_export": True,
-                "note": "Snapshot parquet files (payload JSON) inventoried; bars_*.jsonl.gz and context_*.npz used read-only for Doors 01 and 08.",
+                "note": "Snapshot parquet files (payload JSON) inventoried; compressed minute-bar and context files used read-only for Doors 01 and 08.",
             }
         )
     else:
-        repositories.append({"repository": "MDQO_v3_Complete", "present": False, "used_for_export": False})
+        repositories.append({"repository": "internal intraday futures & options cache", "present": False, "used_for_export": False})
 
     if gex_dir is not None:
         repositories.append(
             {
-                "repository": "trading suite v12",
+                "repository": "internal hourly volatility & futures archive",
                 "present": True,
                 "gex_csv_files": _count_files(gex_dir, [".csv"], cap=100),
                 "used_for_export": True,
@@ -344,14 +344,14 @@ def _scan_local_caches(
             }
         )
     else:
-        repositories.append({"repository": "trading suite v12", "present": False, "used_for_export": False})
+        repositories.append({"repository": "internal hourly volatility & futures archive", "present": False, "used_for_export": False})
 
     orderflow_dir = workspace_root / "kruppcapital-reverse-engineering-workspace" / "work" / "orderflow-terminal"
     orderflow_parquet = _count_files(orderflow_dir, [".parquet"], cap=200) if orderflow_dir.is_dir() else 0
     orderflow_duckdb = _count_files(orderflow_dir, [".duckdb"], cap=200) if orderflow_dir.is_dir() else 0
     repositories.append(
         {
-            "repository": "orderflow-terminal",
+            "repository": "internal ECharts terminal theme reference",
             "present": orderflow_dir.is_dir(),
             "parquet_files": orderflow_parquet,
             "duckdb_files": orderflow_duckdb,
@@ -879,20 +879,20 @@ def _build_door01_provenance(
     return _provenance_local(
         [
             {
-                "repository": "MDQO_v3_Complete",
-                "path": "data/pfn_context/bars_ES.jsonl.gz",
+                "repository": "internal intraday futures & options cache",
+                "path": "minute-bar series (ES)",
                 "rows_read": int(rows_es),
                 "detail": "ES 1-minute bars, RTH filter 570-959 ET minutes",
             },
             {
-                "repository": "MDQO_v3_Complete",
-                "path": "data/pfn_context/bars_VIX.jsonl.gz",
+                "repository": "internal intraday futures & options cache",
+                "path": "minute-bar series (VIX close)",
                 "rows_read": int(rows_vix),
                 "detail": "VIX close aligned backward via as-of join (max staleness 30 min)",
             },
             {
-                "repository": "MDQO_v3_Complete",
-                "path": "data/pfn_context/bars_SPX.jsonl.gz",
+                "repository": "internal intraday futures & options cache",
+                "path": "minute-bar series (SPX cash close)",
                 "rows_read": int(rows_spx),
                 "detail": "SPX cash close aligned backward via as-of join (max staleness 5 min) for basis feature",
             },
@@ -921,16 +921,16 @@ def _build_door08_provenance(
             rows, features = counts[context_id]
             sources.append(
                 {
-                    "repository": "MDQO_v3_Complete",
-                    "path": "data/pfn_context/context_%s.npz" % context_id,
+                    "repository": "internal intraday futures & options cache",
+                    "path": "context feature matrix (%s)" % context_id,
                     "rows_read": int(rows),
                     "features": int(features),
                 }
             )
     sources.append(
         {
-            "repository": "MDQO_v3_Complete",
-            "path": "data/pfn_context/manifest.json",
+            "repository": "internal intraday futures & options cache",
+            "path": "context feature manifest (feature order and PIT contract)",
             "detail": "Feature order, context list and PIT-only missingness contract",
         }
     )
@@ -942,7 +942,6 @@ def _build_door08_provenance(
 
 def _build_door15_provenance(
     use_cache: bool,
-    gex_rel: str = "",
     row_counts: Optional[Dict[str, int]] = None,
 ) -> Dict[str, Any]:
     if not use_cache:
@@ -959,26 +958,26 @@ def _build_door15_provenance(
     return _provenance_local(
         [
             {
-                "repository": "trading suite v12",
-                "path": gex_rel + "/hourly-es_future.csv",
+                "repository": "internal hourly volatility & futures archive",
+                "path": "hourly ES futures OHLCV series",
                 "rows_read": int(counts.get("es", 0)),
                 "detail": "Hourly ES futures OHLCV",
             },
             {
-                "repository": "trading suite v12",
-                "path": gex_rel + "/hourly-vix.csv",
+                "repository": "internal hourly volatility & futures archive",
+                "path": "hourly VIX close series",
                 "rows_read": int(counts.get("vix", 0)),
                 "detail": "Hourly VIX close, joined as-of backward (max staleness 90 min)",
             },
             {
-                "repository": "trading suite v12",
-                "path": gex_rel + "/hourly-vix9d.csv",
+                "repository": "internal hourly volatility & futures archive",
+                "path": "hourly VIX9D close series",
                 "rows_read": int(counts.get("vix9d", 0)),
                 "detail": "Hourly VIX9D close, joined as-of backward (max staleness 90 min)",
             },
             {
-                "repository": "trading suite v12",
-                "path": gex_rel + "/hourly-vix3m.csv",
+                "repository": "internal hourly volatility & futures archive",
+                "path": "hourly VIX3M close series",
                 "rows_read": int(counts.get("vix3m", 0)),
                 "detail": "Hourly VIX3M close, joined as-of backward (max staleness 90 min)",
             },
@@ -1020,7 +1019,7 @@ def export_all(
         bars_es, bars_vix, bars_spx = _make_fallback_door01_bars(SEED + 1)
         frame = _build_door01_frame(bars_es, bars_vix, bars_spx)
         provenance = _build_door01_provenance(False)
-        notes = "Deterministic synthetic fallback (real MDQO bars cache not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
+        notes = "Deterministic synthetic fallback (real internal intraday cache not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
     path01 = out_dir / "door01_go_big.parquet"
     _write_parquet(frame, path01, "door01_go_big")
     datasets.append(
@@ -1067,7 +1066,7 @@ def export_all(
         arrays = _make_fallback_door08_arrays(SEED + 2)
         frame08 = _build_door08_frame(arrays, DOOR08_FEATURES)
         provenance08 = _build_door08_provenance(False)
-        notes08 = "Deterministic synthetic fallback (real MDQO pfn_context cache not found or --force-fallback was set). Same schema and missingness contract as the local-cache export."
+        notes08 = "Deterministic synthetic fallback (real internal PIT context cache not found or --force-fallback was set). Same schema and missingness contract as the local-cache export."
     path08 = out_dir / "door08_tabpfn4_thinking.parquet"
     _write_parquet(frame08, path08, "door08_tabpfn4_thinking")
     datasets.append(
@@ -1078,7 +1077,7 @@ def export_all(
             frame=frame08,
             features=DOOR08_FEATURES,
             meta_columns=["context", "symbol", "horizon", "row_order"],
-            target_definition="target = binary context label y from the MDQO pfn_context export (positive rate approx. 0.51 across the nine contexts).",
+            target_definition="target = binary context label y from the internal PIT context export (positive rate approx. 0.51 across the nine contexts).",
             provenance=provenance08,
             split_policy="Chronological 70/15/15 split on row order within each context (rows follow source time order; context first/last dates 2025-12-08 to 2026-12-04 per source manifest).",
             notes=notes08,
@@ -1096,15 +1095,14 @@ def export_all(
         vix9d = _load_hourly_csv(gex_dir / "hourly-vix9d.csv")
         vix3m = _load_hourly_csv(gex_dir / "hourly-vix3m.csv")
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
-        gex_rel = gex_dir.relative_to(workspace_root).as_posix()
         door15_counts = {"es": len(es), "vix": len(vix), "vix9d": len(vix9d), "vix3m": len(vix3m)}
-        provenance15 = _build_door15_provenance(True, gex_rel, door15_counts)
+        provenance15 = _build_door15_provenance(True, door15_counts)
         notes15 = "Real local cache export. Only market OHLCV/volatility CSVs are read; account/ledger tables are not used."
     else:
         es, vix, vix9d, vix3m = _make_fallback_door15_sources(SEED + 3)
         frame15 = _build_door15_frame(es, vix, vix9d, vix3m)
         provenance15 = _build_door15_provenance(False)
-        notes15 = "Deterministic synthetic fallback (real trading-suite-v12 GEX CSVs not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
+        notes15 = "Deterministic synthetic fallback (real internal hourly volatility archive CSVs not found or --force-fallback was set). Same schema and feature pipeline as the local-cache export."
     path15 = out_dir / "door15_rel_vol_regime.parquet"
     _write_parquet(frame15, path15, "door15_rel_vol_regime")
     datasets.append(
