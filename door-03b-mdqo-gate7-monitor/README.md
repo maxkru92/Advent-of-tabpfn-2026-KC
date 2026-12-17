@@ -23,6 +23,13 @@ computes live TabPFN-4 (`v4_default`) probabilities and normalized binary entrop
 control modes on the official chronological test split (one fit on train, then a
 sequential state-machine pass over the test bars; no rolling refits).
 
+**Track B / Autofit interface:** this is the allowed own TabPFN-4 pipeline
+(Autofit is recommended by the Door 03 brief, not required). The workflow is
+CLI-triggered with `src/run_desk_monitor.py --live` and
+`src/plot_mdqo_gate7.py`; no Claude Code session or manual IDE step is needed.
+The auditable run report is `results/metrics.json` together with
+`results/live_cache.npz` and `results/timing.json`.
+
 **Execution mode honesty:** the committed numbers below are **live TabPFN-4
 results** produced by the hosted `tabpfn-client` API (`tabpfn-client 0.11.6`,
 `model_path="v4_default"`, `random_state=42`) on the official splits
@@ -407,6 +414,7 @@ door-03b-mdqo-gate7-monitor/
 - [x] Chart 1 rendered with `render_kc_chart(...)` → `gate7_veto_and_uncertainty.png` (1400×820) + `.html`, title 43 / subtitle 72 chars
 - [x] Chart 2 rendered with `render_kc_chart(...)` → `regime_state_size_cap.png` (1400×820) + `.html`, title 41 / subtitle 79 chars
 - [x] `pytest` 45 passed; `python3 shared/security_scan.py --all` prints `OK — 0 findings`
+- [x] Track B CLI workflow documented (own TabPFN-4 pipeline; no Claude Code or manual IDE step required)
 - [x] `VIDEO_SCRIPT.md` finalized with exact live numbers from `results/metrics.json`
 - [x] Zero-touch guardrail respected: existing doors unchanged; no broker code, no credentials, no internal IPs or local paths copied
 
