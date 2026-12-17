@@ -4,10 +4,10 @@
     "live_tabpfn_used": true
   },
   "mode_timings_ms": {
-    "Unfiltered Raw Signals (No Gate 7)": 2.215,
+    "Unfiltered Raw Signals (No Gate 7)": 0.276,
     "Point-Estimate Filter Only (P >= 0.58, no U)": 0.321,
-    "GBDT Meta-Labeling Gate (HistGradientBoosting)": 1.886,
-    "MDQO Gate-7 TabPFN-4 Live (P >= 0.58 & U <= 0.25 + P1..P6)": 1.924
+    "GBDT Meta-Labeling Gate (HistGradientBoosting)": 1.797,
+    "MDQO Gate-7 TabPFN-4 Live (P >= 0.58 & U <= 0.25 + P1..P6)": 0.496
   },
-  "total_mode_timing_ms": 6.346
+  "total_mode_timing_ms": 2.89
 }

@@ -53,7 +53,8 @@
         "macro_u_on": 0.35,
         "macro_u_off": 0.3,
         "p_flip_deadband": 0.02
-      }
+      },
+      "simulation_note": "P1 hard_lock is false in the live simulation: the data gate passed and the shared dataset has no drawdown-breach or singularity-lock feed."
     },
     "decision_rule": {
       "effective_cap": "min(regime_size_cap, gate7_size_cap); 0 on any Gate-7 veto",
@@ -167,13 +168,6 @@
         "log_loss": 0.512965,
         "ece": 0.038938
       },
-      "brier": 0.16793,
-      "brier_skill_score": 0.077272,
-      "roc_auc": 0.677287,
-      "pr_auc": 0.419548,
-      "log_loss": 0.512965,
-      "ece": 0.038938,
-      "timing_ms": 2.214667,
       "gate7_distribution": {
         "PASS": 624,
         "VETO": 0,
@@ -221,13 +215,6 @@
         "log_loss": 0.445991,
         "ece": 0.194865
       },
-      "brier": 0.135131,
-      "brier_skill_score": 0.727113,
-      "roc_auc": 0.677287,
-      "pr_auc": 0.419548,
-      "log_loss": 0.445991,
-      "ece": 0.194865,
-      "timing_ms": 0.320958,
       "gate7_distribution": {
         "PASS": 8,
         "VETO": 616,
@@ -275,13 +262,6 @@
         "log_loss": 0.639567,
         "ece": 0.141114
       },
-      "brier": 0.226209,
-      "brier_skill_score": 0.406138,
-      "roc_auc": 0.640537,
-      "pr_auc": 0.39312,
-      "log_loss": 0.639567,
-      "ece": 0.141114,
-      "timing_ms": 1.886375,
       "gate7_distribution": {
         "PASS": 28,
         "VETO": 596,
@@ -318,13 +298,6 @@
         "ece": 0.038938
       },
       "selected": null,
-      "brier": null,
-      "brier_skill_score": null,
-      "roc_auc": 0.677287,
-      "pr_auc": 0.419548,
-      "log_loss": null,
-      "ece": null,
-      "timing_ms": 1.924416,
       "gate7_distribution": {
         "PASS": 0,
         "VETO": 624,

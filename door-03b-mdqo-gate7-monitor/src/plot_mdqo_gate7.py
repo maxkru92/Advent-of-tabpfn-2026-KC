@@ -104,8 +104,7 @@ def _resolve_cache_path(metrics_path: Optional[Path], metrics: Dict[str, Any], c
             return candidate
     if metrics.get("meta", {}).get("live_tabpfn_used", False):
         return DEFAULT_CACHE
-    offline = DOOR_DIR / "results" / "live_cache_offline_demo.npz"
-    return offline if offline.exists() else DEFAULT_CACHE
+    return DOOR_DIR / "results" / "live_cache_offline_demo.npz"
 
 
 def build_chart1_option(metrics: Dict[str, Any]) -> Tuple[Dict[str, Any], Dict[str, str], List[Dict[str, str]]]:
@@ -237,35 +236,23 @@ def _load_chart2_series(
     metrics: Dict[str, Any], cache_path: Optional[Path]
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, List[str], List[str]]:
     path = _resolve_cache_path(None, metrics, cache_path)
-    n_fallback = int(metrics.get("meta", {}).get("test_rows", 624)) or 624
-    if path.exists():
-        try:
-            cache = np.load(path, allow_pickle=False)
-            probas = np.asarray(cache["mdqo_p_win"], dtype=float)
-            entropy = np.asarray(cache["mdqo_entropy"], dtype=float)
-            caps = np.asarray(cache["mdqo_size_cap"], dtype=float)
-            regime_caps = (
-                np.asarray(cache["mdqo_gate7_regime_caps"], dtype=float)
-                if "mdqo_gate7_regime_caps" in cache
-                else np.zeros_like(probas)
-            )
-            states = [str(s) for s in cache["mdqo_regime_states"].astype(str).tolist()]
-            timestamps = [str(t) for t in cache["test_timestamps"].astype(str).tolist()]
-            if len(probas) and len(probas) == len(entropy) == len(caps) == len(states):
-                if len(timestamps) != len(probas):
-                    timestamps = [str(i) for i in range(len(probas))]
-                if len(regime_caps) != len(probas):
-                    regime_caps = np.zeros_like(probas)
-                return probas, entropy, regime_caps, caps, states, timestamps
-        except Exception:
-            pass
-    # Deterministic fallback for isolated chart tests only.
-    probas = np.linspace(0.22, 0.72, n_fallback)
-    entropy = np.asarray([-p * math.log2(p) - (1 - p) * math.log2(1 - p) for p in probas])
-    regime_caps = np.ones(n_fallback)
-    caps = np.zeros(n_fallback)
-    states = ["P1_REGIME_LOCKED"] * n_fallback
-    timestamps = ["2026-01-01"] * n_fallback
+    if not path.exists():
+        raise FileNotFoundError(
+            "Chart 2 requires the flat telemetry cache %s (run run_desk_monitor.py first)" % path
+        )
+    try:
+        with np.load(path, allow_pickle=False) as cache:
+            probas = np.asarray(cache["mdqo_gate7_probas"], dtype=float)
+            entropy = np.asarray(cache["mdqo_gate7_entropy"], dtype=float)
+            regime_caps = np.asarray(cache["mdqo_gate7_regime_caps"], dtype=float)
+            caps = np.asarray(cache["mdqo_gate7_size_caps"], dtype=float)
+            states = [str(s) for s in cache["mdqo_gate7_regime_states"].astype(str).tolist()]
+            timestamps = [str(t) for t in cache["mdqo_gate7_timestamps"].astype(str).tolist()]
+    except Exception as exc:
+        raise ValueError("Chart 2 telemetry cache is unreadable or incomplete: %s" % exc) from exc
+    lengths = {len(probas), len(entropy), len(regime_caps), len(caps), len(states), len(timestamps)}
+    if len(probas) == 0 or len(lengths) != 1:
+        raise ValueError("Chart 2 telemetry cache has inconsistent or empty array lengths")
     return probas, entropy, regime_caps, caps, states, timestamps
 
 
@@ -490,14 +477,16 @@ def build_chart2_option(
     return option, copy, legend
 
 
-def render_chart1(
-    metrics_path: Path,
+def _render_card(
+    metrics: Dict[str, Any],
+    option: Dict[str, Any],
+    copy: Dict[str, str],
+    legend: List[Dict[str, str]],
     out_png: Path,
     out_html: Path,
-    quiet: bool = False,
+    label: str,
+    quiet: bool,
 ) -> Dict[str, Any]:
-    metrics = json.loads(Path(metrics_path).read_text(encoding="utf-8"))
-    option, copy, legend = build_chart1_option(metrics)
     _validate_copy(copy)
     result = render_kc_chart(
         option,
@@ -512,8 +501,19 @@ def render_chart1(
         legend=legend,
     )
     if not quiet:
-        print("[plot_mdqo_gate7] Chart 1 wrote %s (%s) and %s" % (result["png_path"], result["png_size"], result["html_path"]))
+        print("[plot_mdqo_gate7] %s wrote %s (%s) and %s" % (label, result["png_path"], result["png_size"], result["html_path"]))
     return result
+
+
+def render_chart1(
+    metrics_path: Path,
+    out_png: Path,
+    out_html: Path,
+    quiet: bool = False,
+) -> Dict[str, Any]:
+    metrics = json.loads(Path(metrics_path).read_text(encoding="utf-8"))
+    option, copy, legend = build_chart1_option(metrics)
+    return _render_card(metrics, option, copy, legend, out_png, out_html, "Chart 1", quiet)
 
 
 def render_chart2(
@@ -525,22 +525,7 @@ def render_chart2(
 ) -> Dict[str, Any]:
     metrics = json.loads(Path(metrics_path).read_text(encoding="utf-8"))
     option, copy, legend = build_chart2_option(metrics, cache_path=cache_path, metrics_path=Path(metrics_path))
-    _validate_copy(copy)
-    result = render_kc_chart(
-        option,
-        title=copy["title"],
-        subtitle=copy["subtitle"],
-        takeaway=copy["takeaway"],
-        source=copy["source"],
-        rows=int(metrics.get("meta", {}).get("test_rows", 624)),
-        metric=copy["metric"],
-        out_png=out_png,
-        out_html=out_html,
-        legend=legend,
-    )
-    if not quiet:
-        print("[plot_mdqo_gate7] Chart 2 wrote %s (%s) and %s" % (result["png_path"], result["png_size"], result["html_path"]))
-    return result
+    return _render_card(metrics, option, copy, legend, out_png, out_html, "Chart 2", quiet)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:

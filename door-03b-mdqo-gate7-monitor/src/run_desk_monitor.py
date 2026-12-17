@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Door 03b — MDQO Gate-7 Desk Monitor Runner (CLI).
 
-Runs the fail-closed data gate, then the walk-forward desk simulation on the
-official chronological test split of Door 15, comparing four control modes:
+Runs the fail-closed data gate, then the chronological desk simulation on the
+official test split of Door 15, comparing four control modes:
 
   1. Unfiltered Raw Signals (No Gate 7) — 100% exposure
   2. Point-Estimate Filter Only (P >= 0.58, no U) — ignores entropy
@@ -105,9 +105,6 @@ def main(argv=None) -> int:
     )
 
     config = DeskMonitorConfig(
-        train_rows=train_rows,
-        val_rows=val_rows,
-        test_rows=test_rows,
         feature_cols=feature_cols,
         live=bool(args.live),
         random_state=42,
@@ -115,7 +112,7 @@ def main(argv=None) -> int:
     )
 
     try:
-        results = run_desk_monitor(config, door15, offline_demo=bool(args.offline_demo))
+        results = run_desk_monitor(config, door15)
     except LiveTabPFNUnavailable as exc:
         print("[run_desk_monitor] LIVE BACKEND UNAVAILABLE: %s" % exc, file=sys.stderr)
         return 2
@@ -164,13 +161,14 @@ def main(argv=None) -> int:
                 res.full_metrics["brier_skill_score"],
             )
         )
+        selected = res.selected_metrics or {}
         print(
             "    Selected:  n=%d/%d Brier=%s BSS=%s WinRate=%s MaxDD=%.4f AvgCap=%.1f%%"
             % (
                 res.n_trades,
                 len(res.test_targets),
-                _fmt_optional(res.brier),
-                _fmt_optional(res.brier_skill_score),
+                _fmt_optional(selected.get("brier")),
+                _fmt_optional(selected.get("brier_skill_score")),
                 _fmt_optional(res.selective_win_rate, ".2%") if res.selective_win_rate is not None else "—",
                 res.max_drawdown,
                 100.0 * res.avg_size_cap,

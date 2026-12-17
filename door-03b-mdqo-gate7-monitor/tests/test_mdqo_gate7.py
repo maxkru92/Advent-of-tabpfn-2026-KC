@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import sys
+import types
 from pathlib import Path
 
 import numpy as np
@@ -29,7 +30,6 @@ from mdqo_gate7_engine import (  # noqa: E402
     RegimeStateMachine,
     RegimeTelemetry,
     TabPFN4Adapter,
-    brier_skill_score,
     check_live_backend,
     compute_binary_metrics,
     expected_calibration_error,
@@ -231,7 +231,6 @@ class TestRegimeStateMachine:
                 p_win=0.6,
                 entropy_u=0.1,
                 flow_pressure=True,
-                gamma_corridor=True,
             ),
             0,
         )
@@ -290,6 +289,16 @@ class TestDataGate:
         with pytest.raises(DataGateError, match="PIT violation"):
             run_data_gate(bad, door08, reference=load_reference())
 
+    def test_chronological_split_blocks_rejected(self, datasets):
+        door15, door08 = datasets
+        bad = door15.copy()
+        train_idx = bad.index[bad["split"] == "train"][0]
+        test_idx = bad.index[bad["split"] == "test"][-1]
+        bad.loc[train_idx, "split"] = "test"
+        bad.loc[test_idx, "split"] = "train"
+        with pytest.raises(DataGateError, match="split blocks are not chronological"):
+            run_data_gate(bad, door08, reference=load_reference())
+
     def test_door08_native_nan_contract_rejected(self, datasets):
         door15, door08 = datasets
         bad = door08.copy()
@@ -321,6 +330,29 @@ class TestFailClosedLive:
         monkeypatch.setattr(runner, "check_live_backend", _raise)
         assert runner.main(["--live"]) == 2
 
+    def test_live_adapter_wraps_backend_errors(self, monkeypatch):
+        class _Broken:
+            def __init__(self, **kwargs):
+                pass
+
+            def fit(self, X, y):
+                raise RuntimeError("backend boom")
+
+        class _FakeClient:
+            TabPFNClassifier = _Broken
+
+            @staticmethod
+            def set_access_token(value):
+                return None
+
+        monkeypatch.setitem(sys.modules, "tabpfn_client", _FakeClient())
+        monkeypatch.setattr(engine, "load_env_credentials", lambda: "dummy")
+        adapter = TabPFN4Adapter(live=True, use_cache=False)
+        X = np.random.RandomState(42).randn(20, 2)
+        y = np.array([0, 1] * 10)
+        with pytest.raises(LiveTabPFNUnavailable, match="backend call failed"):
+            adapter.fit_predict(X, y, X[:5], X[5:])
+
 
 class TestMetrics:
     def test_brier_skill_score_uses_train_prevalence(self):
@@ -330,7 +362,8 @@ class TestMetrics:
         brier = float(np.mean((y - p) ** 2))
         clim = float(np.mean((y - train_prev) ** 2))
         expected = 1.0 - brier / clim
-        assert math.isclose(brier_skill_score(y, p, train_prev), expected, rel_tol=1e-9)
+        m = compute_binary_metrics(y, p, train_prev)
+        assert math.isclose(m["brier_skill_score"], expected, rel_tol=1e-9)
 
     def test_compute_binary_metrics_fields(self):
         y = np.array([0, 0, 1, 1, 1, 0])
@@ -375,15 +408,12 @@ def _sample_df(train_n=80, val_n=20, test_n=30):
 def offline_results():
     df = _sample_df()
     config = DeskMonitorConfig(
-        train_rows=80,
-        val_rows=20,
-        test_rows=30,
         feature_cols=["f1", "f2", "f3", "rv_4h", "rv_24h", "volume_z_120"],
         live=False,
         random_state=42,
         use_cache=False,
     )
-    return run_desk_monitor(config, df, offline_demo=True)
+    return run_desk_monitor(config, df)
 
 
 class TestDeskMonitor:
@@ -422,7 +452,6 @@ class TestDeskMonitor:
                 assert res.size_caps[i] == 0.0
         if res.n_trades == 0:
             assert res.selected_metrics is None
-            assert res.brier is None
         else:
             assert res.selected_metrics is not None
 
@@ -453,6 +482,9 @@ class TestDeskMonitor:
             assert "selected" in mode_data
             assert "gate7_distribution" in mode_data
             assert "regime_distribution" in mode_data
+            assert "timing_ms" not in mode_data
+            assert "brier" not in mode_data
+            assert "roc_auc" not in mode_data
         assert parsed["latest_signal"] is not None
 
 
@@ -525,12 +557,12 @@ class TestCharts:
         states = np.array(["P1_REGIME_LOCKED"] * 20 + ["P6_REGIME_GAMMA_CORRIDOR"] * 20)
         np.savez_compressed(
             cache,
-            mdqo_p_win=probas,
-            mdqo_entropy=entropy,
-            mdqo_size_cap=np.zeros(n),
+            mdqo_gate7_probas=probas,
+            mdqo_gate7_entropy=entropy,
+            mdqo_gate7_size_caps=np.zeros(n),
             mdqo_gate7_regime_caps=np.ones(n),
-            mdqo_regime_states=states,
-            test_timestamps=np.array(["2026-01-01"] * n),
+            mdqo_gate7_regime_states=states,
+            mdqo_gate7_timestamps=np.array(["2026-01-01"] * n),
         )
         option, copy, legend = build_chart2_option(self._sample_metrics(), cache_path=cache)
         p_series = option["series"][0]
@@ -542,6 +574,12 @@ class TestCharts:
         assert len(copy["title"]) <= 50
         assert len(copy["subtitle"]) <= 85
         assert "0%" in copy["takeaway"]
+
+    def test_chart2_missing_cache_fails_closed(self, tmp_path):
+        from plot_mdqo_gate7 import build_chart2_option
+
+        with pytest.raises(FileNotFoundError, match="flat telemetry cache"):
+            build_chart2_option(self._sample_metrics(), cache_path=tmp_path / "missing.npz")
 
 
 class TestOutputArtifacts:
@@ -555,6 +593,10 @@ class TestOutputArtifacts:
         assert metrics["meta"]["data_gate"]["status"] == "passed"
         assert metrics["meta"]["test_rows"] == 624
         assert len(metrics["modes"]) == 4
+        cache_path = DOOR_DIR / "results" / metrics["meta"]["cache_file"]
+        with np.load(cache_path, allow_pickle=False) as cache:
+            assert "mdqo_gate7_probas" in cache
+            assert "mdqo_p_win" not in cache
         from plot_mdqo_gate7 import build_chart1_option, build_chart2_option
 
         _, copy1, _ = build_chart1_option(metrics)

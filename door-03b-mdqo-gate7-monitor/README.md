@@ -20,7 +20,8 @@ regime state-machine (P1..P6) with dynamic `size_cap` control. The module is
 standalone: it validates its inputs with a fail-closed data gate before every run,
 computes live TabPFN-4 (`v4_default`) probabilities and normalized binary entropy
 `U`, applies Gate 7, runs the priority regime state-machine, and simulates four
-control modes walk-forward on the official chronological test split.
+control modes on the official chronological test split (one fit on train, then a
+sequential state-machine pass over the test bars; no rolling refits).
 
 **Execution mode honesty:** the committed numbers below are **live TabPFN-4
 results** produced by the hosted `tabpfn-client` API (`tabpfn-client 0.11.6`,
@@ -31,10 +32,10 @@ is loaded from the gitignored repo-root `.env` (`TABPFN_TOKEN` or
 credential is logged or committed. The live run uses one hosted fit on the
 training split and one combined validation/test predict call. The
 `--offline-demo` path remains available as a seeded sklearn surrogate
-(`TabPFN-4 · offline demo`) for fast offline checks (< 15 s); when live
-`results/metrics.json` is present, the offline run writes its outputs to
+(`meta.execution_mode = "offline_demo"`, `meta.engine_tabpfn = "tabpfn4_offline_surrogate"`)
+for fast offline checks (< 15 s); it always writes its outputs to
 `results/metrics_offline_demo.json`, `results/timing_offline_demo.json` and
-`results/live_cache_offline_demo.npz` without overwriting the live artifacts.
+`results/live_cache_offline_demo.npz`, so it never overwrites the live artifacts.
 `--live` fails closed with exit code 2 when no real backend or credential is
 available; the data gate fails closed with exit code 3 and writes no results.
 
@@ -94,7 +95,9 @@ Provenance, schemas and checksums for both datasets live in
 - **Layer C — Regime state-machine (P1..P6) with Schmitt-trigger hysteresis.**
   Deterministic priority **P1 > P2 > P3 > P4 > P5 > P6**:
   - **P1 REGIME_LOCKED (0%)** — hard lock on data failure, drawdown breach or
-    singularity lock.
+    singularity lock. The state machine supports this flag; the live simulation
+    passes `hard_lock=False` because the data gate passed and the shared dataset
+    has no drawdown-breach or singularity-lock feed (see limitations).
   - **P2 REGIME_MACRO_ALARM (50%)** — enters at `U > 0.35` or explicit macro
     alarm; Schmitt hysteresis holds while `U ≥ 0.30`.
   - **P3 REGIME_FLIP_TRANSITION (50%)** — `P_win` centerline crossing at 0.50
@@ -105,7 +108,9 @@ Provenance, schemas and checksums for both datasets live in
     (`|volume_z_120| ≥ 2.5`).
   - **P6 REGIME_GAMMA_CORRIDOR (100%)** — default dealer-gamma corridor.
 - **Layer D — Desk monitor simulation.** Compares four control modes on the
-  official 624-row test split. Selected-row metrics use only traded bars
+  official 624-row test split. One fit on train, one combined validation/test
+  predict, then a sequential state-machine pass over the test bars (no rolling
+  refits). Selected-row metrics use only traded bars
   (`effective_cap > 0`), where
   `effective_cap = min(regime_size_cap, gate7_size_cap)`; full-test ranking
   metrics use all 624 rows. Max drawdown uses the unitless 1%-scaled proxy
@@ -121,8 +126,11 @@ Provenance, schemas and checksums for both datasets live in
 | --- | --- | --- |
 | 1 | **Unfiltered Raw Signals (No Gate 7)** | 100% exposure; no TabPFN veto, no regime cap |
 | 2 | **Point-Estimate Filter Only (P ≥ 0.58, no U)** | `P_win ≥ 0.58` only; ignores entropy `U` and regime caps |
-| 3 | **GBDT Meta-Labeling Gate (HistGradientBoosting)** | median-imputed HistGradientBoosting probabilities; `P ≥ 0.58` |
+| 3 | **GBDT Meta-Labeling Gate (HistGradientBoosting)** | direct median-imputed HistGradientBoosting classifier on the same binary target (benchmark gate; mode label retained); `P ≥ 0.58` |
 | 4 | **MDQO Gate-7 TabPFN-4 Live (P ≥ 0.58 & U ≤ 0.25 + P1..P6)** | Gate-7 PASS and regime cap; effective cap `= min(regime, Gate-7)` |
+
+The GBDT arm keeps the required mode label but is a direct classifier benchmark
+gate, not a two-stage meta-label model.
 
 **Data gate (fail-closed, before every run):** exact schema and dtypes, binary
 target without NaN, official split labels and counts, monotonic unique UTC
@@ -144,7 +152,7 @@ Run from the repository root:
 ```bash
 # Python >= 3.10 is required by tabpfn-client>=0.11.2
 uv venv --python 3.12 .venv && source .venv/bin/activate
-pip install -r requirements.txt                       # includes tabpfn-client, lightgbm, python-dotenv, playwright
+pip install -r requirements.txt                       # includes tabpfn-client, python-dotenv, playwright
 pip install -e ./door-03b-mdqo-gate7-monitor          # adds scikit-learn>=1.3 + door package
 # Put TABPFN_TOKEN (or TABPFN_API_KEY) in the gitignored repo-root .env (see .env.example)
 ```
@@ -165,8 +173,8 @@ python3 shared/security_scan.py --all      # zero-leakage gate -> OK — 0 findi
 python3 door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --live
 #    -> results/metrics.json, results/timing.json, results/live_cache.npz (live_tabpfn_used: true)
 
-# 1) Offline-demo verification (~2 s, < 15 s budget; preserves live metrics.json
-#    and writes results/metrics_offline_demo.json + timing_offline_demo.json + live_cache_offline_demo.npz)
+# 1) Offline-demo verification (~2 s, < 15 s budget; always writes the _offline_demo suffix)
+#    -> results/metrics_offline_demo.json + timing_offline_demo.json + live_cache_offline_demo.npz
 python3 door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --offline-demo
 
 # 2) KC Terminal Card charts from results/metrics.json (2× Retina PNG + interactive HTML)
@@ -235,9 +243,10 @@ Key findings:
   those trades because `U` is high.
 - **Regime machine under live telemetry:** P2 macro alarm covers 584 bars
   (93.6%) at a 50% regime cap; P4 accel-neg covers 30 bars (4.8%) at 0%; P6
-  corridor covers 10 bars (1.6%) at 100%. P1 hard lock is not triggered because
-  the data gate passes and no drawdown/singularity lock occurred; P3 and P5 are
-  not reached under the priority order and current proxies. Effective `size_cap`
+  corridor covers 10 bars (1.6%) at 100%. P1 hard lock is not triggered: the
+  data gate passed and the simulation passes `hard_lock=False` because the shared
+  dataset has no drawdown-breach or singularity-lock feed; P3 and P5 are not
+  reached under the priority order and current proxies. Effective `size_cap`
   is 0% on every bar because Gate-7 veto overrides the regime cap.
 - **Latest test signal (2026-09-18 16:00 UTC, ES):** `P_win = 0.4328`,
   `U = 0.9869`, Gate-7 = `VETO`, regime = `P2_REGIME_MACRO_ALARM`
@@ -276,7 +285,8 @@ chars. Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
 Interactive version: [`results/regime_state_size_cap.html`](results/regime_state_size_cap.html)
 (open in a browser for the KC tooltip). The chart reads `results/metrics.json`
 and `results/live_cache.npz`, rendered by
-[`src/plot_mdqo_gate7.py`](src/plot_mdqo_gate7.py) via `render_kc_chart(...)`:
+[`src/plot_mdqo_gate7.py`](src/plot_mdqo_gate7.py) via `render_kc_chart(...)`.
+Chart 2 fails closed if the telemetry cache is missing or unreadable:
 cyan line = `P_win`, red dashed = entropy `U`, violet dashed step = regime
 `size_cap`, gold solid step = effective `size_cap` (right axis); shaded zones =
 P1/P4 red (0%), P2/P3/P5 amber (50%), P6 green (100%); gold dashed markLines =
@@ -301,7 +311,9 @@ Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
    drawdown breach, singularity lock) → 0%; P2 macro alarm (`U > 0.35` or macro
    alarm, hysteretic hold at `U ≥ 0.30`) → 50%; P3 flip transition (centerline
    crossing with 0.02 deadband) → 50%; P4 negative RV acceleration proxy → 0%;
-   P5 flow-pressure proxy → 50%; P6 default gamma corridor → 100%.
+   P5 flow-pressure proxy → 50%; P6 default gamma corridor → 100%. In the live
+   simulation `hard_lock=False` because the data gate passed and no
+   drawdown/singularity feed exists.
 4. **Effective exposure:** `effective_cap = min(regime_size_cap, gate7_size_cap)`;
    a Gate-7 veto overrides any regime cap to 0%. Only a Gate-7 PASS inside P2,
    P3, P5 or P6 can produce non-zero exposure.
@@ -323,7 +335,8 @@ Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
 - **Small selective sample.** Point-Estimate passes only 8 bars (7 positives,
   87.5% win-rate); selected ECE is 0.1949 and confidence intervals are wide.
   The GBDT baseline passes 28 bars (64.3% win-rate) with selected ECE 0.1411.
-  Neither is statistically decisive, and both ignore epistemic uncertainty.
+  The GBDT arm is a direct classifier benchmark gate, not a two-stage meta-label
+  model. Neither is statistically decisive, and both ignore epistemic uncertainty.
 - **Proxy regime features.** P4 uses `rv_4h < rv_24h` and P5 uses
   `|volume_z_120| ≥ 2.5`; real dealer-gamma, order-flow imbalance and
   singularity-residual feeds are not present in the shared dataset. P3 and P5
@@ -360,11 +373,11 @@ door-03b-mdqo-gate7-monitor/
 ├── src/
 │   ├── __init__.py
 │   ├── mdqo_gate7_engine.py         # data gate, Layers A–E, Gate-7, P1..P6 state-machine, metrics, cache
-│   ├── run_desk_monitor.py          # CLI: --live / --offline-demo walk-forward simulation
+│   ├── run_desk_monitor.py          # CLI: --live / --offline-demo chronological desk simulation
 │   └── plot_mdqo_gate7.py           # KC Terminal Cards via shared render_kc_chart(...)
 ├── tests/
 │   ├── conftest.py
-│   └── test_mdqo_gate7.py           # 42 tests (data gate, entropy, veto, hysteresis, priority, live fail-closed, charts)
+│   └── test_mdqo_gate7.py           # 45 tests (data gate, entropy, veto, hysteresis, priority, live fail-closed, charts)
 ├── data/.gitkeep                    # local scratch only — raw data is never committed
 └── results/
     ├── metrics.json                 # live TabPFN-4 results (live_tabpfn_used: true)
@@ -393,7 +406,7 @@ door-03b-mdqo-gate7-monitor/
 - [x] Dual-mode `--offline-demo` (~2 s, seeded, preserves live) and `--live` (fails closed exit code 2 without credential/backend, mocked tests)
 - [x] Chart 1 rendered with `render_kc_chart(...)` → `gate7_veto_and_uncertainty.png` (1400×820) + `.html`, title 43 / subtitle 72 chars
 - [x] Chart 2 rendered with `render_kc_chart(...)` → `regime_state_size_cap.png` (1400×820) + `.html`, title 41 / subtitle 79 chars
-- [x] `pytest` 42 passed; `python3 shared/security_scan.py --all` prints `OK — 0 findings`
+- [x] `pytest` 45 passed; `python3 shared/security_scan.py --all` prints `OK — 0 findings`
 - [x] `VIDEO_SCRIPT.md` finalized with exact live numbers from `results/metrics.json`
 - [x] Zero-touch guardrail respected: existing doors unchanged; no broker code, no credentials, no internal IPs or local paths copied
 

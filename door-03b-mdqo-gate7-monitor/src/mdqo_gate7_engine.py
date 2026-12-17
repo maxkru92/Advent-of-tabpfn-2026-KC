@@ -199,7 +199,7 @@ def _check_door15(df: pd.DataFrame, reference: Dict[str, Dict[str, Any]]) -> Tup
                     "door15: PIT violation — timestamp %s is after the declared as-of bound %s"
                     % (ts.max().isoformat(), PIT_AS_OF.isoformat())
                 )
-            if "split" in df.columns and not reasons:
+            if "split" in df.columns:
                 train_ts = df.loc[df["split"] == "train", "ts_utc"]
                 val_ts = df.loc[df["split"] == "validation", "ts_utc"]
                 test_ts = df.loc[df["split"] == "test", "ts_utc"]
@@ -399,16 +399,11 @@ def check_live_backend() -> None:
         )
     try:
         import tabpfn_client  # type: ignore  # noqa: F401
-        return
-    except Exception:
-        try:
-            from tabpfn import TabPFNClassifier  # type: ignore  # noqa: F401
-            return
-        except Exception as exc:
-            raise LiveTabPFNUnavailable(
-                "Live TabPFN-4 requested (--live) but neither tabpfn-client nor tabpfn is "
-                "installed: %s. No live results were produced." % exc
-            ) from exc
+    except Exception as exc:
+        raise LiveTabPFNUnavailable(
+            "Live TabPFN-4 requested (--live) but tabpfn-client is not installed: %s. "
+            "No live results were produced." % exc
+        ) from exc
 
 
 def _positive_proba(raw: Any) -> np.ndarray:
@@ -488,9 +483,12 @@ class TabPFN4Adapter:
                     model = cls(model_path=LIVE_MODEL_PATH, random_state=self.random_state)
                 except TypeError:
                     model = cls(random_state=self.random_state)
+                model.fit(X_train, np.asarray(y_train).astype(int))
+                combined = np.concatenate([X_val, X_test], axis=0)
+                proba = _positive_proba(model.predict_proba(combined))
             except Exception as exc:
                 raise LiveTabPFNUnavailable(
-                    "Live TabPFN-4 authentication/backend setup failed: %s" % exc
+                    "Live TabPFN-4 authentication/backend call failed: %s" % exc
                 ) from exc
         else:
             from sklearn.ensemble import HistGradientBoostingClassifier
@@ -502,10 +500,9 @@ class TabPFN4Adapter:
                 early_stopping=False,
                 random_state=self.random_state,
             )
-
-        model.fit(X_train, np.asarray(y_train).astype(int))
-        combined = np.concatenate([X_val, X_test], axis=0)
-        proba = _positive_proba(model.predict_proba(combined))
+            model.fit(X_train, np.asarray(y_train).astype(int))
+            combined = np.concatenate([X_val, X_test], axis=0)
+            proba = _positive_proba(model.predict_proba(combined))
         cut = len(X_val)
         return proba[:cut], proba[cut:]
 
@@ -623,7 +620,6 @@ class RegimeTelemetry:
     regime_flip: bool = False         # P3: P_win centerline crossing
     accel_negative: bool = False      # P4: RV acceleration proxy
     flow_pressure: bool = False       # P5: order-flow pressure proxy
-    gamma_corridor: bool = True       # P6: default dealer-gamma corridor
 
 
 @dataclass
@@ -704,7 +700,7 @@ class RegimeStateMachine:
 
 
 # =============================================================================
-# Layer D — Desk monitor simulation (walk-forward on official test split)
+# Layer D — Desk monitor simulation (chronological official test split)
 # =============================================================================
 
 class ControlMode(Enum):
@@ -718,9 +714,6 @@ class ControlMode(Enum):
 class DeskMonitorConfig:
     """Configuration for the desk monitor simulation."""
 
-    train_rows: int
-    val_rows: int
-    test_rows: int
     feature_cols: List[str]
     target_col: str = "target"
     split_col: str = "split"
@@ -752,12 +745,6 @@ class DeskMonitorResult:
     selective_win_rate: Optional[float]
     max_drawdown: float
     timing_ms: float
-    brier: Optional[float]
-    brier_skill_score: Optional[float]
-    roc_auc: float
-    pr_auc: float
-    log_loss: Optional[float]
-    ece: Optional[float]
 
 
 def expected_calibration_error(y_true: Any, y_prob: Any, n_bins: int = 10) -> float:
@@ -812,18 +799,6 @@ def compute_binary_metrics(
     }
 
 
-def brier_skill_score(y_true: Any, y_prob: Any, train_positive_rate: Optional[float] = None) -> float:
-    """Brier Skill Score vs a constant train-prevalence climatology."""
-    y = np.asarray(y_true, dtype=int)
-    p = np.clip(np.asarray(y_prob, dtype=float), 0.0, 1.0)
-    prevalence = float(np.mean(y)) if train_positive_rate is None else float(train_positive_rate)
-    brier_model = float(np.mean((y - p) ** 2))
-    brier_clim = float(np.mean((y - prevalence) ** 2))
-    if brier_clim == 0.0:
-        return 0.0
-    return 1.0 - brier_model / brier_clim
-
-
 def max_drawdown(returns: Any) -> float:
     """Maximum drawdown of an equity curve built from unitless proxy returns."""
     arr = np.asarray(returns, dtype=float)
@@ -860,12 +835,13 @@ def _build_regime_telemetry(
             RegimeTelemetry(
                 p_win=float(probs[i]),
                 entropy_u=u,
+                # The live simulation has no drawdown/singularity feed; the data
+                # gate runs before this point, so P1 hard_lock stays false here.
                 hard_lock=False,
                 macro_alarm=bool(u > MACRO_U_ON),
                 regime_flip=False,
                 accel_negative=accel_negative,
                 flow_pressure=flow_pressure,
-                gamma_corridor=True,
             )
         )
     return telemetry
@@ -886,13 +862,32 @@ def _run_regime_sequence(
     return states, np.asarray(caps, dtype=float)
 
 
+def _point_filter_gate(
+    probs: np.ndarray, entropies: np.ndarray, threshold: float
+) -> List[Gate7Result]:
+    """Point-estimate gate: PASS iff P >= threshold; entropy is recorded only."""
+    results: List[Gate7Result] = []
+    for p, u in zip(probs, entropies):
+        passed = bool(p >= threshold)
+        results.append(
+            Gate7Result(
+                p_win=float(p),
+                entropy_u=float(u),
+                verdict=Gate7Verdict.PASS if passed else Gate7Verdict.VETO,
+                size_cap=1.0 if passed else 0.0,
+            )
+        )
+    return results
+
+
 def run_desk_monitor(
     config: DeskMonitorConfig,
     df: pd.DataFrame,
-    *,
-    offline_demo: bool = False,
 ) -> Dict[ControlMode, DeskMonitorResult]:
-    """Run walk-forward desk monitor simulation on the official test split.
+    """Run chronological desk monitor simulation on the official test split.
+
+    One fit on train, one combined validation/test predict, then a sequential
+    state-machine pass over the official test bars (no rolling refits).
 
     Four control modes:
     1. UNFILTERED — 100% exposure, no Gate-7 veto.
@@ -919,7 +914,7 @@ def run_desk_monitor(
     train_prev = float(np.mean(y_train))
 
     adapter = TabPFN4Adapter(
-        live=bool(config.live) and not offline_demo,
+        live=bool(config.live),
         random_state=config.random_state,
         use_cache=config.use_cache,
     )
@@ -987,81 +982,52 @@ def run_desk_monitor(
             selective_win_rate=float(sel.get("positive_rate")) if selected_metrics else None,
             max_drawdown=dd,
             timing_ms=float(elapsed_ms),
-            brier=float(sel.get("brier")) if selected_metrics else None,
-            brier_skill_score=float(sel.get("brier_skill_score")) if selected_metrics else None,
-            roc_auc=float(full_metrics["roc_auc"]),
-            pr_auc=float(full_metrics["pr_auc"]),
-            log_loss=float(sel.get("log_loss")) if selected_metrics else None,
-            ece=float(sel.get("ece")) if selected_metrics else None,
         )
+
+    entropies_tabpfn = np.asarray([normalized_binary_entropy(p) for p in test_probas_tabpfn])
+    states_tabpfn, caps_regime_tabpfn = _run_regime_sequence(
+        test_probas_tabpfn, entropies_tabpfn, test_features
+    )
 
     # --- Mode 1: Unfiltered (100% exposure, no Gate 7) ---
     start = time.perf_counter()
-    entropies_tabpfn = np.asarray([normalized_binary_entropy(p) for p in test_probas_tabpfn])
     gate7_unfiltered = [
         Gate7Result(p_win=float(p), entropy_u=float(u), verdict=Gate7Verdict.PASS, size_cap=1.0)
         for p, u in zip(test_probas_tabpfn, entropies_tabpfn)
     ]
-    states_unfiltered, caps_regime_unfiltered = _run_regime_sequence(
-        test_probas_tabpfn, entropies_tabpfn, test_features
-    )
     effective_unfiltered = np.ones(n_test, dtype=float)
     results[ControlMode.UNFILTERED] = _assemble(
         ControlMode.UNFILTERED,
         test_probas_tabpfn,
         gate7_unfiltered,
-        states_unfiltered,
-        caps_regime_unfiltered,
+        states_tabpfn,
+        caps_regime_tabpfn,
         effective_unfiltered,
         (time.perf_counter() - start) * 1000.0,
     )
 
     # --- Mode 2: Point-Estimate Filter Only (P >= 0.58, ignores U) ---
     start = time.perf_counter()
-    gate7_point = []
-    for p, u in zip(test_probas_tabpfn, entropies_tabpfn):
-        passed = bool(p >= config.p_threshold)
-        gate7_point.append(
-            Gate7Result(
-                p_win=float(p),
-                entropy_u=float(u),
-                verdict=Gate7Verdict.PASS if passed else Gate7Verdict.VETO,
-                size_cap=1.0 if passed else 0.0,
-            )
-        )
-    effective_point = np.asarray(
-        [1.0 if g.verdict == Gate7Verdict.PASS else 0.0 for g in gate7_point], dtype=float
-    )
+    gate7_point = _point_filter_gate(test_probas_tabpfn, entropies_tabpfn, config.p_threshold)
+    effective_point = np.asarray([g.size_cap for g in gate7_point], dtype=float)
     results[ControlMode.POINT_ESTIMATE] = _assemble(
         ControlMode.POINT_ESTIMATE,
         test_probas_tabpfn,
         gate7_point,
-        states_unfiltered,
-        caps_regime_unfiltered,
+        states_tabpfn,
+        caps_regime_tabpfn,
         effective_point,
         (time.perf_counter() - start) * 1000.0,
     )
 
-    # --- Mode 3: GBDT meta-labeling gate (HistGradientBoosting, P >= 0.58) ---
+    # --- Mode 3: GBDT benchmark gate (HistGradientBoosting, P >= 0.58) ---
     start = time.perf_counter()
     entropies_gbdt = np.asarray([normalized_binary_entropy(p) for p in test_probas_gbdt])
-    gate7_gbdt = []
-    for p, u in zip(test_probas_gbdt, entropies_gbdt):
-        passed = bool(p >= config.p_threshold)
-        gate7_gbdt.append(
-            Gate7Result(
-                p_win=float(p),
-                entropy_u=float(u),
-                verdict=Gate7Verdict.PASS if passed else Gate7Verdict.VETO,
-                size_cap=1.0 if passed else 0.0,
-            )
-        )
+    gate7_gbdt = _point_filter_gate(test_probas_gbdt, entropies_gbdt, config.p_threshold)
     states_gbdt, caps_regime_gbdt = _run_regime_sequence(
         test_probas_gbdt, entropies_gbdt, test_features
     )
-    effective_gbdt = np.asarray(
-        [1.0 if g.verdict == Gate7Verdict.PASS else 0.0 for g in gate7_gbdt], dtype=float
-    )
+    effective_gbdt = np.asarray([g.size_cap for g in gate7_gbdt], dtype=float)
     results[ControlMode.GBDT_META] = _assemble(
         ControlMode.GBDT_META,
         test_probas_gbdt,
@@ -1078,13 +1044,10 @@ def run_desk_monitor(
         gate7_evaluate(p, p_threshold=config.p_threshold, u_threshold=config.u_threshold)
         for p in test_probas_tabpfn
     ]
-    states_mdqo, caps_regime_mdqo = _run_regime_sequence(
-        test_probas_tabpfn, entropies_tabpfn, test_features
-    )
     effective_mdqo = np.asarray(
         [
             min(float(cap), float(g.size_cap))
-            for cap, g in zip(caps_regime_mdqo, gate7_mdqo)
+            for cap, g in zip(caps_regime_tabpfn, gate7_mdqo)
         ],
         dtype=float,
     )
@@ -1092,8 +1055,8 @@ def run_desk_monitor(
         ControlMode.MDQO_GATE7,
         test_probas_tabpfn,
         gate7_mdqo,
-        states_mdqo,
-        caps_regime_mdqo,
+        states_tabpfn,
+        caps_regime_tabpfn,
         effective_mdqo,
         (time.perf_counter() - start) * 1000.0,
     )
@@ -1189,6 +1152,10 @@ def serialize_results(
                 "macro_u_off": MACRO_U_OFF,
                 "p_flip_deadband": P_FLIP_HYSTERESIS,
             },
+            "simulation_note": (
+                "P1 hard_lock is false in the live simulation: the data gate passed and "
+                "the shared dataset has no drawdown-breach or singularity-lock feed."
+            ),
         },
         "decision_rule": {
             "effective_cap": "min(regime_size_cap, gate7_size_cap); 0 on any Gate-7 veto",
@@ -1220,13 +1187,6 @@ def serialize_results(
             "max_drawdown": float(res.max_drawdown),
             "full_test": res.full_metrics,
             "selected": res.selected_metrics,
-            "brier": res.brier,
-            "brier_skill_score": res.brier_skill_score,
-            "roc_auc": res.roc_auc,
-            "pr_auc": res.pr_auc,
-            "log_loss": res.log_loss,
-            "ece": res.ece,
-            "timing_ms": float(res.timing_ms),
             "gate7_distribution": {
                 "PASS": int(sum(1 for v in verdicts if v == "PASS")),
                 "VETO": int(sum(1 for v in verdicts if v == "VETO")),
@@ -1327,16 +1287,6 @@ def save_results(
         flat[prefix + "_regime_caps"] = np.asarray(res.regime_caps, dtype=float)
         flat[prefix + "_size_caps"] = np.asarray(res.size_caps, dtype=float)
         flat[prefix + "_timestamps"] = timestamps_array
-    # Explicit aliases used by the regime telemetry chart.
-    mdqo = results[ControlMode.MDQO_GATE7]
-    flat["mdqo_p_win"] = np.asarray(mdqo.test_probas, dtype=float)
-    flat["mdqo_entropy"] = np.asarray([g.entropy_u for g in mdqo.gate7_results], dtype=float)
-    flat["mdqo_size_cap"] = np.asarray(mdqo.size_caps, dtype=float)
-    flat["mdqo_regime_states"] = np.asarray([s.value for s in mdqo.regime_states], dtype=str)
-    flat["mdqo_verdicts"] = np.asarray([g.verdict.value for g in mdqo.gate7_results], dtype=str)
-    flat["test_timestamps"] = timestamps_array
-    flat["test_targets"] = np.asarray(mdqo.test_targets, dtype=int)
-
     tmp_cache = cache_path.with_name(cache_path.name + ".tmp.npz")
     np.savez_compressed(tmp_cache, **flat)
     os.replace(tmp_cache, cache_path)
@@ -1375,7 +1325,6 @@ __all__ = [
     "DeskMonitorResult",
     "expected_calibration_error",
     "compute_binary_metrics",
-    "brier_skill_score",
     "max_drawdown",
     "run_desk_monitor",
     "serialize_results",
