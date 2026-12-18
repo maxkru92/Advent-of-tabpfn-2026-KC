@@ -1,11 +1,11 @@
-# Door 15 — Video Script (90 seconds)
+# Door 15 — Video Script (~2 minutes, natural narration pace)
 
 **Krupp Capital · Advent of TabPFN-4 2026**
 
 | | | |
 | --- | --- | --- |
 | **Door** | 15 — TabPFN REL (relational benchmark) |
-| **Target length** | 90 seconds (hard cap 120) |
+| **Target length** | 115 seconds at natural narration pace (hard cap 240) |
 | **Format** | Screen recording (16:9, 1080p) + voice-over |
 | **Assets** | `results/rel_vs_flattened_gbdt.png`, `results/rel_vs_flattened_gbdt.html`, `results/metrics.json`, `results/timing.json`, `README.md` |
 
@@ -13,6 +13,17 @@
 > (`results/metrics.json`, `execution_mode = "live"`, `live_tabpfn_used = true`):
 > Manual PIT + TabPFN-4 via `tabpfn-client` (`v4_default`) and TabPFN-Rel via
 > `tabpfn-rel` (`TabPFNRel(model="client")`). Say "live hosted TabPFN-4" on screen.
+>
+> **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
+> 115.3 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 5.6 MB.
+> Scene starts: ≈0:00 title, 0:07 dataset, 0:19 relational schema, 0:38 pipeline &
+> arms, 0:50 result chart, 1:21 leaky trap & calibration, 1:43 takeaway. Generated
+> reproducibly by [`src/record_demo_video.py`](src/record_demo_video.py): narration
+> parsed from this scene plan, shared local neural Kokoro voice `af_heart`
+> (speed 1.1, pronunciation normalization) from `../shared/tts_voice.py`, shared
+> KC Terminal deck and ffmpeg pipeline from `../shared/demo_video.py`, plus the
+> optional `hex transcribe` check when `hex` is on PATH. No API calls; scene
+> lengths adapt to the spoken narration and stay inside the 240-second hard cap.
 
 ## Scene plan
 
@@ -37,9 +48,10 @@
 
 ## Checklist
 
-- [ ] 90 seconds or shorter, 1080p, readable chart labels
-- [ ] Dataset facts match `README.md` and `shared/datasets/MANIFEST.json`
-- [ ] Numbers match `results/metrics.json`: live TabPFN-4 PR-AUC 0.4223 / BSS +0.0815 / ECE 0.0363; manual GBDT PR-AUC 0.4174 / BSS +0.0870; live TabPFN-Rel PR-AUC 0.3545 / BSS +0.0133 / ECE 0.0871; leaky trap ROC-AUC 0.8234 vs 0.6953 clean (+0.1281), PR-AUC 0.7043 (+0.2869)
-- [ ] Baseline, calibration metric (Brier/BSS/ECE), `results/rel_vs_flattened_gbdt.png` and leaky-trap exclusion shown
-- [ ] Live-mode label, GEX proxy disclosure and leaky-control warning visible
-- [ ] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing
+- [x] Within 240-second hard cap (115.3 s at natural narration pace), 1080p, readable chart labels
+- [x] Dataset facts match `README.md` and `shared/datasets/MANIFEST.json`
+- [x] Numbers match `results/metrics.json`: live TabPFN-4 PR-AUC 0.4223 / BSS +0.0815 / ECE 0.0363; manual GBDT PR-AUC 0.4174 / BSS +0.0870; live TabPFN-Rel PR-AUC 0.3545 / BSS +0.0133 / ECE 0.0871; leaky trap ROC-AUC 0.8234 vs 0.6953 clean (+0.1281), PR-AUC 0.7043 (+0.2869)
+- [x] Baseline, calibration metric (Brier/BSS/ECE), `results/rel_vs_flattened_gbdt.png` and leaky-trap exclusion shown
+- [x] Live-mode label, GEX proxy disclosure and leaky-control warning visible
+- [x] Reproducible generator `src/record_demo_video.py` records `results/demo_video.mp4` from live metrics, chart and this script (shared Kokoro voice + demo-video pipeline)
+- [x] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing

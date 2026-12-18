@@ -38,7 +38,6 @@ import base64
 import json
 import math
 import sys
-import tempfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -72,6 +71,7 @@ VIDEO_HEIGHT = demo_video.VIDEO_HEIGHT
 VIDEO_FPS = demo_video.VIDEO_FPS
 # Terms that the optional `hex transcribe` check should hear in the final video.
 HEX_EXPECTED_TERMS = ("PR AUC", "ROC AUC", "HIST GB", "reessency")
+SCENE_LABELS = ("title", "dataset", "method", "chart 1", "chart 2", "decision rule")
 
 SCENES: List[str] = [
     "Can TabPFN-4 scale to seventy-five thousand noisy intraday rows without leaking the future? And what breaks when we shrink the context to ten thousand rows?",
@@ -659,11 +659,6 @@ def probe_video(path: Path) -> Dict[str, Any]:
     return demo_video.probe_video(path, max_duration=MAX_DURATION_SECONDS)
 
 
-def _format_clock(seconds: float) -> str:
-    minutes = int(seconds // 60)
-    return "%d:%02d" % (minutes, int(round(seconds - minutes * 60)))
-
-
 def record_video(
     *,
     out_path: Path,
@@ -678,129 +673,41 @@ def record_video(
 ) -> Dict[str, Any]:
     load_live_metrics(metrics_path)
     preflight_environment(voice)
-
-    deck_html = build_deck_html(chart1_path, chart2_path)
-    scene_frames = render_scene_frames(deck_html, work_dir)
-
-    clip_paths = synthesize_voice_clips(SCENES, work_dir, voice, speed, model_dir)
-    timeline_data, pcm = assemble_voice_track(clip_paths)
-    timeline_data["voice"] = voice
-    timeline_data["speed"] = speed
-    timeline_data["engine"] = "kokoro-onnx"
-    (work_dir / "timeline.json").write_text(json.dumps(timeline_data, indent=2), encoding="utf-8")
-    voice_wav = work_dir / "voice_track.wav"
-    write_wav_mono48k(voice_wav, pcm)
-
-    concat_path = work_dir / "concat.txt"
-    write_concat_file(scene_frames, timeline_data["scene_durations"], concat_path)
-    encode_video(concat_path, voice_wav, out_path, timeline_data["total_duration"])
-    video_info = probe_video(out_path)
-    hex_info = demo_video.run_hex_check(out_path, HEX_EXPECTED_TERMS, work_dir) if hex_check else {"available": False}
-    return {
-        "out_path": out_path,
-        "timeline": timeline_data,
-        "video": video_info,
-        "hex": hex_info,
-    }
-
-
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Record the Door 01 demo video from committed live metrics and KC Terminal charts."
+    return demo_video.record_demo(
+        out_path=out_path,
+        work_dir=work_dir,
+        deck_html=build_deck_html(chart1_path, chart2_path),
+        scenes=SCENES,
+        voice=voice,
+        speed=speed,
+        model_dir=model_dir,
+        max_duration=MAX_DURATION_SECONDS,
+        hex_check=hex_check,
+        expected_terms=HEX_EXPECTED_TERMS,
     )
-    parser.add_argument("--out", default=str(DEFAULT_OUT), help="Output MP4 path (default: door-01-go-big-tabpfn4/results/demo_video.mp4).")
+
+
+def _add_door_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--metrics", default=str(DEFAULT_METRICS), help="Live metrics.json path.")
     parser.add_argument("--chart1", default=str(DEFAULT_CHART_1), help="Chart 1 PNG (scaling_auc_vs_rows.png).")
     parser.add_argument("--chart2", default=str(DEFAULT_CHART_2), help="Chart 2 PNG (tail_calibration_reliability.png).")
-    parser.add_argument("--voice", default=DEFAULT_VOICE, help="Kokoro voice name (default: af_heart).")
-    parser.add_argument(
-        "--speed",
-        type=float,
-        default=DEFAULT_SPEED,
-        help="Kokoro speaking speed (default: 1.1; 1.0 is slower, higher is faster).",
+
+
+def main(argv: Optional[Sequence[str]] = None) -> int:
+    return demo_video.run_video_cli(
+        door_label="Door 01",
+        description="Record the Door 01 demo video from committed live metrics and KC Terminal charts.",
+        default_out=DEFAULT_OUT,
+        scene_labels=SCENE_LABELS,
+        record_fn=record_video,
+        door_arguments=_add_door_arguments,
+        door_kwargs=lambda args: {
+            "metrics_path": Path(args.metrics),
+            "chart1_path": Path(args.chart1),
+            "chart2_path": Path(args.chart2),
+        },
+        argv=argv,
     )
-    parser.add_argument(
-        "--model-dir",
-        default=None,
-        help="Directory for kokoro-v1.0.onnx and voices-v1.0.bin (default: ~/.cache/kokoro-onnx).",
-    )
-    parser.add_argument("--work-dir", default=None, help="Keep deck.html, frames, voice clips, voice_track.wav, timeline.json and transcript.txt here.")
-    parser.add_argument("--no-hex-check", action="store_true", help="Skip the optional `hex transcribe` transcript check.")
-    parser.add_argument("--quiet", action="store_true", help="Only print errors and the final summary.")
-    args = parser.parse_args(argv)
-
-    if not math.isfinite(args.speed) or args.speed <= 0:
-        print("ERROR: --speed must be a positive number.", file=sys.stderr)
-        return 2
-
-    temp_dir: Optional[tempfile.TemporaryDirectory[str]] = None
-    try:
-        if args.work_dir:
-            work_dir = Path(args.work_dir)
-            if work_dir.exists() and not work_dir.is_dir():
-                raise RuntimeError("--work-dir %s exists and is not a directory." % work_dir)
-            work_dir.mkdir(parents=True, exist_ok=True)
-        else:
-            temp_dir = tempfile.TemporaryDirectory(prefix="door01-video-")
-            work_dir = Path(temp_dir.name)
-
-        result = record_video(
-            out_path=Path(args.out),
-            metrics_path=Path(args.metrics),
-            chart1_path=Path(args.chart1),
-            chart2_path=Path(args.chart2),
-            voice=args.voice,
-            speed=args.speed,
-            work_dir=work_dir,
-            model_dir=Path(args.model_dir) if args.model_dir else None,
-            hex_check=not args.no_hex_check,
-        )
-    except (RuntimeError, OSError, ValueError) as exc:
-        print("ERROR: %s" % exc, file=sys.stderr)
-        return 2
-    finally:
-        if temp_dir is not None:
-            temp_dir.cleanup()
-
-    timeline = result["timeline"]
-    video = result["video"]
-    out_path = result["out_path"]
-    if not args.quiet:
-        print("Door 01 demo video recorded: %s" % out_path)
-        print("  voice=%s speed=%.2f (kokoro-onnx)" % (args.voice, args.speed))
-        print(
-            "  scenes starts: "
-            + ", ".join("%s (%s)" % (_format_clock(t), label) for t, label in zip(
-                timeline["scene_starts"],
-                ("title", "dataset", "method", "chart 1", "chart 2", "decision rule"),
-            ))
-        )
-    print(
-        "OK: %s — duration=%.2fs size=%.2fMB %dx%d @%dfps h264/aac"
-        % (
-            out_path,
-            video["duration"],
-            video["size"] / 1024 / 1024,
-            VIDEO_WIDTH,
-            VIDEO_HEIGHT,
-            VIDEO_FPS,
-        )
-    )
-    hex_info = result.get("hex") or {}
-    if hex_info.get("available") and hex_info.get("transcript"):
-        print("  hex transcript: %d chars" % len(hex_info["transcript"]))
-        if hex_info.get("matched") or hex_info.get("missing"):
-            print(
-                "  hex terms: %d matched, %d missing%s"
-                % (
-                    len(hex_info.get("matched") or []),
-                    len(hex_info.get("missing") or []),
-                    (" — " + ", ".join(hex_info["missing"] or [])) if hex_info.get("missing") else "",
-                )
-            )
-    elif hex_info.get("error"):
-        print("  hex transcript check skipped: %s" % hex_info["error"])
-    return 0
 
 
 if __name__ == "__main__":

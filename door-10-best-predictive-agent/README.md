@@ -289,7 +289,8 @@ Run from the repository root (Python >= 3.10; `tabpfn-client>=0.11.2` requires 3
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 # requirements include numpy, pandas, pyarrow, scikit-learn, lightgbm, playwright,
-# pytest, python-dotenv, tabpfn-client>=0.11.2, tabpfn-rel>=0.0.6
+# kokoro-onnx (demo video voice-over, model files download once), pytest,
+# python-dotenv, tabpfn-client>=0.11.2, tabpfn-rel>=0.0.6
 ```
 
 Create a repo-root `.env` (gitignored, never committed) with your hosted TabPFN credential; see
@@ -313,7 +314,7 @@ Rebuild shared assets (already committed; only needed after changes):
 ```
 
 Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code lives in [`src/`](src/__init__.py)
-and tests in [`tests/test_agent.py`](tests/test_agent.py).
+and tests in [`tests/test_agent.py`](tests/test_agent.py) and [`tests/test_record_demo_video.py`](tests/test_record_demo_video.py).
 
 ## Charts
 
@@ -341,10 +342,17 @@ From the repository root:
 .venv/bin/python door-10-best-predictive-agent/src/demo_cli.py --demo --live
 # writes results/demo_transcript.json only if all 4 queries succeed
 
+# Re-record the demo video from committed live artifacts + VIDEO_SCRIPT.md
+# (local neural Kokoro voice af_heart, speed 1.1; ffmpeg/ffprobe, Playwright Chrome/Chromium;
+# optional hex transcribe check when hex is on PATH):
+.venv/bin/python door-10-best-predictive-agent/src/record_demo_video.py
+# optional: keep deck.html, scene PNGs/WAVs, voice_track.wav, timeline.json and transcript.txt outside the repo:
+.venv/bin/python door-10-best-predictive-agent/src/record_demo_video.py --work-dir /tmp/door10-video-work
+
 # offline-demo sanity check (<1 s; writes results/metrics_offline_demo.json when live exists)
 .venv/bin/python door-10-best-predictive-agent/src/benchmark_agent.py --offline-demo
 
-# tests (28 tests; no network/API calls; mocked live backend + fail-closed checks)
+# tests (32 tests; no network/API calls; mocked live backend + fail-closed checks)
 .venv/bin/python -m pytest door-10-best-predictive-agent/tests -q
 
 # zero-leakage gate (must print OK — 0 findings; skips gitignored .env / .venv / chat attachments)
@@ -368,17 +376,20 @@ door-10-best-predictive-agent/
 │   ├── metrics_utils.py          # ROC-AUC/PR-AUC/Brier/BSS/Log-Loss/ECE and CI helpers
 │   ├── benchmark_agent.py        # live / offline-demo benchmark -> results/metrics.json | metrics_offline_demo.json
 │   ├── plot_agent_output.py      # KC Terminal Card chart -> results/agent_prediction_output.png/.html
-│   └── demo_cli.py               # interactive CLI with routing trace -> results/demo_transcript.json
+│   ├── demo_cli.py               # interactive CLI with routing trace -> results/demo_transcript.json
+│   └── record_demo_video.py      # reproducible demo video recorder (shared Kokoro voice af_heart speed 1.1, Playwright + ffmpeg)
 ├── tests/
-│   └── test_agent.py             # 28 tests (router, leakage guard, eval suite, LOFO, live mock, CLI, outputs)
+│   ├── test_agent.py             # 28 tests (router, leakage guard, eval suite, LOFO, live mock, CLI, outputs)
+│   └── test_record_demo_video.py # 4 tests (live metrics/transcript guards, deck HTML, CLI errors)
 ├── data/.gitkeep                 # local scratch only — raw data is never committed
 ├── results/
 │   ├── metrics.json              # LIVE TabPFN-4 metrics, 25-query suite, LOFO drivers, context windows
 │   ├── metrics_offline_demo.json # offline-demo check artifact (live metrics untouched)
 │   ├── demo_transcript.json      # 4-query LIVE demo transcript (atomic write on all_ok)
 │   ├── agent_prediction_output.png
-│   └── agent_prediction_output.html
-└── VIDEO_SCRIPT.md               # 90-second demo script with exact live numbers
+│   ├── agent_prediction_output.html
+│   └── demo_video.mp4            # recorded demo video: 126.6 s, 1920×1080, H.264/AAC voice-over
+└── VIDEO_SCRIPT.md               # ~2-minute demo script at natural narration pace with exact live numbers
 ```
 
 Checklist:
@@ -392,10 +403,25 @@ Checklist:
 - [x] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded above
 - [x] Preflight guardrail fails closed before any TabPFN call; live path fails closed without backend/credential
 - [x] `VIDEO_SCRIPT.md` finalized with exact live numbers from `results/metrics.json`
-- [x] `pytest` (28 passed) and `python3 shared/security_scan.py --all` (0 findings)
+- [x] Demo video recorded from `VIDEO_SCRIPT.md` (`results/demo_video.mp4`: 126.6 s, 1920×1080, H.264/AAC voice-over, shared Kokoro voice `af_heart` speed 1.1)
+- [x] `pytest` (32 passed) and `python3 shared/security_scan.py --all` (0 findings)
 - [x] No raw caches, credentials, tokens or absolute local paths committed; `.env` gitignored
 
 ## Video script
 
-[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 90-second demo script with the exact routing, lookup and
-live TabPFN-4 prediction numbers from this submission.
+[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — ~2-minute demo script at natural narration pace with the
+exact routing, lookup and live TabPFN-4 prediction numbers from this submission.
+
+**Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) — 126.6 s
+(under the 240-second hard cap), 1920×1080, H.264 video + AAC stereo
+voice-over, 6.3 MB. The six scenes follow the script voice-over and use only
+the committed live metrics, demo transcript and KC Terminal Card chart.
+Generated by [`src/record_demo_video.py`](src/record_demo_video.py) (shared local
+neural Kokoro voice `af_heart` from [`../shared/tts_voice.py`](../shared/tts_voice.py),
+speed 1.1, shared timeline/encoding helpers from `../shared/demo_video.py`;
+`--speed`, `--voice`, `--model-dir` and `--work-dir` override defaults or keep
+the deck, frames, clips, timeline and transcript for inspection). Narration is
+parsed directly from `VIDEO_SCRIPT.md` and passes through pronunciation
+normalization before synthesis; when `hex` is on PATH the generator runs an
+optional `hex transcribe` check on the final video (`--no-hex-check` skips it).
+Status: 32 tests passing, security scan 0 findings.

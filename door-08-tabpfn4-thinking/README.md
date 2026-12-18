@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Ready · Verified — genuine hosted TabPFN-4 API benchmark (`live_tabpfn_used: true`) + 17 unit tests |
+| **Status** | Ready · Verified — genuine hosted TabPFN-4 API benchmark (`live_tabpfn_used: true`) + 23 unit tests |
 | **Opens** | Open now |
 | **Deadline** | 2026-12-29 (29 December 2026) |
 | **Dataset** | [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) |
@@ -326,11 +326,18 @@ Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code goes in
 #    when live results/metrics.json exists and leaves live metrics/charts untouched)
 .venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --offline-demo
 
-# 4) Tests (17 tests: live metrics contract, gate, bootstrap, ablation, charts,
-#    offline determinism, mocked live client + fail-closed CLI; no real API calls)
+# 4) Re-record the demo video from committed live metrics, timing and charts (shared
+#    Kokoro voice af_heart, speed 1.1, pronunciation normalization; Playwright +
+#    ffmpeg; optional `hex transcribe` check when hex is on PATH; no API calls):
+.venv/bin/python door-08-tabpfn4-thinking/src/record_demo_video.py
+# optional: keep deck.html, scene PNGs/WAVs, voice_track.wav, timeline.json and transcript.txt outside the repo:
+.venv/bin/python door-08-tabpfn4-thinking/src/record_demo_video.py --work-dir /tmp/door08-video-work
+
+# 5) Tests (23 tests: live metrics contract, gate, bootstrap, ablation, charts,
+#    offline determinism, mocked live client + fail-closed CLI, video generator; no real API calls)
 .venv/bin/python -m pytest door-08-tabpfn4-thinking/tests -q
 
-# 5) Security gate
+# 6) Security gate
 .venv/bin/python shared/security_scan.py --all
 ```
 
@@ -363,7 +370,7 @@ Charts are committed as `results/pareto_thinking_tradeoff.png` + `.html` and
 ```text
 door-08-tabpfn4-thinking/
 ├── README.md                     # brief, live results, decision rule, setup, limitations
-├── VIDEO_SCRIPT.md               # 115-second live demo script
+├── VIDEO_SCRIPT.md               # ~135-second live demo script (natural narration pace)
 ├── pyproject.toml                # tabpfn-client>=0.11.2, python-dotenv, scikit-learn
 ├── src/
 │   ├── __init__.py
@@ -374,16 +381,19 @@ door-08-tabpfn4-thinking/
 │   ├── data.py                   # splits, missingness, metrics, cluster bootstrap
 │   ├── adaptive_thinking_gate.py # validation-derived horizon gate
 │   ├── tabpfn_adapter.py         # hosted TabPFN-4 v4_default / Thinking adapter
-│   └── plot_pareto.py            # KC Terminal ECharts from metrics.json + timing.json
+│   ├── plot_pareto.py            # KC Terminal ECharts from metrics.json + timing.json
+│   └── record_demo_video.py      # reproducible demo video recorder (shared Kokoro voice, Playwright + ffmpeg)
 ├── tests/
-│   └── test_thinking.py          # 17 tests, mocked live path, no real API calls
+│   ├── test_thinking.py          # 17 tests, mocked live path, no real API calls
+│   └── test_record_demo_video.py # 6 video generator tests (validation, deck HTML, CLI; no network/model calls)
 ├── data/.gitkeep                 # local scratch only
 ├── results/
 │   ├── metrics.json              # live TabPFN-4 metrics (wall-clock-free)
 │   ├── timing.json               # live wall-clock timings + API usage
 │   ├── metrics_offline_demo.json # deterministic surrogate offline check
 │   ├── pareto_thinking_tradeoff.png / .html
-│   └── regime_thinking_delta.png / .html
+│   ├── regime_thinking_delta.png / .html
+│   └── demo_video.mp4            # recorded demo video: 134.5 s, 1920×1080, H.264/AAC voice-over
 └── VIDEO_SCRIPT.md
 ```
 
@@ -399,9 +409,25 @@ Checklist:
 - [x] Charts via `render_kc_chart(...)` as `results/*.png` + `.html`, embedded above
 - [x] `VIDEO_SCRIPT.md` consistent with live `results/metrics.json` and `timing.json`
 - [x] Offline demo check keeps live metrics/charts untouched
-- [x] 17 tests pass; security scan `OK — 0 findings`; no credentials or absolute paths committed
+- [x] Demo video recorded from `VIDEO_SCRIPT.md` (`results/demo_video.mp4`: 134.5 s, 1920×1080, H.264/AAC voice-over) and reproducible via `src/record_demo_video.py` (no credentials/API calls)
+- [x] 23 tests pass; security scan `OK — 0 findings`; no credentials or absolute paths committed
 
 ## Video script
 
-[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 115-second demo script with the exact live numbers
-from `results/metrics.json` and `results/timing.json`.
+[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — ~2-minute-15-second demo script at natural
+narration pace with the exact live numbers from `results/metrics.json` and
+`results/timing.json`.
+
+**Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) — 134.5 s
+(under the 240-second hard cap), 1920×1080, H.264 video + AAC stereo
+voice-over, 6.7 MB. Scene starts: ≈0:00 title, 0:11 dataset, 0:29 method,
+0:43 chart 1 (Pareto), 1:03 chart 2 (horizon delta), 1:25 gate, 1:40 timing +
+ablation, 2:01 failure modes + closing card. The eight scenes follow the script
+voice-over and use only the committed live metrics, timing and KC Terminal Card
+charts. Generated by [`src/record_demo_video.py`](src/record_demo_video.py)
+(shared local neural Kokoro voice `af_heart` from
+[`../shared/tts_voice.py`](../shared/tts_voice.py), speed 1.1, pronunciation
+normalization; shared timeline/encoding helpers from `../shared/demo_video.py`;
+optional `hex transcribe` check when `hex` is on PATH, `--no-hex-check` skips
+it; `--speed`, `--voice`, `--model-dir` and `--work-dir` override defaults or
+keep the deck, frames, clips, timeline and transcript for inspection).

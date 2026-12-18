@@ -16,6 +16,8 @@ dependencies = [
 [project.optional-dependencies]
 # Charts: the KC Orderflow Terminal renderer needs Playwright for PNG export.
 charts = ["playwright>=1.40"]
+# Demo video voice-over: local neural Kokoro TTS (model files download once).
+video = ["kokoro-onnx>=0.6.1"]
 # Relational API client (not used by Door 08).
 tabpfn-rel = ["tabpfn-rel>=0.0.6"]
 # Unit tests.

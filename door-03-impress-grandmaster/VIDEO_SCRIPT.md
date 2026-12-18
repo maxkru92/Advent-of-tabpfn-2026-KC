@@ -1,24 +1,36 @@
-# Door 03 — Video Script (100 seconds)
+# Door 03 — Video Script (~2.3 minutes, natural narration pace)
 
 **Krupp Capital · Advent of TabPFN-4 2026**
 
 | | |
 | --- | --- |
 | **Door** | 03 — Impress the Grandmaster · Track B "In the Wild" |
-| **Target length** | 100 seconds (hard cap 120) |
+| **Target length** | 138 seconds at natural narration pace (hard cap 240) |
 | **Format** | Screen recording (16:9, 1080p) + voice-over |
-| **Assets** | `results/autofit_progression.png`, `results/autofit_progression.html`, `results/autofit_session_report.json`, live dry-run briefing terminal |
+| **Assets** | `results/autofit_progression.png`, `results/autofit_progression.html`, `results/autofit_session_report.json`, `results/demo_video.mp4`, README.md |
+
+> **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
+> 137.7 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 7.0 MB.
+> Scene starts: ≈0:00 title, 0:09 dataset, 0:21 autofit loop, 0:46 chart 1,
+> 1:41 briefing, 2:03 limitations. Generated reproducibly by
+> [`src/record_demo_video.py`](src/record_demo_video.py) (local neural Kokoro
+> voice `af_heart` from `../shared/tts_voice.py`, speed 1.1, pronunciation
+> normalization before synthesis; shared timeline/encoding helpers in
+> `../shared/demo_video.py`; optional `hex transcribe` check when `hex` is on
+> PATH; no API calls). The voice-over follows the script text above at a
+> natural narration pace; scene lengths adapt to the spoken narration (about
+> 9, 12, 25, 55, 22 and 15 seconds) and stay inside the 240-second hard cap.
 
 ## Scene plan
 
 | Time | Visual | Voice-over |
 | --- | --- | --- |
-| 0:00–0:10 | Title card: Door 03 — Impress the Grandmaster · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03 Track B: a modelling loop that has to survive the wild — with a fail-closed data gate and an out-of-sample deployment gate." |
-| 0:10–0:26 | Dataset cards: Door 15 primary (4,164 hourly rows, 21 PIT features, split 2,915 / 625 / 624) and Door 08 supporting (4,344 rows, 26 features, twelve fully missing contract features) | "We model next-four-hour volatility expansion on 4,164 hourly ES observations and use Door 08's native-NaN contract as a supporting pre-flight check." |
-| 0:26–0:50 | Terminal: `python3 src/autofit_pipeline.py --live` (hosted TabPFN-4 API, `model_path="v4_default"`); show R0 → R4 and the gate column. Call out: "live TabPFN-4 API — 60,000 credits." | "Every run first passes schema, NaN-drift and PIT-timestamp checks. Then five rounds run against live TabPFN-4: naive logistic, raw TabPFN-4, domain features with VIX butterfly and RV acceleration, native-NaN preservation, and a 20-iteration Caruana greedy ensemble. A round is deployed only if validation Brier falls and validation PR-AUC rises." |
-| 0:50–1:12 | Chart `results/autofit_progression.png` (KC Terminal Card: cyan/green BSS bars, violet/blue ROC-AUC lines, gold gate floor) + live metrics table | "R1 passes the gate over R0; R2 and R3 are blocked; R4 passes against R1 and becomes champion with validation BSS +0.1075 versus 0.090 for R0. Its 20-iteration greedy ensemble weights TabPFN-4 raw native at 0.65, engineered logistic at 0.20, LightGBM at 0.10 and domain-native TabPFN-4 at 0.05. On the official test split the champion scores ROC-AUC 0.681, PR-AUC 0.429, Brier 0.167, BSS plus 0.083 — and R0's test BSS of 0.088 is an honest reminder that 625 validation rows are noisy." |
-| 1:12–1:28 | Terminal: `python3 src/telegram_dispatcher.py --dry-run` shows `[DRY-RUN]`, live mode, probability 0.4166, threshold 0.1881, ELEVATED VOL EXPANSION RISK, audit SHA-256 4c1ae39a… | "The same model produces a deterministic pre-market briefing: live TabPFN-4 mode, probability 0.417 against a validation threshold of 0.188, regime call elevated, top drivers led by the IV/RV ratio, and a SHA-256 audit hash. Dry-run only, no tokens." |
-| 1:28–1:40 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: validation has 625 rows, R4 reuses validation for ensemble selection and the gate, and R0 is still slightly better on test BSS. Code, live report and tests are in the public repo." |
+| 0:00–0:09 | Title card: Door 03 — Impress the Grandmaster · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03 Track B: a modelling loop that has to survive the wild — with a fail-closed data gate and an out-of-sample deployment gate." |
+| 0:09–0:21 | Dataset cards: Door 15 primary (4,164 hourly rows, 21 PIT features, split 2,915 / 625 / 624) and Door 08 supporting (4,344 rows, 26 features, twelve fully missing contract features) | "We model next-four-hour volatility expansion on 4,164 hourly ES observations and use Door 08's native-NaN contract as a supporting pre-flight check." |
+| 0:21–0:46 | Terminal: `python3 src/autofit_pipeline.py --live` (hosted TabPFN-4 API, `model_path="v4_default"`); show R0 → R4 and the gate column. Call out: "live TabPFN-4 API — 60,000 credits." | "Every run first passes schema, NaN-drift and PIT-timestamp checks. Then five rounds run against live TabPFN-4: naive logistic, raw TabPFN-4, domain features with VIX butterfly and RV acceleration, native-NaN preservation, and a 20-iteration Caruana greedy ensemble. A round is deployed only if validation Brier falls and validation PR-AUC rises." |
+| 0:46–1:41 | Chart `results/autofit_progression.png` (KC Terminal Card: cyan/green BSS bars, violet/blue ROC-AUC lines, gold gate floor) + live metrics table | "R1 passes the gate over R0; R2 and R3 are blocked; R4 passes against R1 and becomes champion with validation BSS +0.1075 versus 0.090 for R0. Its 20-iteration greedy ensemble weights TabPFN-4 raw native at 0.65, engineered logistic at 0.20, LightGBM at 0.10 and domain-native TabPFN-4 at 0.05. On the official test split the champion scores ROC-AUC 0.681, PR-AUC 0.429, Brier 0.167, BSS plus 0.083 — and R0's test BSS of 0.088 is an honest reminder that 625 validation rows are noisy." |
+| 1:41–2:03 | Terminal: `python3 src/telegram_dispatcher.py --dry-run` shows `[DRY-RUN]`, live mode, probability 0.4166, threshold 0.1881, ELEVATED VOL EXPANSION RISK, audit SHA-256 4c1ae39a… | "The same model produces a deterministic pre-market briefing: live TabPFN-4 mode, probability 0.417 against a validation threshold of 0.188, regime call elevated, top drivers led by the IV/RV ratio, and a SHA-256 audit hash. Dry-run only, no tokens." |
+| 2:03–2:18 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: validation has 625 rows, R4 reuses validation for ensemble selection and the gate, and R0 is still slightly better on test BSS. Code, live report and tests are in the public repo." |
 
 ## Numbers used (from `results/metrics.json`)
 
@@ -61,8 +73,9 @@
 
 ## Checklist
 
-- [x] 100 seconds (within 60–120 s), 1080p, readable chart labels
+- [x] 137.7 seconds at natural narration pace (within 240 s hard cap), 1080p, readable chart labels
 - [x] Dataset facts match `README.md` and `shared/datasets/MANIFEST.json`
 - [x] Numbers match live `results/metrics.json` and `results/autofit_session_report.json`
 - [x] Champion, gate outcome, Brier/BSS/PR-AUC, baseline comparison and limitations shown
+- [x] Reproducible generator in repo: `src/record_demo_video.py` checks live metrics and script numbers, renders the six-scene deck with Playwright, synthesizes voice through `../shared/tts_voice.py` (local neural Kokoro TTS, `kokoro-onnx`, voice `af_heart`, speed 1.1, pronunciation normalization), encodes with ffmpeg through `../shared/demo_video.py`, and runs the optional `hex transcribe` check when `hex` is on PATH
 - [x] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing

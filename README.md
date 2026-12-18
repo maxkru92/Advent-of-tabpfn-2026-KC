@@ -177,7 +177,7 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 
 **Question:** Can a production-style modelling loop validate its inputs before every run, improve a volatility-expansion classifier over documented autofit rounds, and release a model only when an out-of-sample deployment gate passes?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-24 · [`Door README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`autofit_session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-24 · [`Door README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`autofit_session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`demo_video.mp4`](door-03-impress-grandmaster/results/demo_video.mp4) · [`record_demo_video.py`](door-03-impress-grandmaster/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -229,6 +229,7 @@ A round replaces the champion only if **validation Brier is strictly lower AND v
 .venv/bin/python door-03-impress-grandmaster/src/autofit_pipeline.py --live      # ~13 s, ~60,000 credits
 .venv/bin/python door-03-impress-grandmaster/src/plot_autofit.py               # autofit_progression.png + .html
 .venv/bin/python door-03-impress-grandmaster/src/telegram_dispatcher.py --dry-run
+.venv/bin/python door-03-impress-grandmaster/src/record_demo_video.py          # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-03-impress-grandmaster/tests -q
 ```
 
@@ -238,7 +239,7 @@ A round replaces the champion only if **validation Brier is strictly lower AND v
 
 **Question:** Can a live TabPFN-4 meta-labeling monitor fail closed through the MDQO Gate-7 veto and a deterministic P1..P6 regime state-machine with dynamic position sizing?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-24 · [`Door README`](door-03b-mdqo-gate7-monitor/README.md) · [`metrics.json`](door-03b-mdqo-gate7-monitor/results/metrics.json) · [`live_cache.npz`](door-03b-mdqo-gate7-monitor/results/live_cache.npz)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-24 · [`Door README`](door-03b-mdqo-gate7-monitor/README.md) · [`metrics.json`](door-03b-mdqo-gate7-monitor/results/metrics.json) · [`live_cache.npz`](door-03b-mdqo-gate7-monitor/results/live_cache.npz) · [`demo_video.mp4`](door-03b-mdqo-gate7-monitor/results/demo_video.mp4) · [`record_demo_video.py`](door-03b-mdqo-gate7-monitor/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -294,6 +295,7 @@ Selected-row metrics: Point-Estimate **8 trades**, 7 positives, **87.5%** win-ra
 .venv/bin/python door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --live      # uses cached live predictions; 0 new API calls from committed cache
 .venv/bin/python door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --offline-demo
 .venv/bin/python door-03b-mdqo-gate7-monitor/src/plot_mdqo_gate7.py
+.venv/bin/python door-03b-mdqo-gate7-monitor/src/record_demo_video.py           # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-03b-mdqo-gate7-monitor/tests -q
 ```
 
@@ -303,7 +305,7 @@ Selected-row metrics: Point-Estimate **8 trades**, 7 positives, **87.5%** win-ra
 
 **Question:** When is extra test-time reasoning worth its additional compute — and when should a fast path handle the routine ticks?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-29 · [`Door README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-29 · [`Door README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json) · [`demo_video.mp4`](door-08-tabpfn4-thinking/results/demo_video.mp4) · [`record_demo_video.py`](door-08-tabpfn4-thinking/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -383,6 +385,7 @@ Thinking ON costs **43.3×** the OFF fit time and **31.0×** total measured wall
 ```bash
 .venv/bin/python door-08-tabpfn4-thinking/src/benchmark_thinking.py --live     # writes metrics.json + timing.json
 .venv/bin/python door-08-tabpfn4-thinking/src/plot_pareto.py                  # regenerates both KC charts
+.venv/bin/python door-08-tabpfn4-thinking/src/record_demo_video.py            # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-08-tabpfn4-thinking/tests -q
 ```
 
@@ -392,7 +395,7 @@ Thinking ON costs **43.3×** the OFF fit time and **31.0×** total measured wall
 
 **Question:** Can an agentic workflow route natural-language questions, answer exact data lookups without ML hallucination, block leakage requests before any model call, run a live TabPFN-4 tool, and report honest out-of-sample metrics including calibration failures?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-31 · [`Door README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-31 · [`Door README`](door-10-best-predictive-agent/README.md) · [`metrics.json`](door-10-best-predictive-agent/results/metrics.json) · [`demo_transcript.json`](door-10-best-predictive-agent/results/demo_transcript.json) · [`demo_video.mp4`](door-10-best-predictive-agent/results/demo_video.mp4) · [`record_demo_video.py`](door-10-best-predictive-agent/src/record_demo_video.py)
 
 ### Architecture — deterministic router + fail-closed preflight + live tool
 
@@ -474,6 +477,7 @@ Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are 
 .venv/bin/python door-10-best-predictive-agent/src/benchmark_agent.py --live
 .venv/bin/python door-10-best-predictive-agent/src/plot_agent_output.py
 .venv/bin/python door-10-best-predictive-agent/src/demo_cli.py --query "Rank the ES 0DTE windows"
+.venv/bin/python door-10-best-predictive-agent/src/record_demo_video.py        # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-10-best-predictive-agent/tests -q
 ```
 
@@ -483,7 +487,7 @@ Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are 
 
 **Question:** Does a point-in-time four-table star schema with hosted TabPFN-Rel beat manual flattening and gradient boosting — and how big is the leakage illusion if the temporal cutoff is omitted?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-05 · [`Door README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`timing.json`](door-15-tabpfn-rel/results/timing.json) · [`predictions_test.csv`](door-15-tabpfn-rel/results/predictions_test.csv)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-05 · [`Door README`](door-15-tabpfn-rel/README.md) · [`metrics.json`](door-15-tabpfn-rel/results/metrics.json) · [`timing.json`](door-15-tabpfn-rel/results/timing.json) · [`predictions_test.csv`](door-15-tabpfn-rel/results/predictions_test.csv) · [`demo_video.mp4`](door-15-tabpfn-rel/results/demo_video.mp4) · [`record_demo_video.py`](door-15-tabpfn-rel/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -542,6 +546,7 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 ```bash
 .venv/bin/python door-15-tabpfn-rel/src/run_relational_benchmark.py --live    # ~53 s, hosted TabPFN-4 + TabPFN-Rel
 .venv/bin/python door-15-tabpfn-rel/src/plot_rel_results.py                  # rel_vs_flattened_gbdt.png + .html
+.venv/bin/python door-15-tabpfn-rel/src/record_demo_video.py                 # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-15-tabpfn-rel/tests -q
 ```
 
@@ -549,7 +554,7 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 
 **Question:** Can a hosted TabPFN-4 model adapt a simulated 8-joint quadruped to an icy surface from a k=200 sensor context, predict all eight joint torques in one call, and warn of a fall 0.5 s ahead — while a leaky future-sensor control is measured and excluded?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-07 · [`Door README`](door-17-give-tabby-limbs/README.md) · [`metrics.json`](door-17-give-tabby-limbs/results/metrics.json) · [`timing.json`](door-17-give-tabby-limbs/results/timing.json) · [`live_cache.npz`](door-17-give-tabby-limbs/results/live_cache.npz)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-07 · [`Door README`](door-17-give-tabby-limbs/README.md) · [`metrics.json`](door-17-give-tabby-limbs/results/metrics.json) · [`timing.json`](door-17-give-tabby-limbs/results/timing.json) · [`live_cache.npz`](door-17-give-tabby-limbs/results/live_cache.npz) · [`demo_video.mp4`](door-17-give-tabby-limbs/results/demo_video.mp4) · [`record_demo_video.py`](door-17-give-tabby-limbs/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -614,6 +619,7 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 .venv/bin/python door-17-give-tabby-limbs/src/control_loop.py --live --backend auto   # guarded live run
 .venv/bin/python door-17-give-tabby-limbs/src/render_gif.py --backend auto
 .venv/bin/python door-17-give-tabby-limbs/src/plot_door17.py
+.venv/bin/python door-17-give-tabby-limbs/src/record_demo_video.py           # re-records results/demo_video.mp4 (shared Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-17-give-tabby-limbs/tests -q
 ```
 
@@ -711,7 +717,7 @@ Live TabPFN-4 (`tabpfn-client>=0.11.2`; `tabpfn-rel[api]>=0.0.6` for Door 15) re
 ```bash
 uv venv --python 3.12 .venv
 source .venv/bin/activate
-uv pip install -r requirements.txt   # numpy, pandas, pyarrow, scikit-learn, lightgbm, playwright, pillow, pytest, python-dotenv, tabpfn-client, tabpfn-rel[api]
+uv pip install -r requirements.txt   # numpy, pandas, pyarrow, scikit-learn, lightgbm, playwright, kokoro-onnx, pillow, pytest, python-dotenv, tabpfn-client, tabpfn-rel[api]
 python shared/security_scan.py
 ```
 
@@ -809,7 +815,7 @@ Advent-of-tabpfn-2026-KC/
 └── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json` and `src/record_demo_video.py` to re-record `results/demo_video.mp4`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
+All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, a reproducible `src/record_demo_video.py` and recorded `results/demo_video.mp4` (shared Kokoro voice `af_heart`, speed 1.1, optional `hex transcribe` check), and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`); their `VIDEO_SCRIPT.md` files stay placeholder scaffolds without a recorded demo video until opening day.
 
 ### Chart inventory
 

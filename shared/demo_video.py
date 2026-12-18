@@ -17,18 +17,21 @@ scene bodies, and validate their committed metrics before recording.
 """
 from __future__ import annotations
 
+import argparse
 import base64
 import html
 import json
+import math
 import os
 import re
 import shutil
 import struct
 import subprocess
+import sys
 import tempfile
 import wave
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import tts_voice
 
@@ -431,6 +434,130 @@ def record_demo(
     return {"out_path": out_path, "timeline": timeline_data, "video": video_info, "hex": hex_info}
 
 
+def format_clock(seconds: float) -> str:
+    minutes = int(seconds // 60)
+    return "%d:%02d" % (minutes, int(round(seconds - minutes * 60)))
+
+
+def _repo_relative(path: Path) -> str:
+    try:
+        return path.resolve().relative_to(Path(__file__).resolve().parents[1]).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def _print_hex_summary(hex_info: Dict[str, Any]) -> None:
+    if hex_info.get("available") and hex_info.get("transcript"):
+        print("  hex transcript: %d chars" % len(hex_info["transcript"]))
+        if hex_info.get("matched") or hex_info.get("missing"):
+            print(
+                "  hex terms: %d matched, %d missing%s"
+                % (
+                    len(hex_info.get("matched") or []),
+                    len(hex_info.get("missing") or []),
+                    (" — " + ", ".join(hex_info.get("missing") or [])) if hex_info.get("missing") else "",
+                )
+            )
+    elif hex_info.get("error"):
+        print("  hex transcript check skipped: %s" % hex_info["error"])
+
+
+def run_video_cli(
+    *,
+    door_label: str,
+    description: str,
+    default_out: Path,
+    scene_labels: Sequence[str],
+    record_fn: Callable[..., Dict[str, Any]],
+    door_arguments: Callable[[argparse.ArgumentParser], None],
+    door_kwargs: Callable[[argparse.Namespace], Dict[str, Any]],
+    argv: Optional[Sequence[str]] = None,
+) -> int:
+    """Shared door CLI: parse arguments, call ``record_fn`` and print the summary."""
+    parser = argparse.ArgumentParser(description=description)
+    parser.add_argument(
+        "--out", default=str(default_out), help="Output MP4 path (default: %s)." % _repo_relative(default_out)
+    )
+    door_arguments(parser)
+    parser.add_argument("--voice", default=tts_voice.DEFAULT_VOICE, help="Kokoro voice name (default: af_heart).")
+    parser.add_argument(
+        "--speed",
+        type=float,
+        default=tts_voice.DEFAULT_SPEED,
+        help="Kokoro speaking speed (default: 1.1; 1.0 is slower, higher is faster).",
+    )
+    parser.add_argument(
+        "--model-dir",
+        default=None,
+        help="Directory for kokoro-v1.0.onnx and voices-v1.0.bin (default: ~/.cache/kokoro-onnx).",
+    )
+    parser.add_argument(
+        "--work-dir",
+        default=None,
+        help="Keep deck.html, frames, voice clips, voice_track.wav, timeline.json and transcript.txt here.",
+    )
+    parser.add_argument("--no-hex-check", action="store_true", help="Skip the optional `hex transcribe` transcript check.")
+    parser.add_argument("--quiet", action="store_true", help="Only print errors and the final summary.")
+    args = parser.parse_args(argv)
+
+    if not math.isfinite(args.speed) or args.speed <= 0:
+        print("ERROR: --speed must be a positive number.", file=sys.stderr)
+        return 2
+
+    temp_dir: Optional[tempfile.TemporaryDirectory[str]] = None
+    try:
+        if args.work_dir:
+            work_dir = Path(args.work_dir)
+            if work_dir.exists() and not work_dir.is_dir():
+                raise RuntimeError("--work-dir %s exists and is not a directory." % work_dir)
+            work_dir.mkdir(parents=True, exist_ok=True)
+        else:
+            temp_dir = tempfile.TemporaryDirectory(prefix=door_label.replace(" ", "").lower() + "-video-")
+            work_dir = Path(temp_dir.name)
+
+        result = record_fn(
+            out_path=Path(args.out),
+            work_dir=work_dir,
+            voice=args.voice,
+            speed=args.speed,
+            model_dir=Path(args.model_dir) if args.model_dir else None,
+            hex_check=not args.no_hex_check,
+            **door_kwargs(args),
+        )
+    except (RuntimeError, OSError, ValueError) as exc:
+        print("ERROR: %s" % exc, file=sys.stderr)
+        return 2
+    finally:
+        if temp_dir is not None:
+            temp_dir.cleanup()
+
+    timeline = result["timeline"]
+    video = result["video"]
+    out_path = result["out_path"]
+    if not args.quiet:
+        print("%s demo video recorded: %s" % (door_label, out_path))
+        print("  voice=%s speed=%.2f (kokoro-onnx)" % (args.voice, args.speed))
+        print(
+            "  scenes starts: "
+            + ", ".join(
+                "%s (%s)" % (format_clock(t), label) for t, label in zip(timeline["scene_starts"], scene_labels)
+            )
+        )
+    print(
+        "OK: %s — duration=%.2fs size=%.2fMB %dx%d @%dfps h264/aac"
+        % (
+            out_path,
+            video["duration"],
+            video["size"] / 1024 / 1024,
+            VIDEO_WIDTH,
+            VIDEO_HEIGHT,
+            VIDEO_FPS,
+        )
+    )
+    _print_hex_summary(result.get("hex") or {})
+    return 0
+
+
 # ---------------------------------------------------------------------------
 # KC Terminal scene kit (shared CSS + HTML helpers)
 # ---------------------------------------------------------------------------
@@ -601,13 +728,6 @@ def footer(index: int, total: int, center: str, live_text: str = DEFAULT_FOOTER_
     )
 
 
-def topbar(right: str) -> str:
-    return (
-        '<div class="topbar"><span><span class="brand">KRUPP CAPITAL</span> · ADVENT OF TABPFN-4 2026</span>'
-        '<span class="right">%s</span></div>' % right
-    )
-
-
 def scene_section(
     index: int,
     total: int,
@@ -679,14 +799,3 @@ def closing_block(meta_text: str, *, status_html: str = "") -> str:
     )
 
 
-def add_hex_to_timeline(result: Dict[str, Any]) -> None:
-    """Small helper for door scripts that keep their own recording flow."""
-    hex_info = result.get("hex") or {}
-    if hex_info.get("available") and hex_info.get("transcript"):
-        print("  hex transcript: %d chars (%s)" % (len(hex_info["transcript"]), "saved transcript.txt"))
-        if hex_info.get("matched") or hex_info.get("missing"):
-            print("  hex terms: %d matched, %d missing%s" % (
-                len(hex_info.get("matched") or []),
-                len(hex_info.get("missing") or []),
-                (" — " + ", ".join(hex_info.get("missing") or [])) if hex_info.get("missing") else "",
-            ))

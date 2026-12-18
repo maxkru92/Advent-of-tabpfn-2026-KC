@@ -369,10 +369,11 @@ committed live TabPFN-4 run, if headline numbers or narration drift from
 above the 240-second hard cap. Output is written to a temporary sibling and
 replaces `results/demo_video.mp4` only after a successful encode and ffprobe
 check. Use `--speed`, `--voice`, `--model-dir`, `--out` and `--work-dir` to
-override defaults. Voice synthesis lives in the shared helper
-[`../shared/tts_voice.py`](../shared/tts_voice.py) (`synthesize_scene_clips`),
-so every future door video can reuse the same Kokoro voice standard; only the
-deck HTML/scene timing stays door-specific.
+override defaults. Voice synthesis and the recording pipeline live in the shared
+helpers [`../shared/tts_voice.py`](../shared/tts_voice.py) and
+[`../shared/demo_video.py`](../shared/demo_video.py), used by all seven verified
+doors' `record_demo_video.py` scripts; only the deck HTML and scene narration
+stay door-specific.
 
 To force a fresh live API run, delete `results/live_cache.npz` and
 `results/live_cache_meta.json` before `--live` (estimated 207,033 credits).

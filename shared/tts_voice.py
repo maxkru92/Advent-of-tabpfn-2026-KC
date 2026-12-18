@@ -2,9 +2,9 @@
 """Reusable local neural voice-over synthesis for the demo videos.
 
 Turns narration scenes into 48 kHz mono 16-bit WAV clips with the local
-Kokoro-82M model (``kokoro-onnx``, on-device ONNX inference). Door 01's
-``src/record_demo_video.py`` uses it, and future door video scripts can use the
-same helper so every video shares one voice standard.
+Kokoro-82M model (``kokoro-onnx``, on-device ONNX inference). Every door's
+``src/record_demo_video.py`` uses it through :mod:`shared.demo_video`, so every
+video shares one voice standard.
 
 Defaults: voice ``af_heart`` (US English, female), speed 1.1 (natural narration
 pace, about 105-110 words per minute), sentence pause 0.35 s, clause pause
@@ -53,12 +53,25 @@ KOKORO_VOICES_SHA256 = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c2
 # before synthesis only; the written script and on-screen text stay unchanged.
 PRONUNCIATION_RULES = (
     (re.compile(r"\bTabPFN-4\b"), "Tab P F N four"),
-    (re.compile(r"\bTabPFN-Rel\b"), "Tab P F N Rel"),
+    (re.compile(r"\bTabPFN-Rel\b"), "Tab P F N Rell"),
     (re.compile(r"\bTabPFN\b"), "Tab P F N"),
     (re.compile(r"\bPR-AUC\b"), "P R A U C"),
     (re.compile(r"\bROC-AUC\b"), "R O C A U C"),
     (re.compile(r"\bHistGradientBoosting\b"), "Hist Gradient Boosting"),
     (re.compile(r"\bHistGB\b"), "Hist G B"),
+    (re.compile(r"\bLightGBM\b"), "Light G B M"),
+    (re.compile(r"\bIV/RV\b"), "I V over R V"),
+    (re.compile(r"\bIV\b"), "I V"),
+    (re.compile(r"\bRV\b"), "R V"),
+    (re.compile(r"\bP_win\b"), "P win"),
+    (re.compile(r"\bv4_default\b"), "v four default"),
+    (re.compile(r"\bNaN-drift\b"), "nan drift"),
+    (re.compile(r"\bNaN\b"), "nan"),
+    (re.compile(r"\b([Pp])reflight\b"), lambda m: ("P" if m.group(1) == "P" else "p") + "re-flight"),
+    (re.compile(r"\b([Dd])oor15\b"), lambda m: ("D" if m.group(1) == "D" else "d") + "oor 15"),
+    (re.compile(r"(\d+(?:\.\d+)?)\s+ms\b"), r"\1 milliseconds"),
+    (re.compile(r"(\d+(?:\.\d+)?)\s+s\b"), r"\1 seconds"),
+    (re.compile(r"(\d+(?:\.\d+)?)\s+Hz\b"), r"\1 hertz"),
     (re.compile(r"\bBrier\b"), "Bryer"),
     (re.compile(r"\b([Rr])ecency\b"), lambda m: "Reesency" if m.group(1) == "R" else "reesency"),
 )
@@ -66,6 +79,7 @@ PRONUNCIATION_RULES = (
 
 def normalize_narration(text: str) -> str:
     """Apply pronunciation spelling fixes to narration text before TTS synthesis."""
+    text = text.replace("`", "")
     for pattern, replacement in PRONUNCIATION_RULES:
         text = pattern.sub(replacement, text)
     return text

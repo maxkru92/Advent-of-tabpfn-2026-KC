@@ -1,24 +1,37 @@
-# Door 03b — Video Script (90 seconds)
+# Door 03b — Video Script (~2:46, natural narration pace)
 
 **Krupp Capital · Advent of TabPFN-4 2026**
 
 | | |
 | --- | --- |
 | **Door** | 03b — MDQO Gate-7 Derivatives Desk Monitor · Track B "In the Wild" |
-| **Target length** | 90 seconds (hard cap 120) |
+| **Target length** | 170 seconds at natural narration pace (hard cap 240) |
 | **Format** | Screen recording (16:9, 1080p) + voice-over |
 | **Assets** | `results/gate7_veto_and_uncertainty.png`, `results/regime_state_size_cap.png`, `results/metrics.json`, `results/live_cache.npz`, live terminal |
+
+> **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
+> 166.0 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 9.0 MB.
+> Scene starts: ≈0:00 title, 0:13 dataset & layers, 0:35 engine, 1:08 chart 1,
+> 1:53 chart 2, 2:27 limitations. Generated reproducibly by
+> [`src/record_demo_video.py`](src/record_demo_video.py) (local neural Kokoro
+> voice `af_heart` from `../shared/tts_voice.py`, speed 1.1, pronunciation
+> normalization before synthesis; shared timeline/encoding helpers in
+> `../shared/demo_video.py`; optional `hex transcribe` check when `hex` is on
+> PATH; no API calls). The voice-over follows the script text and live numbers
+> above at natural narration pace; scene lengths adapt to the spoken narration
+> (about 13, 22, 33, 45, 35 and 18 seconds) and stay inside the 240-second hard
+> cap. Narration is read from this scene-plan table by the generator.
 
 ## Scene plan
 
 | Time | Visual | Voice-over |
 | --- | --- | --- |
-| 0:00–0:08 | Title card: Door 03b — MDQO Gate-7 Derivatives Desk Monitor · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03b Track B: a clean risk-control engine — fail-closed data gate, MDQO Gate-7 veto with epistemic entropy, and a six-state regime machine with dynamic position sizing." |
-| 0:08–0:22 | Dataset card: Door 15 primary (4,164 hourly ES rows, 21 PIT features, split 2,915 / 625 / 624) + Door 08 supporting contract + Layer A–E diagram | "We model next-four-hour volatility expansion on 4,164 hourly ES observations and use Door 08 as a fail-closed PIT contract check. Five deterministic layers: live TabPFN-4 adapter, Gate-7 veto, P1-to-P6 regime state-machine, desk monitor simulation, and strict metrics serialization." |
-| 0:22–0:42 | Terminal: `python3 door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --live`; show data gate PASSED and the four modes. Call out: "live hosted TabPFN-4 API, one fit plus one combined predict call." | "Every run passes schema, NaN-drift, split-count and PIT timestamp checks before any model call. Layer A gets live `v4_default` probabilities. Layer B computes normalized binary entropy U and passes only if P_win is at least 0.58 AND U is at most 0.25. Layer C runs P1 through P6 with priority P1 over P2 over P3 over P4 over P5 over P6, Schmitt hysteresis, and 0, 50 or 100 percent size caps." |
-| 0:42–1:02 | Chart 1: `gate7_veto_and_uncertainty.png` (green PASS / red VETO stacked bars, cyan full-test BSS line) + metrics table | "Live raw TabPFN-4 scores ROC-AUC 0.677, PR-AUC 0.419, Brier 0.168 and BSS plus 0.077 against train climatology. The GBDT direct-classifier baseline scores BSS plus 0.012. Point-Estimate passes only 8 of 624 bars — 1.3 percent — with 7 of 8 positive, but that sample is tiny. Strict Gate-7 vetoes all 624 bars: the model's maximum probability is 0.845, while U at or below 0.25 requires P above 0.958 on the positive side." |
-| 1:02–1:18 | Chart 2: `regime_state_size_cap.png` (cyan P_win, red dashed entropy U, violet regime cap, gold effective cap, shaded P1..P6 zones) | "Chart 2 shows the regime telemetry: P2 macro alarm covers 584 bars, 93.6 percent, with a 50 percent regime cap; P4 accel-neg covers 30 bars at 0 percent; P6 corridor covers 10 bars at 100 percent. Effective size cap is 0 percent on every bar because Gate-7 veto overrides the regime cap. Latest test bar: P_win 0.433, U 0.987, VETO, P2 macro alarm, effective cap 0 percent — no trade." |
-| 1:18–1:28 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: zero trades is the intended fail-closed result under this strict entropy ceiling, not a claim that the threshold should be relaxed on test data. Regime P4 and P5 are simple proxies, no broker or execution code is included, and the security scan reports zero findings." |
+| 0:00–0:13 | Title card: Door 03b — MDQO Gate-7 Derivatives Desk Monitor · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03b Track B: a clean risk-control engine — fail-closed data gate, MDQO Gate-7 veto with epistemic entropy, and a six-state regime machine with dynamic position sizing." |
+| 0:13–0:35 | Dataset card: Door 15 primary (4,164 hourly ES rows, 21 PIT features, split 2,915 / 625 / 624) + Door 08 supporting contract + Layer A–E diagram | "We model next-four-hour volatility expansion on 4,164 hourly ES observations and use Door 08 as a fail-closed PIT contract check. Five deterministic layers: live TabPFN-4 adapter, Gate-7 veto, P1-to-P6 regime state-machine, desk monitor simulation, and strict metrics serialization." |
+| 0:35–1:08 | Terminal: `python3 door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --live`; show data gate PASSED and the four modes. Call out: "live hosted TabPFN-4 API, one fit plus one combined predict call." | "Every run passes schema, NaN-drift, split-count and PIT timestamp checks before any model call. Layer A gets live `v4_default` probabilities. Layer B computes normalized binary entropy U and passes only if P_win is at least 0.58 AND U is at most 0.25. Layer C runs P1 through P6 with priority P1 over P2 over P3 over P4 over P5 over P6, Schmitt hysteresis, and 0, 50 or 100 percent size caps." |
+| 1:08–1:53 | Chart 1: `gate7_veto_and_uncertainty.png` (green PASS / red VETO stacked bars, cyan full-test BSS line) + metrics table | "Live raw TabPFN-4 scores ROC-AUC 0.677, PR-AUC 0.419, Brier 0.168 and BSS plus 0.077 against train climatology. The GBDT direct-classifier baseline scores BSS plus 0.012. Point-Estimate passes only 8 of 624 bars — 1.3 percent — with 7 of 8 positive, but that sample is tiny. Strict Gate-7 vetoes all 624 bars: the model's maximum probability is 0.845, while U at or below 0.25 requires P above 0.958 on the positive side." |
+| 1:53–2:27 | Chart 2: `regime_state_size_cap.png` (cyan P_win, red dashed entropy U, violet regime cap, gold effective cap, shaded P1..P6 zones) | "Chart 2 shows the regime telemetry: P2 macro alarm covers 584 bars, 93.6 percent, with a 50 percent regime cap; P4 accel-neg covers 30 bars at 0 percent; P6 corridor covers 10 bars at 100 percent. Effective size cap is 0 percent on every bar because Gate-7 veto overrides the regime cap. Latest test bar: P_win 0.433, U 0.987, VETO, P2 macro alarm, effective cap 0 percent — no trade." |
+| 2:27–2:46 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: zero trades is the intended fail-closed result under this strict entropy ceiling, not a claim that the threshold should be relaxed on test data. Regime P4 and P5 are simple proxies, no broker or execution code is included, and the security scan reports zero findings." |
 
 ## Numbers used (from `results/metrics.json`)
 
@@ -70,8 +83,10 @@
 
 ## Checklist
 
-- [x] 90 seconds (within 60–120 s), 1080p, readable chart labels
+- [x] 166.0 s at natural narration pace (within the 240 s hard cap), 1080p, readable chart labels
 - [x] Dataset facts match `README.md` and `shared/datasets/MANIFEST.json`
 - [x] Numbers match live `results/metrics.json` and `results/live_cache.npz`
 - [x] Gate-7 outcome, regime distribution, fail-closed behavior and limitations shown
+- [x] Demo video recorded from this script (`results/demo_video.mp4`: 166.0 s, 1920×1080, H.264/AAC voice-over)
+- [x] Reproducible generator: `src/record_demo_video.py` validates live metrics + telemetry cache, renders six scenes with Playwright, synthesizes voice via `../shared/tts_voice.py` (Kokoro `af_heart`, speed 1.1, pronunciation normalization), encodes with ffmpeg via `../shared/demo_video.py` and runs the optional `hex transcribe` check when `hex` is on PATH
 - [x] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing

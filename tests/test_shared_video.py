@@ -16,7 +16,16 @@ from shared import demo_video, tts_voice
 def test_normalize_narration_fixes_technical_terms():
     text = "PR-AUC and ROC-AUC beat HistGB; TabPFN-4 with Brier and recency weighting; TabPFN-Rel."
     assert tts_voice.normalize_narration(text) == (
-        "P R A U C and R O C A U C beat Hist G B; Tab P F N four with Bryer and reesency weighting; Tab P F N Rel."
+        "P R A U C and R O C A U C beat Hist G B; Tab P F N four with Bryer and reesency weighting; Tab P F N Rell."
+    )
+    assert tts_voice.normalize_narration("P_win and IV/RV with IV and RV drivers") == (
+        "P win and I V over R V with I V and R V drivers"
+    )
+    assert tts_voice.normalize_narration(
+        "`v4_default` with LightGBM, NaN-drift and native-NaN; preflight; door15; 0.5 s; 1365 ms; 20 Hz"
+    ) == (
+        "v four default with Light G B M, nan drift and native-nan; pre-flight; door 15; "
+        "0.5 seconds; 1365 milliseconds; 20 hertz"
     )
     assert tts_voice.normalize_narration("Recency arm") == "Reesency arm"
     assert tts_voice.normalize_narration("HistGradientBoosting baseline") == "Hist Gradient Boosting baseline"
