@@ -20,6 +20,8 @@ live = ["tabpfn-client>=0.11.2", "python-dotenv>=1.0.1"]
 tabpfn-client = ["tabpfn-client>=0.11.2", "python-dotenv>=1.0.1"]
 # Local open-weights package (not used for v4_default in this door).
 tabpfn = ["tabpfn"]
+# Demo video voice-over: local neural Kokoro TTS (model files download once).
+video = ["kokoro-onnx>=0.6.1"]
 
 [build-system]
 requires = ["setuptools>=68"]

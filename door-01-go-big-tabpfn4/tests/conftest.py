@@ -34,3 +34,8 @@ def benchmark_module() -> Any:
 @pytest.fixture(scope="session")
 def plot_module() -> Any:
     return load_door_module("door01_plot_scaling", "src/plot_scaling.py")
+
+
+@pytest.fixture(scope="session")
+def video_module() -> Any:
+    return load_door_module("door01_record_demo_video", "src/record_demo_video.py")

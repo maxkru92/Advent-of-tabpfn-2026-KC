@@ -8,6 +8,8 @@ import struct
 import subprocess
 import sys
 import time
+import types
+import wave
 from pathlib import Path
 
 import numpy as np
@@ -614,6 +616,230 @@ def test_live_factory_reads_credential_and_uses_v4_default(benchmark_module, mon
     monkeypatch.setattr(benchmark_module, "load_live_credential", lambda: None)
     with pytest.raises(RuntimeError, match="Live mode requires"):
         benchmark_module._make_live_tabpfn_classifier()
+
+
+def test_demo_video_script_metrics_deck_and_guard(video_module):
+    metrics_path = DOOR_DIR / "results" / "metrics.json"
+    payload = video_module.load_live_metrics(metrics_path)
+    assert payload["meta"]["live_tabpfn_used"] is True
+    assert len(video_module.SCENES) == 6
+    assert all(len(scene) > 80 for scene in video_module.SCENES)
+
+    html = video_module.build_deck_html(
+        DOOR_DIR / "results" / "scaling_auc_vs_rows.png",
+        DOOR_DIR / "results" / "tail_calibration_reliability.png",
+    )
+    for index in range(1, 7):
+        assert 'id="s%d"' % index in html
+    assert html.count('class="scene"') == 6
+    assert "__CHART1__" not in html and "__CHART2__" not in html
+    assert html.count("data:image/png;base64,") == 2
+    assert "Live run:" in html and "Live cluster" not in html
+    assert "Full context · 74,579 rows · live" in html
+    assert "Baselines · full context · test" in html
+    assert "raw BSS <b>+0.000016</b> · ECE <b>0.0242</b>" in html
+    assert "/Users/" not in html and "/home/" not in html and "file://" not in html
+
+    script_text = (DOOR_DIR / "VIDEO_SCRIPT.md").read_text(encoding="utf-8")
+    narration_rows = re.findall(r'^\|\s*[^|]+\|[^|]+\|\s*"(.+)"\s*\|\s*$', script_text, flags=re.M)
+    assert narration_rows == video_module.SCENES
+
+    drift = json.loads(json.dumps(payload))
+    drift["meta"]["offline_surrogate"] = True
+    with pytest.raises(RuntimeError, match="offline-demo"):
+        video_module.verify_metrics(drift)
+    drift = json.loads(json.dumps(payload))
+    full = [row for row in drift["results"] if row["context"]["label"] == "full"][0]
+    full["metrics"]["tabpfn4_live"]["pr_auc"] = 0.49
+    with pytest.raises(RuntimeError, match="no longer matches"):
+        video_module.verify_metrics(drift)
+    with pytest.raises(FileNotFoundError):
+        video_module.load_live_metrics(DOOR_DIR / "results" / "does_not_exist.json")
+
+
+def test_demo_video_script_timeline_assembly(video_module, tmp_path, monkeypatch):
+    clips = []
+    for index in range(6):
+        clip = tmp_path / ("clip%d.wav" % index)
+        pcm = b"\x01\x00" * (48000 // 2)  # 0.5 s tone-like PCM per scene
+        video_module.write_wav_mono48k(clip, pcm)
+        clips.append(clip)
+    monkeypatch.setattr(video_module, "probe_duration", lambda path: 0.5)
+
+    timeline, pcm = video_module.assemble_voice_track(clips)
+    assert timeline["total_duration"] == pytest.approx(0.25 + 6 * 0.7)
+    assert timeline["scene_starts"] == pytest.approx([0.25 + 0.7 * i for i in range(6)])
+    assert timeline["voice_starts"] == pytest.approx([0.25 + 0.7 * i + 0.10 for i in range(6)])
+    assert len(pcm) == round(timeline["total_duration"] * 48000) * 2
+    assert pcm[: round(0.25 * 48000) * 2] == b"\x00" * (round(0.25 * 48000) * 2)
+    assert pcm[round(0.35 * 48000) * 2 : round(0.35 * 48000) * 2 + 4] == b"\x01\x00\x01\x00"
+
+    with pytest.raises(RuntimeError, match="hard cap"):
+        video_module.assemble_voice_track(clips, max_duration=3.0)
+    with pytest.raises(ValueError, match="Expected 6"):
+        video_module.assemble_voice_track(clips[:5])
+
+    frames = [tmp_path / ("scene%d.png" % i) for i in range(1, 7)]
+    concat = tmp_path / "concat.txt"
+    video_module.write_concat_file(frames, timeline["scene_durations"], concat)
+    lines = concat.read_text(encoding="utf-8").splitlines()
+    assert sum(line.startswith("file '") for line in lines) == 7
+    assert sum(line.startswith("duration ") for line in lines) == 6
+    assert lines[-1].startswith("file '") and lines[-1].endswith("scene6.png'")
+
+
+def test_demo_video_script_cli_errors_are_clean(video_module, tmp_path, capsys, monkeypatch):
+    not_a_dir = tmp_path / "workfile"
+    not_a_dir.write_text("x", encoding="utf-8")
+    rc = video_module.main(["--work-dir", str(not_a_dir)])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "ERROR:" in err and "Traceback" not in err and "not a directory" in err
+
+    bad_metrics = tmp_path / "bad.json"
+    bad_metrics.write_text(
+        json.dumps({"meta": {"execution_mode": "live", "live_tabpfn_used": True, "offline_surrogate": False, "tabpfn_arm_id": "tabpfn4_live"}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(RuntimeError, match="Unexpected dataset path"):
+        video_module.load_live_metrics(bad_metrics)
+
+    bad_nested = json.loads((DOOR_DIR / "results" / "metrics.json").read_text(encoding="utf-8"))
+    ten_k = next(row for row in bad_nested["results"] if row["context"]["label"] == "10k")
+    del ten_k["metrics"]["tabpfn4_live"]["pr_auc"]
+    bad_nested_path = tmp_path / "bad_nested.json"
+    bad_nested_path.write_text(json.dumps(bad_nested), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="missing or has malformed fields"):
+        video_module.load_live_metrics(bad_nested_path)
+
+    monkeypatch.setattr(video_module, "verify_metrics", lambda payload: None)
+
+    def _preflight_fail(voice):
+        raise RuntimeError("`kokoro-onnx` required for test")
+
+    called = {"render": False}
+
+    def _fake_render(html, work_dir):
+        called["render"] = True
+        return []
+
+    monkeypatch.setattr(video_module, "preflight_environment", _preflight_fail)
+    monkeypatch.setattr(video_module, "render_scene_frames", _fake_render)
+    rc = video_module.main(["--work-dir", str(tmp_path / "preflight_work")])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "ERROR:" in err and "Traceback" not in err and called["render"] is False
+
+    rc = video_module.main(["--speed", "0"])
+    assert rc == 2
+    err = capsys.readouterr().err
+    assert "ERROR:" in err and "--speed" in err
+
+
+def test_demo_video_script_kokoro_voice_pipeline(video_module, tmp_path, monkeypatch):
+    from shared import tts_voice
+
+    normalized = tts_voice.normalize_narration(
+        "TabPFN-4 beats HistGB on PR-AUC and ROC-AUC with Brier and recency weighting; TabPFN scales."
+    )
+    assert normalized == (
+        "Tab P F N four beats Hist G B on P R A U C and R O C A U C with Bryer and reesency weighting; Tab P F N scales."
+    )
+    pcm = tts_voice.float_to_pcm16(np.array([0.0, 0.5, -0.5, 2.0], dtype=np.float32))
+    assert len(pcm) == 8
+    assert pcm[:2] == b"\x00\x00"
+    resampled = tts_voice.resample_to_48k(np.ones(10, dtype=np.float32), 24000)
+    assert len(resampled) == 20
+    assert video_module.MAX_DURATION_SECONDS == 240.0
+    assert video_module.DEFAULT_VOICE == "af_heart" == tts_voice.DEFAULT_VOICE
+    assert video_module.DEFAULT_SPEED == 1.1 == tts_voice.DEFAULT_SPEED
+
+    model_dir = tmp_path / "kokoro-model"
+    model_dir.mkdir()
+    model_path = model_dir / tts_voice.KOKORO_MODEL_NAME
+    voices_path = model_dir / tts_voice.KOKORO_VOICES_NAME
+    model_bytes, voices_bytes = b"model", b"voices"
+    model_path.write_bytes(model_bytes)
+    voices_path.write_bytes(voices_bytes)
+    monkeypatch.setattr(tts_voice, "KOKORO_MODEL_SIZE", len(model_bytes))
+    monkeypatch.setattr(tts_voice, "KOKORO_MODEL_SHA256", hashlib.sha256(model_bytes).hexdigest())
+    monkeypatch.setattr(tts_voice, "KOKORO_VOICES_SIZE", len(voices_bytes))
+    monkeypatch.setattr(tts_voice, "KOKORO_VOICES_SHA256", hashlib.sha256(voices_bytes).hexdigest())
+    assert tts_voice.ensure_model(model_dir) == (model_path, voices_path)
+    assert video_module.ensure_kokoro_model(model_dir) == (model_path, voices_path)
+
+    # A corrupt cached file is replaced by a verified download; a failed download is a clean error.
+    downloads = []
+
+    def _fake_download(url, target, expected_size, expected_sha256):
+        downloads.append(target.name)
+        target.write_bytes(model_bytes if target.name == tts_voice.KOKORO_MODEL_NAME else voices_bytes)
+
+    model_path.write_bytes(b"corrupt")
+    monkeypatch.setattr(tts_voice, "_download_file", _fake_download)
+    assert tts_voice.ensure_model(model_dir) == (model_path, voices_path)
+    assert downloads == [tts_voice.KOKORO_MODEL_NAME]
+
+    def _broken_download(url, target, expected_size, expected_sha256):
+        raise RuntimeError("network down")
+
+    model_path.write_bytes(b"corrupt")
+    monkeypatch.setattr(tts_voice, "_download_file", _broken_download)
+    with pytest.raises(RuntimeError, match="missing or corrupt"):
+        tts_voice.ensure_model(model_dir)
+    model_path.write_bytes(model_bytes)
+
+    created = []
+
+    class FakeKokoro:
+        def __init__(self, model, voices):
+            if model.endswith("bad.onnx"):
+                raise ValueError("InvalidProtobuf")
+            self.model, self.voices = model, voices
+
+        def get_voices(self):
+            return ["af_heart"]
+
+        def create(self, text, voice, speed, lang, sentence_pause, clause_pause):
+            created.append((text, voice, speed, lang, sentence_pause, clause_pause))
+            return np.zeros(2400, dtype=np.float32), 24000
+
+    fake_module = types.ModuleType("kokoro_onnx")
+    fake_module.Kokoro = FakeKokoro
+    monkeypatch.setitem(sys.modules, "kokoro_onnx", fake_module)
+    real_preflight = tts_voice.preflight_environment
+    monkeypatch.setattr(tts_voice, "preflight_environment", lambda voice: None)
+
+    clips = video_module.synthesize_voice_clips(["one", "two"], tmp_path, "af_heart", 1.1, model_dir)
+    assert [clip.name for clip in clips] == ["scene1.wav", "scene2.wav"]
+    assert created[0] == ("one", "af_heart", 1.1, "en-us", tts_voice.SENTENCE_PAUSE, tts_voice.CLAUSE_PAUSE)
+    for clip in clips:
+        with wave.open(str(clip), "rb") as handle:
+            assert handle.getframerate() == 48000
+            assert handle.getnchannels() == 1
+            assert handle.getsampwidth() == 2
+            assert handle.getnframes() == 4800
+    with pytest.raises(RuntimeError, match="Unknown Kokoro voice"):
+        video_module.synthesize_voice_clips(["one"], tmp_path, "not_a_voice", 1.1, model_dir)
+
+    monkeypatch.setattr(
+        tts_voice,
+        "ensure_model",
+        lambda model_dir=None: (tmp_path / "bad.onnx", voices_path),
+    )
+    with pytest.raises(RuntimeError, match="Could not load the Kokoro model"):
+        video_module.synthesize_voice_clips(["one"], tmp_path, "af_heart", 1.1, model_dir)
+
+    real_find_spec = tts_voice.importlib.util.find_spec
+
+    def _no_kokoro(name):
+        return None if name == "kokoro_onnx" else real_find_spec(name)
+
+    monkeypatch.setattr(tts_voice.importlib.util, "find_spec", _no_kokoro)
+    monkeypatch.setattr(tts_voice.shutil, "which", lambda tool: "/usr/bin/" + tool)
+    monkeypatch.setattr(tts_voice, "preflight_environment", real_preflight)
+    with pytest.raises(RuntimeError, match="kokoro-onnx"):
+        video_module.preflight_environment("af_heart")
 
 
 def test_committed_metrics_are_live_tabpfn4(benchmark_module, plot_module):

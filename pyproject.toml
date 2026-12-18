@@ -24,6 +24,8 @@ dependencies = [
 # tabpfn-client >= 0.11.2 (Python >= 3.10); Door 15 additionally uses hosted
 # tabpfn-rel (RPI/DFS extras). The local open-weights package `tabpfn` remains optional.
 tabpfn = ["tabpfn-client>=0.11.2", "tabpfn-rel[api]>=0.0.6", "python-dotenv>=1.0.1"]
+# Demo video voice-over: local neural Kokoro TTS (model files download once).
+video = ["kokoro-onnx>=0.6.1"]
 
 [tool.uv]
 package = false

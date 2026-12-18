@@ -323,7 +323,11 @@ Run from the repository root (`.venv` on Python 3.12 / uv):
 uv venv --python 3.12 .venv
 uv pip install --python .venv/bin/python -r requirements.txt
 # requirements include: numpy, pandas, pyarrow, scikit-learn, lightgbm,
-# python-dotenv, tabpfn-client>=0.11.2, tabpfn-rel>=0.0.6, playwright, pytest
+# python-dotenv, tabpfn-client>=0.11.2, tabpfn-rel>=0.0.6, playwright, pillow, pytest
+# Re-recording the demo video uses the shared neural voice helper
+# shared/tts_voice.py (kokoro-onnx, voice af_heart, speed 1.1), ffmpeg/ffprobe
+# and Playwright Chrome/Chromium; the Kokoro model files download once (~350 MB)
+# and are SHA-256 verified. No API calls and no credentials are needed.
 
 # Create .env (ignored by git) with your own hosted TabPFN-4 credentials:
 #   TABPFN_TOKEN=your_token_here
@@ -348,10 +352,27 @@ From the repository root:
 .venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --offline-demo
 # -> writes results/metrics_offline_demo.json when results/metrics.json is live
 
-# Tests (20 tests, no real API calls) + security gate:
+# Re-record the demo video from committed live metrics + charts (local neural
+# Kokoro voice af_heart, speed 1.1; ffmpeg/ffprobe, Playwright Chrome/Chromium):
+.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py
+# optional: keep deck.html, scene PNGs/WAVs, voice_track.wav and timeline.json outside the repo:
+.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py --work-dir /tmp/door01-video-work
+
+# Tests (24 tests, no real API calls) + security gate:
 .venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
 .venv/bin/python shared/security_scan.py --all
 ```
+
+`src/record_demo_video.py` fails closed if `results/metrics.json` is not the
+committed live TabPFN-4 run, if headline numbers or narration drift from
+`VIDEO_SCRIPT.md`, or if required tools are missing; it also refuses narration
+above the 240-second hard cap. Output is written to a temporary sibling and
+replaces `results/demo_video.mp4` only after a successful encode and ffprobe
+check. Use `--speed`, `--voice`, `--model-dir`, `--out` and `--work-dir` to
+override defaults. Voice synthesis lives in the shared helper
+[`../shared/tts_voice.py`](../shared/tts_voice.py) (`synthesize_scene_clips`),
+so every future door video can reuse the same Kokoro voice standard; only the
+deck HTML/scene timing stays door-specific.
 
 To force a fresh live API run, delete `results/live_cache.npz` and
 `results/live_cache_meta.json` before `--live` (estimated 207,033 credits).
@@ -383,10 +404,11 @@ door-01-go-big-tabpfn4/
 │   ├── live_client.py         # live tabpfn-client auth/runner, prediction cache, model-arm factories
 │   ├── metrics_stats.py       # metrics, calibration, bootstrap, step-15, selective, recency, latency
 │   ├── dataset_prep.py        # dataset loading, embargo, context sampling, regime proxy
-│   └── plot_scaling.py        # KC Terminal ECharts from results/metrics.json
+│   ├── plot_scaling.py        # KC Terminal ECharts from results/metrics.json
+│   └── record_demo_video.py   # reproducible demo video recorder (shared Kokoro voice af_heart speed 1.1, Playwright + ffmpeg)
 ├── tests/
 │   ├── conftest.py
-│   └── test_scaling.py    # 20 tests: embargo, metrics, recency, bootstrap, live mock/auth, CLI, charts
+│   └── test_scaling.py    # 24 tests: embargo, metrics, recency, bootstrap, live mock/auth, CLI, charts, video script
 ├── data/.gitkeep          # local scratch only — raw data is never committed
 ├── results/
 │   ├── metrics.json       # LIVE TabPFN-4 run: per-context metrics, recency, bootstrap, step-15, selective
@@ -395,8 +417,9 @@ door-01-go-big-tabpfn4/
 │   ├── live_cache_meta.json       # per-call fit/predict timing + estimated credits (no secrets)
 │   ├── scaling_auc_vs_rows.png / .html
 │   ├── tail_calibration_reliability.png / .html
+│   ├── demo_video.mp4      # recorded demo video: 178.4 s, 1920×1080, H.264/AAC voice-over
 │   └── .gitkeep
-└── VIDEO_SCRIPT.md        # 90-second demo script with exact live numbers
+└── VIDEO_SCRIPT.md        # ~3-minute demo script with exact live numbers
 ```
 
 Checklist before opening a pull request:
@@ -408,16 +431,34 @@ Checklist before opening a pull request:
 - [x] Session-cluster bootstrap (1,000 reps, 44 sessions), disjoint step=15 check, selective prediction, recency-weighting arm
 - [x] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded in this README
 - [x] `VIDEO_SCRIPT.md` finalized and consistent with live `results/metrics.json`
+- [x] Demo video recorded from `VIDEO_SCRIPT.md` (`results/demo_video.mp4`: 178.4 s, 1920×1080, H.264/AAC voice-over)
+- [x] Demo video reproducible via `src/record_demo_video.py` from committed live metrics and charts (no credentials/API calls)
 - [x] `python3 shared/security_scan.py --all` prints `OK — 0 findings`
 - [x] No raw caches, credentials, tokens or absolute local paths committed (`.env` ignored)
 
 ## Video script
 
-[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — 90-second demo script (hook, dataset,
-embargo, live scaling chart, tail calibration, bootstrap/recency honesty,
-decision rule) with the exact live numbers from `results/metrics.json`.
+[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — ~3-minute demo script at natural
+narration pace (hook, dataset, embargo, live scaling chart, tail calibration,
+bootstrap/recency honesty, decision rule) with the exact live numbers from
+`results/metrics.json`.
+
+**Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) — 178.4 s
+(under the 240-second hard cap), 1920×1080, H.264 video + AAC stereo
+voice-over, 9.0 MB. The six scenes follow the script voice-over and use only
+the committed live metrics and KC Terminal Card charts. Generated by
+[`src/record_demo_video.py`](src/record_demo_video.py) (shared local neural
+Kokoro voice `af_heart` from [`../shared/tts_voice.py`](../shared/tts_voice.py),
+speed 1.1, shared timeline/encoding helpers from `../shared/demo_video.py`;
+`--speed`, `--voice`, `--model-dir` and `--work-dir` override defaults or keep
+the deck, frames, clips, timeline and transcript for inspection). Narration
+passes through pronunciation normalization before synthesis (e.g. `PR-AUC` →
+`P R A U C`, `ROC-AUC` → `R O C A U C`, `HistGB` → `Hist G B`, `TabPFN` →
+`Tab P F N`, `Brier` → `Bryer`, `recency` → `reesency`), and when `hex` is on
+PATH the generator runs an optional `hex transcribe` check on the final video
+(`--no-hex-check` skips it).
 
 **Status note:** Submission ready and verified in **live TabPFN-4** mode
-(20 tests passing, security scan 0 findings for this door, charts 1400×820 px).
+(24 tests passing, security scan 0 findings for this door, charts 1400×820 px).
 The offline-demo path remains reproducible in ~7 s and writes
 `results/metrics_offline_demo.json` without clobbering live artifacts.

@@ -37,6 +37,7 @@ The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://git
 - **One live API path** — hosted TabPFN-4 via `tabpfn-client >= 0.11.2` (`model_path="v4_default"`), and hosted TabPFN-Rel in Door 15. Credentials come from the gitignored repo-root `.env`; every path fails closed with exit code 2 without a key and never prints or commits one.
 - **One data kit** — three clean, anonymized Parquet datasets (zstd, each far below 60 MB) with provenance, schemas, missingness contracts and SHA-256 checksums in [`shared/datasets/MANIFEST.json`](shared/datasets/MANIFEST.json).
 - **One visual language** — Apache ECharts 5.6+ rendered through [`shared/kc_echarts_renderer.py`](shared/kc_echarts_renderer.py) as KC Terminal Cards: fixed tokens, mandatory bottom legend + takeaway + provenance, deterministic 1400×820 Retina PNG and interactive HTML with KC tooltips.
+- **One voice standard** — every demo video uses [`shared/tts_voice.py`](shared/tts_voice.py): local neural Kokoro-82M TTS (`kokoro-onnx`, voice `af_heart`, speed 1.1, natural pace) with pronunciation normalization, plus the shared scene/encoding pipeline in [`shared/demo_video.py`](shared/demo_video.py).
 - **One security gate** — [`shared/security_scan.py`](shared/security_scan.py) scans tracked/untracked files and CI runs the same gate on every push and pull request to `main`. A second CI job runs the full pytest suite without live credentials, including the documentation-consistency checks.
 - **One reproducible submission contract** — `--live` regenerates the committed live numbers, `--offline-demo` is a seeded credential-free check that writes separate `*_offline_demo.*` artifacts and never overwrites live results, and wall-clock measurements stay out of deterministic `metrics.json` files where charts depend on them.
 
@@ -54,7 +55,7 @@ The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://git
 | **22** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 | **24** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 
-**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on its official/held-out test split (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–120 s video script. The six primary-door live runs (Doors 01, 03, 08, 10, 15 and 17) plus the independent Door 03b live run are the single source of truth for every number and chart below. Doors 22 and 24 are scaffolds only: no task details are invented before opening day.
+**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on its official/held-out test split (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–180 s video script (natural narration pace). The six primary-door live runs (Doors 01, 03, 08, 10, 15 and 17) plus the independent Door 03b live run are the single source of truth for every number and chart below. Doors 22 and 24 are scaffolds only: no task details are invented before opening day.
 
 ---
 
@@ -111,7 +112,7 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 
 **Question:** Does TabPFN-4 improve as its in-context window grows on a large, noisy financial table — without leaking future information?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-22 · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json)
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-22 · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json) · [`demo_video.mp4`](door-01-go-big-tabpfn4/results/demo_video.mp4) · [`record_demo_video.py`](door-01-go-big-tabpfn4/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
@@ -166,6 +167,7 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 ```bash
 .venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --live    # uses cached live predictions; 0 new API calls from committed cache
 .venv/bin/python door-01-go-big-tabpfn4/src/plot_scaling.py                # regenerates both KC Terminal charts
+.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py           # re-records results/demo_video.mp4 (Kokoro af_heart + ffmpeg + Playwright; no API calls)
 .venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
 ```
 
@@ -807,7 +809,7 @@ Advent-of-tabpfn-2026-KC/
 └── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
+All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json` and `src/record_demo_video.py` to re-record `results/demo_video.mp4`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
 
 ### Chart inventory
 
@@ -924,7 +926,7 @@ Every submission follows the same contract:
 ```text
 door-XX-<name>/
 ├── README.md          # brief, status, dataset, setup, charts, results, limitations
-├── VIDEO_SCRIPT.md    # 60–120-second demo script with exact results numbers
+├── VIDEO_SCRIPT.md    # 60–180-second demo script with exact results numbers
 ├── pyproject.toml     # door package metadata (+ scikit-learn for verified doors)
 ├── src/               # reproducible code: --live (committed) + --offline-demo fallback
 ├── tests/             # pytest suite (mocked live path; no real API calls)
@@ -941,7 +943,7 @@ Shared rules for every submission:
 5. **Charts use the KC Terminal design system.** Render every chart with `render_kc_chart(...)`; commit deterministic `results/*.png` (2× Retina) plus `results/*.html`, keep the mandatory bottom legend, takeaway and provenance, and follow `shared/CHART_GUIDELINES.md`. Matplotlib/Seaborn is not allowed.
 6. **Datasets stay central where shared.** Door folders reference `shared/datasets/`; do not duplicate raw data into door folders. Door 17's deterministic simulated sensor log is generated by its own `src/collect_logs.py` and committed once under its `data/` folder.
 7. **Security scan passes.** `python3 shared/security_scan.py` must print `OK — 0 findings` before every commit; the GitHub Actions workflow `.github/workflows/security-scan.yml` enforces the same gate on every push and pull request to `main`.
-8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–120-second scene plan and only the numbers from `results/`.
+8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–180-second scene plan (natural narration pace) and only the numbers from `results/`.
 9. **Dual-mode execution with live-committed results.** Every verified door commits genuine `--live` hosted results (`results/metrics.json` declares live execution — `meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors, `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17 — using `tabpfn-client >= 0.11.2` with `model_path="v4_default"` or `tabpfn-rel` in Door 15; auth via the gitignored `.env`; fails closed without package or credential; no silent fallback). The seeded `--offline-demo` path (< 15 s, sklearn surrogates on the official splits) stays runnable for credential-free checks and writes `results/metrics_offline_demo.json` when live results exist, so live artifacts are never overwritten. Offline numbers are never presented as live TabPFN-4 API results; measured wall-clock timings live outside deterministic metrics where charts depend on them (Door 03b, Door 08, Door 15 and Door 17 `results/timing.json`).
 
 **Independent Challenge entries.** Each door folder is a separate submission for its own Challenge, with its own brief, code and results. Door 03b is an independent second Track B submission for Door 03 under Clause 4.4: it shares only the dataset and style kit, not Door 03 code. Shared infrastructure, security gates and derived datasets are reused, but no door project is resubmitted as another Challenge entry. The repository is public and the project code is licensed under Apache-2.0 (see [License](#license)).
