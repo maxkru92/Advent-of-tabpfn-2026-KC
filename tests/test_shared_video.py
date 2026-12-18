@@ -24,12 +24,25 @@ def test_normalize_narration_fixes_technical_terms():
     assert tts_voice.normalize_narration(
         "`v4_default` with LightGBM, NaN-drift and native-NaN; preflight; door15; 0.5 s; 1365 ms; 20 Hz"
     ) == (
-        "v four default with Light G B M, nan drift and native-nan; pre-flight; door 15; "
+        "vee four default with Light G B M, nan drift and native-nan; pre-flight; door fifteen; "
         "0.5 seconds; 1365 milliseconds; 20 hertz"
     )
     assert tts_voice.normalize_narration("Recency arm") == "Reesency arm"
     assert tts_voice.normalize_narration("HistGradientBoosting baseline") == "Hist Gradient Boosting baseline"
     assert tts_voice.normalize_narration("no technical terms here") == "no technical terms here"
+
+
+def test_normalize_narration_remaining_pronunciation_rules():
+    text = (
+        "us10y is all-NaN; the gitignored local env file; P4 accel-neg on the bar-keyed schema; "
+        "Door 15 and door15 and `v4_default`."
+    )
+    assert tts_voice.normalize_narration(text) == (
+        "U S ten-year is all-nan; the git ignored local E N V file; P4 negative acceleration on the bar keyed schema; "
+        "Door fifteen and door fifteen and vee four default."
+    )
+    assert tts_voice.normalize_narration("Gitignored ENV file and US10Y") == "Git ignored E N V file and U S ten-year"
+    assert tts_voice.normalize_narration("hosted TabPFN-4 v4_default") == "hosted Tab P F N four, vee four default"
 
 
 def test_parse_script_scenes_reads_door01_script():
@@ -67,6 +80,68 @@ def test_run_hex_check_matches_loose_spelling(tmp_path, monkeypatch):
     skipped = demo_video.run_hex_check(video, ("PR AUC",))
     assert skipped["available"] is False
     assert skipped["missing"] == ["PR AUC"]
+
+
+def _fake_record_fn(hex_info, calls=None):
+    def record_fn(**kwargs):
+        if calls is not None:
+            calls.append(kwargs)
+        out_path = kwargs["out_path"]
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_bytes(b"fake-mp4")
+        return {
+            "out_path": out_path,
+            "timeline": {"scene_starts": [0.25]},
+            "video": {"duration": 1.0, "size": 1024},
+            "hex": hex_info,
+        }
+
+    return record_fn
+
+
+def _run_cli(tmp_path, hex_info, argv, calls=None):
+    return demo_video.run_video_cli(
+        door_label="Door 99",
+        description="Test door CLI",
+        default_out=tmp_path / "out.mp4",
+        scene_labels=("title",),
+        record_fn=_fake_record_fn(hex_info, calls),
+        door_arguments=lambda parser: None,
+        door_kwargs=lambda args: {},
+        argv=argv,
+    )
+
+
+def test_run_video_cli_strict_hex_fails_on_missing_terms(tmp_path, capsys):
+    hex_info = {"available": True, "transcript": "TabPFN", "matched": ["TabPFN"], "missing": ["PR AUC"]}
+    rc = _run_cli(tmp_path, hex_info, ["--strict-hex"])
+    assert rc == 2
+    captured = capsys.readouterr()
+    assert "--strict-hex" in captured.err and "PR AUC" in captured.err
+    assert "1 missing" in captured.out
+
+    calls = []
+    rc = _run_cli(tmp_path, hex_info, ["--strict-hex", "--no-hex-check"], calls=calls)
+    assert rc == 2
+    assert "cannot be combined" in capsys.readouterr().err
+    assert calls == []
+
+    rc = _run_cli(tmp_path, {"available": False, "missing": ["TabPFN"]}, ["--strict-hex"])
+    assert rc == 2
+    assert "unavailable" in capsys.readouterr().err
+
+    rc = _run_cli(tmp_path, {"available": True, "error": "hex busy", "missing": ["TabPFN"]}, ["--strict-hex"])
+    assert rc == 2
+    assert "hex busy" in capsys.readouterr().err
+
+    ok_info = {"available": True, "transcript": "TabPFN PR AUC", "matched": ["TabPFN", "PR AUC"], "missing": []}
+    rc = _run_cli(tmp_path, ok_info, ["--strict-hex"])
+    assert rc == 0
+    assert capsys.readouterr().err == ""
+
+    rc = _run_cli(tmp_path, hex_info, [])
+    assert rc == 0
+    assert "1 missing" in capsys.readouterr().out
 
 
 def test_scene_kit_builds_deck_html():

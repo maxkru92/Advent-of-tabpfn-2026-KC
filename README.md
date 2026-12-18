@@ -746,14 +746,14 @@ python3 shared/security_scan.py                # must print: OK — 0 findings
 ### Run the test suite
 
 ```bash
-.venv/bin/python -m pytest -q                  # full suite: 204 tests, including all door, shared and upcoming-door skeleton tests
+.venv/bin/python -m pytest -q                  # full suite: 270 tests, including all door, shared and upcoming-door skeleton tests
 ```
 
 ---
 
 ## Full verified results — live TabPFN-4 API reference table
 
-All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 204 tests pass.
+All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 270 tests pass.
 
 | Door | Submission (live mode) | Headline official-test-split result | Artifacts |
 | :---: | --- | --- | --- |
@@ -815,7 +815,7 @@ Advent-of-tabpfn-2026-KC/
 └── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, a reproducible `src/record_demo_video.py` and recorded `results/demo_video.mp4` (shared Kokoro voice `af_heart`, speed 1.1, optional `hex transcribe` check), and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`); their `VIDEO_SCRIPT.md` files stay placeholder scaffolds without a recorded demo video until opening day.
+All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, a reproducible `src/record_demo_video.py` and recorded `results/demo_video.mp4` (shared Kokoro voice `af_heart`, speed 1.1, optional `hex transcribe` check; `--strict-hex` exits with code 2 on missing expected terms), and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`); their `VIDEO_SCRIPT.md` files stay placeholder scaffolds without a recorded demo video until opening day.
 
 ### Chart inventory
 

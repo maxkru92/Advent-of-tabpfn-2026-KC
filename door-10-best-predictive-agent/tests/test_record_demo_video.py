@@ -38,7 +38,7 @@ def test_video_script_matches_live_metrics_and_transcript():
     scenes = video.load_scenes(DOOR_DIR / "VIDEO_SCRIPT.md")
     assert len(rows) == 6 and len(scenes) == 6
     assert scenes[0].startswith("Can an agent route a quant question")
-    assert [row["time"].split("–")[0] for row in rows] == ["0:00", "0:11", "0:27", "0:42", "1:13", "1:42"]
+    assert [row["time"].split("–")[0] for row in rows] == ["0:00", "0:11", "0:27", "0:43", "1:14", "1:43"]
 
 
 def test_verify_metrics_rejects_offline_and_drift():

@@ -52,6 +52,7 @@ KOKORO_VOICES_SHA256 = "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c2
 # Narration spelling fixes so Kokoro pronounces technical terms clearly. Replaced
 # before synthesis only; the written script and on-screen text stay unchanged.
 PRONUNCIATION_RULES = (
+    (re.compile(r"\bTabPFN-4\s+v4_default\b"), "Tab P F N four, vee four default"),
     (re.compile(r"\bTabPFN-4\b"), "Tab P F N four"),
     (re.compile(r"\bTabPFN-Rel\b"), "Tab P F N Rell"),
     (re.compile(r"\bTabPFN\b"), "Tab P F N"),
@@ -64,11 +65,16 @@ PRONUNCIATION_RULES = (
     (re.compile(r"\bIV\b"), "I V"),
     (re.compile(r"\bRV\b"), "R V"),
     (re.compile(r"\bP_win\b"), "P win"),
-    (re.compile(r"\bv4_default\b"), "v four default"),
+    (re.compile(r"\bv4_default\b"), "vee four default"),
+    (re.compile(r"\bus10y\b", re.IGNORECASE), "U S ten-year"),
+    (re.compile(r"\b([Gg])itignored\b"), lambda m: ("G" if m.group(1) == "G" else "g") + "it ignored"),
+    (re.compile(r"\benv file\b", re.IGNORECASE), "E N V file"),
+    (re.compile(r"\baccel-neg\b", re.IGNORECASE), "negative acceleration"),
+    (re.compile(r"\bbar-keyed\b", re.IGNORECASE), "bar keyed"),
     (re.compile(r"\bNaN-drift\b"), "nan drift"),
     (re.compile(r"\bNaN\b"), "nan"),
     (re.compile(r"\b([Pp])reflight\b"), lambda m: ("P" if m.group(1) == "P" else "p") + "re-flight"),
-    (re.compile(r"\b([Dd])oor15\b"), lambda m: ("D" if m.group(1) == "D" else "d") + "oor 15"),
+    (re.compile(r"\b([Dd])oor[\s_-]*15\b"), lambda m: ("D" if m.group(1) == "D" else "d") + "oor fifteen"),
     (re.compile(r"(\d+(?:\.\d+)?)\s+ms\b"), r"\1 milliseconds"),
     (re.compile(r"(\d+(?:\.\d+)?)\s+s\b"), r"\1 seconds"),
     (re.compile(r"(\d+(?:\.\d+)?)\s+Hz\b"), r"\1 hertz"),

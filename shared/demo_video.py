@@ -8,7 +8,8 @@ one look, one timeline layout and one voice pipeline:
 - 48 kHz mono PCM timeline assembly and 1920x1080 H.264/AAC encoding via ffmpeg,
 - Playwright screenshots of ``.scene`` sections in a self-contained HTML deck,
 - optional transcript check with the local ``hex transcribe`` CLI when ``hex``
-  is on PATH (non-fatal: it reports matched and missing terms).
+  is on PATH (non-fatal by default: it reports matched and missing terms;
+  ``--strict-hex`` turns a missing term or unavailable check into exit code 2).
 
 The scene kit provides the KC Terminal CSS (tokens, top bar, footer with
 progress bars, cards, metric strip, chart grid, closing card) and small HTML
@@ -497,11 +498,19 @@ def run_video_cli(
         help="Keep deck.html, frames, voice clips, voice_track.wav, timeline.json and transcript.txt here.",
     )
     parser.add_argument("--no-hex-check", action="store_true", help="Skip the optional `hex transcribe` transcript check.")
+    parser.add_argument(
+        "--strict-hex",
+        action="store_true",
+        help="Fail with exit code 2 when `hex` is unavailable, errors, or misses an expected term.",
+    )
     parser.add_argument("--quiet", action="store_true", help="Only print errors and the final summary.")
     args = parser.parse_args(argv)
 
     if not math.isfinite(args.speed) or args.speed <= 0:
         print("ERROR: --speed must be a positive number.", file=sys.stderr)
+        return 2
+    if args.strict_hex and args.no_hex_check:
+        print("ERROR: --strict-hex cannot be combined with --no-hex-check.", file=sys.stderr)
         return 2
 
     temp_dir: Optional[tempfile.TemporaryDirectory[str]] = None
@@ -554,7 +563,25 @@ def run_video_cli(
             VIDEO_FPS,
         )
     )
-    _print_hex_summary(result.get("hex") or {})
+    hex_info = result.get("hex") or {}
+    _print_hex_summary(hex_info)
+    if args.strict_hex:
+        if not hex_info.get("available"):
+            print(
+                "ERROR: --strict-hex requires the `hex` transcribe check, but it was unavailable.",
+                file=sys.stderr,
+            )
+            return 2
+        if hex_info.get("error"):
+            print("ERROR: --strict-hex: %s" % hex_info["error"], file=sys.stderr)
+            return 2
+        missing = hex_info.get("missing") or []
+        if missing:
+            print(
+                "ERROR: --strict-hex: transcript is missing expected term(s): %s" % ", ".join(missing),
+                file=sys.stderr,
+            )
+            return 2
     return 0
 
 
