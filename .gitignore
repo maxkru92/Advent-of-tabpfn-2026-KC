@@ -53,6 +53,8 @@ raw_data/
 # ---------------------------------------------------------------------------
 # Agent scratch, editors, OS
 # ---------------------------------------------------------------------------
+# Door 17 live-run single-instance lock (runtime file, never commit)
+door-17-give-tabby-limbs/results/.live_run.lock
 .freebuff/
 .cloud-attachments/
 .DS_Store

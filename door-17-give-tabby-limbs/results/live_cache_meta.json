@@ -1,0 +1,35 @@
+{
+  "arm_keys": [
+    "unadapted_mlp",
+    "ridge_baseline",
+    "tabpfn4_zero_shot",
+    "tabpfn4_few_shot",
+    "tabpfn4_gated",
+    "leaky_future_trap"
+  ],
+  "artifacts": {
+    "live_cache": "results/live_cache.npz",
+    "live_cache_meta": "results/live_cache_meta.json",
+    "metrics": "results/metrics.json",
+    "timing": "results/timing.json"
+  },
+  "door": 17,
+  "engine": "TabPFN-4 hosted API (tabpfn_client, model_path=v4_default, fit_mode=fit_with_cache)",
+  "gif_adapted_fell": false,
+  "gif_adapted_steps": 100,
+  "gif_gate_triggers": 0,
+  "gif_pfall_max": 0.054475,
+  "gif_unadapted_fell": true,
+  "gif_unadapted_steps": 34,
+  "live_fit_calls": 3,
+  "live_predict_calls": 254,
+  "mode": "live",
+  "schema": "door17-live-cache-v1",
+  "selected_gif_episode": "test_gust_3100",
+  "selected_gif_scenario": "icy_gust_perturbation",
+  "selected_gif_seed": 3100,
+  "test_episodes": 16,
+  "test_rows": 1181,
+  "validation_rows": 988,
+  "verified_live": true
+}

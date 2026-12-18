@@ -1,0 +1,1197 @@
+{
+  "arm_order": [
+    "unadapted_mlp",
+    "ridge_baseline",
+    "tabpfn4_zero_shot",
+    "tabpfn4_few_shot",
+    "tabpfn4_gated",
+    "leaky_future_trap"
+  ],
+  "arms": {
+    "leaky_future_trap": {
+      "control": {
+        "action_mse": 0.028918,
+        "episodes": 16,
+        "fall_count": 1,
+        "fall_rate_pct": 6.25,
+        "mean_episode_reward": 77.1756,
+        "mean_survival_steps": 97.1875,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 86.2328,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 72.3443,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 69.9217,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 74.6666,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": false,
+            "reward": 68.6875,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 78.8508,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": true,
+            "reward": 59.3963,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 55
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 80.489,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": false,
+            "reward": 82.2472,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": false,
+            "reward": 79.0889,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": false,
+            "reward": 81.0471,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": false,
+            "reward": 83.4588,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": false,
+            "reward": 79.9146,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": false,
+            "reward": 80.0721,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": false,
+            "reward": 79.0879,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": false,
+            "reward": 79.3036,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 100
+          }
+        ]
+      },
+      "eligible_for_decision": false,
+      "family": "red_team",
+      "is_leaky_control": true,
+      "key": "leaky_future_trap",
+      "label": "Leaky-Future-Sensor Control (TRAP)",
+      "model": {
+        "context": "400 dry + 200 ice rows + leaked future torso height z_{t+5}",
+        "leaky_feature": "z_future_5",
+        "name": "StandardScaler + Ridge using forbidden feature z_future_5",
+        "uses_future_feature": true,
+        "uses_ice_context": true
+      },
+      "short_label": "Leaky TRAP"
+    },
+    "ridge_baseline": {
+      "control": {
+        "action_mse": 0.033051,
+        "episodes": 16,
+        "fall_count": 5,
+        "fall_rate_pct": 31.25,
+        "mean_episode_reward": 62.7526,
+        "mean_survival_steps": 80.0625,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 80.846,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 66.7572,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 73.1986,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 73.5892,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": false,
+            "reward": 75.466,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 86.3148,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": false,
+            "reward": 74.6194,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 81.1676,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": true,
+            "reward": 15.9057,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": false,
+            "reward": 90.4118,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": true,
+            "reward": 23.2048,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 29
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": false,
+            "reward": 72.746,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": true,
+            "reward": 18.7245,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 31
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": true,
+            "reward": 61.9769,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 58
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": true,
+            "reward": 28.1112,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 33
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": false,
+            "reward": 81.0023,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 100
+          }
+        ]
+      },
+      "eligible_for_decision": true,
+      "family": "baseline",
+      "is_leaky_control": false,
+      "key": "ridge_baseline",
+      "label": "Ridge baseline (dry + k=200 ice)",
+      "model": {
+        "context": "400 dry_floor + 200 ice adaptation rows",
+        "leaky_feature": null,
+        "name": "StandardScaler + multi-output Ridge(alpha=1.0)",
+        "uses_future_feature": false,
+        "uses_ice_context": true
+      },
+      "short_label": "Ridge baseline"
+    },
+    "tabpfn4_few_shot": {
+      "control": {
+        "action_mse": 0.009521,
+        "episodes": 16,
+        "fall_count": 7,
+        "fall_rate_pct": 43.75,
+        "mean_episode_reward": 63.4658,
+        "mean_survival_steps": 72.6875,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 91.3512,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 72.5878,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 89.6936,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 90.6974,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": true,
+            "reward": 19.1882,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 31
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 94.9328,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": true,
+            "reward": 23.2459,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 78.8861,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": true,
+            "reward": 26.7138,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 32
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": true,
+            "reward": 79.2647,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 80
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": true,
+            "reward": 21.4411,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": false,
+            "reward": 112.911,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": true,
+            "reward": 22.2702,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": false,
+            "reward": 85.3995,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": true,
+            "reward": 30.0365,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": false,
+            "reward": 76.8335,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 100
+          }
+        ]
+      },
+      "eligible_for_decision": true,
+      "family": "tabpfn4",
+      "is_leaky_control": false,
+      "key": "tabpfn4_few_shot",
+      "label": "TabPFN-4 Few-Shot Adapted (Live)",
+      "model": {
+        "context": "400 dry_floor + 200 ice rows → 4800 long-format rows, no gradient retraining",
+        "leaky_feature": null,
+        "name": "TabPFNRegressor(v4_default, fit_with_cache) long-format x8 joints",
+        "uses_future_feature": false,
+        "uses_ice_context": true
+      },
+      "short_label": "TabPFN-4 few-shot"
+    },
+    "tabpfn4_gated": {
+      "control": {
+        "action_mse": 0.009386,
+        "episodes": 16,
+        "fall_count": 7,
+        "fall_rate_pct": 43.75,
+        "mean_episode_reward": 63.4658,
+        "mean_survival_steps": 72.6875,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 91.3512,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 72.5878,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 89.6936,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 90.6974,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": true,
+            "reward": 19.1882,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 31
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 94.9328,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": true,
+            "reward": 23.2459,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 78.8861,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": true,
+            "reward": 26.7138,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 32
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": true,
+            "reward": 79.2647,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 80
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": true,
+            "reward": 21.4411,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": false,
+            "reward": 112.911,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": true,
+            "reward": 22.2702,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": false,
+            "reward": 85.3995,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": true,
+            "reward": 30.0365,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": false,
+            "reward": 76.8335,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 100
+          }
+        ]
+      },
+      "eligible_for_decision": true,
+      "family": "tabpfn4",
+      "gate": {
+        "calibration": "isotonic_regression_fit_on_validation",
+        "crouch_seconds": 0.5,
+        "crouch_steps": 10,
+        "gate_evaluation_hz": 10.0,
+        "gate_every_steps": 2,
+        "max_pfall_test_episodes": 0.095238,
+        "threshold": 0.55,
+        "total_triggers": 0,
+        "trigger_episode_rate_pct": 0.0,
+        "triggered_episodes": 0,
+        "warning": {
+          "brier": 0.033937,
+          "bss": 0.310018,
+          "ece_10": 0.018843,
+          "pr_auc": 0.494387,
+          "roc_auc": 0.9416
+        }
+      },
+      "is_leaky_control": false,
+      "key": "tabpfn4_gated",
+      "label": "TabPFN-4 + 0.5s Fall-Warning Gate (Live)",
+      "model": {
+        "context": "few-shot regressor + warning classifier on 400 dry + 200 ice rows",
+        "leaky_feature": null,
+        "name": "Few-shot TabPFN-4 + TabPFNClassifier(v4_default) + isotonic calibration",
+        "uses_future_feature": false,
+        "uses_ice_context": true
+      },
+      "short_label": "TabPFN-4 + gate"
+    },
+    "tabpfn4_zero_shot": {
+      "control": {
+        "action_mse": 0.108678,
+        "episodes": 16,
+        "fall_count": 7,
+        "fall_rate_pct": 43.75,
+        "mean_episode_reward": 47.5543,
+        "mean_survival_steps": 78.4375,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 53.6736,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 80.0764,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 48.7657,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 44.0137,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": true,
+            "reward": 17.5294,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 29
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 42.7594,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": false,
+            "reward": 77.7649,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 59.6602,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": true,
+            "reward": 18.649,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 29
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": false,
+            "reward": 91.6715,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": true,
+            "reward": 18.1577,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 30
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": true,
+            "reward": 42.9743,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 79
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": false,
+            "reward": 63.1716,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": true,
+            "reward": 36.5089,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 81
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": true,
+            "reward": 22.9981,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 29
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": true,
+            "reward": 42.4938,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 78
+          }
+        ]
+      },
+      "eligible_for_decision": true,
+      "family": "tabpfn4",
+      "is_leaky_control": false,
+      "key": "tabpfn4_zero_shot",
+      "label": "TabPFN-4 Zero-Shot (dry only)",
+      "model": {
+        "context": "400 dry_floor rows → 3200 long-format rows, 0 ice rows",
+        "leaky_feature": null,
+        "name": "TabPFNRegressor(v4_default, fit_with_cache) long-format x8 joints",
+        "uses_future_feature": false,
+        "uses_ice_context": false
+      },
+      "short_label": "TabPFN-4 zero-shot"
+    },
+    "unadapted_mlp": {
+      "control": {
+        "action_mse": 0.106664,
+        "episodes": 16,
+        "fall_count": 8,
+        "fall_rate_pct": 50.0,
+        "mean_episode_reward": 55.3098,
+        "mean_survival_steps": 79.625,
+        "per_episode": [
+          {
+            "episode_id": "test_floor_3000",
+            "fell": false,
+            "reward": 77.7955,
+            "scenario": "icy_floor_parcel",
+            "seed": 3000,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3001",
+            "fell": false,
+            "reward": 70.0432,
+            "scenario": "icy_floor_parcel",
+            "seed": 3001,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3002",
+            "fell": false,
+            "reward": 46.528,
+            "scenario": "icy_floor_parcel",
+            "seed": 3002,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_floor_3003",
+            "fell": false,
+            "reward": 97.4449,
+            "scenario": "icy_floor_parcel",
+            "seed": 3003,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3100",
+            "fell": true,
+            "reward": 23.5751,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3100,
+            "survival_steps": 34
+          },
+          {
+            "episode_id": "test_gust_3101",
+            "fell": false,
+            "reward": 72.3228,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3101,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3102",
+            "fell": true,
+            "reward": 18.703,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3102,
+            "survival_steps": 31
+          },
+          {
+            "episode_id": "test_gust_3103",
+            "fell": false,
+            "reward": 67.1804,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3103,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3104",
+            "fell": true,
+            "reward": 41.2456,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3104,
+            "survival_steps": 83
+          },
+          {
+            "episode_id": "test_gust_3105",
+            "fell": false,
+            "reward": 84.5367,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3105,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3106",
+            "fell": false,
+            "reward": 61.0787,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3106,
+            "survival_steps": 100
+          },
+          {
+            "episode_id": "test_gust_3107",
+            "fell": true,
+            "reward": 57.4272,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3107,
+            "survival_steps": 55
+          },
+          {
+            "episode_id": "test_gust_3108",
+            "fell": true,
+            "reward": 26.9791,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3108,
+            "survival_steps": 57
+          },
+          {
+            "episode_id": "test_gust_3109",
+            "fell": true,
+            "reward": 34.4744,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3109,
+            "survival_steps": 55
+          },
+          {
+            "episode_id": "test_gust_3110",
+            "fell": true,
+            "reward": 64.1406,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3110,
+            "survival_steps": 80
+          },
+          {
+            "episode_id": "test_gust_3111",
+            "fell": true,
+            "reward": 41.4819,
+            "scenario": "icy_gust_perturbation",
+            "seed": 3111,
+            "survival_steps": 79
+          }
+        ]
+      },
+      "eligible_for_decision": true,
+      "family": "baseline",
+      "is_leaky_control": false,
+      "key": "unadapted_mlp",
+      "label": "Unadapted PD/MLP policy (dry only)",
+      "model": {
+        "context": "1200 dry_floor train sensor rows",
+        "leaky_feature": null,
+        "name": "MLPRegressor(64,64) — dry_floor only",
+        "uses_future_feature": false,
+        "uses_ice_context": false
+      },
+      "short_label": "Unadapted MLP"
+    }
+  },
+  "decision": {
+    "eligible_arms": [
+      "unadapted_mlp",
+      "ridge_baseline",
+      "tabpfn4_zero_shot",
+      "tabpfn4_few_shot",
+      "tabpfn4_gated"
+    ],
+    "evaluated_on": "held-out test split (16 icy episodes, 1181 sensor rows)",
+    "excluded_arms": [
+      "leaky_future_trap"
+    ],
+    "leaky_arm_excluded": true,
+    "leaky_excluded_reason": "Leaky-Future-Sensor control consumes z_{t+5} (privileged future torso height), which violates the clean 30-channel sensor contract; it is reported only as a red-team leakage demonstration and cannot win.",
+    "leaky_fall_rate_delta_vs_ridge": -25.0,
+    "leaky_fall_rate_delta_vs_winner": -37.5,
+    "leaky_feature": "z_future_5",
+    "leaky_reward_uplift_vs_ridge": 14.423,
+    "leaky_reward_uplift_vs_winner": 13.7098,
+    "rule": "Highest mean_episode_reward among eligible clean arms (is_leaky_control == false); tie-break: lower fall_rate_pct, then lower action_mse.",
+    "winner": "tabpfn4_gated",
+    "winner_fall_rate_pct": 43.75,
+    "winner_label": "TabPFN-4 + 0.5s Fall-Warning Gate (Live)",
+    "winner_mean_episode_reward": 63.4658
+  },
+  "door": 17,
+  "meta": {
+    "action_hold_seconds": 0.05,
+    "action_hold_steps": 1,
+    "context": {
+      "dry_rows": 400,
+      "few_shot_sensor_rows": 600,
+      "ice_positive_rows": 30,
+      "ice_rows": 200,
+      "long_format_rows_few_shot": 4800,
+      "long_format_rows_zero_shot": 3200,
+      "seed": 20261217,
+      "zero_shot_sensor_rows": 400
+    },
+    "control_dt_seconds": 0.05,
+    "control_hz": 20,
+    "control_refresh_hz": 20.0,
+    "data_gate": {
+      "episode_counts": {
+        "test": 16,
+        "train": 17,
+        "validation": 12
+      },
+      "positive_counts_by_split": {
+        "test": 60,
+        "train": 30,
+        "validation": 30
+      },
+      "rows": 3685,
+      "split_counts": {
+        "test": 1181,
+        "train": 1516,
+        "validation": 988
+      },
+      "status": "passed"
+    },
+    "dataset_path": "door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet",
+    "engine": "offline-demo deterministic sklearn HistGradientBoosting surrogates",
+    "episode_split_policy": "strict episode_id separation; no overlapping episodes",
+    "fall_horizon_seconds": 0.5,
+    "fall_horizon_steps": 10,
+    "feature_names": [
+      "torso_z",
+      "roll",
+      "pitch",
+      "yaw",
+      "vx",
+      "vy",
+      "vz",
+      "wx",
+      "wy",
+      "wz",
+      "joint_angle_0",
+      "joint_angle_1",
+      "joint_angle_2",
+      "joint_angle_3",
+      "joint_angle_4",
+      "joint_angle_5",
+      "joint_angle_6",
+      "joint_angle_7",
+      "joint_vel_0",
+      "joint_vel_1",
+      "joint_vel_2",
+      "joint_vel_3",
+      "joint_vel_4",
+      "joint_vel_5",
+      "joint_vel_6",
+      "joint_vel_7",
+      "contact_0",
+      "contact_1",
+      "contact_2",
+      "contact_3"
+    ],
+    "gate_evaluation_hz": 10.0,
+    "gate_threshold": 0.55,
+    "leaky_feature": "z_future_5",
+    "live_api_called": false,
+    "max_steps": 100,
+    "mode": "offline_demo",
+    "tabpfn_fit_mode": "fit_with_cache",
+    "tabpfn_model": "v4_default",
+    "target_survival_steps": 90.0,
+    "tau_columns": [
+      "tau_0",
+      "tau_1",
+      "tau_2",
+      "tau_3",
+      "tau_4",
+      "tau_5",
+      "tau_6",
+      "tau_7"
+    ],
+    "test_episodes": 16,
+    "test_positives": 60,
+    "test_rows": 1181,
+    "validation_calibrated_metrics": {
+      "above_gate_threshold": 14,
+      "brier": 0.023348,
+      "brier_climatology": 0.029554,
+      "bss": 0.209982,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.0,
+      "max_prediction": 0.571429,
+      "mean_prediction": 0.030364,
+      "n": 988,
+      "positive_rate": 0.030364,
+      "positives": 30,
+      "pr_auc": 0.28514,
+      "roc_auc": 0.901444
+    },
+    "validation_positives": 30,
+    "validation_raw_metrics": {
+      "above_gate_threshold": 85,
+      "brier": 0.075799,
+      "brier_climatology": 0.029554,
+      "bss": -1.564739,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.082316,
+      "max_prediction": 0.999439,
+      "mean_prediction": 0.093583,
+      "n": 988,
+      "positive_rate": 0.030364,
+      "positives": 30,
+      "pr_auc": 0.275329,
+      "roc_auc": 0.885003
+    },
+    "validation_rows": 988,
+    "verified_live": false,
+    "warning_target": "fall_within_10_steps"
+  },
+  "title": "Give Tabby Limbs",
+  "warning": {
+    "brier": 0.033937,
+    "brier_climatology": 0.049185,
+    "bss": 0.310018,
+    "calibrated": {
+      "above_gate_threshold": 24,
+      "brier": 0.033937,
+      "brier_climatology": 0.049185,
+      "bss": 0.310018,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.018843,
+      "max_prediction": 0.571429,
+      "mean_prediction": 0.032704,
+      "n": 1181,
+      "positive_rate": 0.050804,
+      "positives": 60,
+      "pr_auc": 0.494387,
+      "roc_auc": 0.9416
+    },
+    "calibration": "isotonic_regression_fit_on_validation",
+    "climatology": {
+      "above_gate_threshold": 0,
+      "brier": 0.049185,
+      "brier_climatology": 0.049185,
+      "bss": 0.0,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.031015,
+      "max_prediction": 0.019789,
+      "mean_prediction": 0.019789,
+      "n": 1181,
+      "positive_rate": 0.050804,
+      "positives": 60,
+      "pr_auc": 0.050804,
+      "roc_auc": 0.5
+    },
+    "climatology_positive_rate": 0.019789,
+    "climatology_reference": "train_split_positive_prevalence",
+    "ece_10": 0.018843,
+    "gate_threshold": 0.55,
+    "horizon_seconds": 0.5,
+    "horizon_steps": 10,
+    "pr_auc": 0.494387,
+    "raw": {
+      "above_gate_threshold": 96,
+      "brier": 0.061464,
+      "brier_climatology": 0.049185,
+      "bss": -0.24964,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.065728,
+      "max_prediction": 0.999398,
+      "mean_prediction": 0.090664,
+      "n": 1181,
+      "positive_rate": 0.050804,
+      "positives": 60,
+      "pr_auc": 0.577395,
+      "roc_auc": 0.944536
+    },
+    "roc_auc": 0.9416,
+    "target": "fall_within_10_steps",
+    "test_positives": 60,
+    "test_rows": 1181,
+    "validation_calibrated": {
+      "above_gate_threshold": 14,
+      "brier": 0.023348,
+      "brier_climatology": 0.029554,
+      "bss": 0.209982,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.0,
+      "max_prediction": 0.571429,
+      "mean_prediction": 0.030364,
+      "n": 988,
+      "positive_rate": 0.030364,
+      "positives": 30,
+      "pr_auc": 0.28514,
+      "roc_auc": 0.901444
+    },
+    "validation_raw": {
+      "above_gate_threshold": 85,
+      "brier": 0.075799,
+      "brier_climatology": 0.029554,
+      "bss": -1.564739,
+      "climatology_positive_rate": 0.019789,
+      "ece_10": 0.082316,
+      "max_prediction": 0.999439,
+      "mean_prediction": 0.093583,
+      "n": 988,
+      "positive_rate": 0.030364,
+      "positives": 30,
+      "pr_auc": 0.275329,
+      "roc_auc": 0.885003
+    }
+  }
+}

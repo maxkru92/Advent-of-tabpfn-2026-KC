@@ -76,7 +76,7 @@ render_kc_chart(
 
 ## Submission layout
 
-Reusable opening-day routine and skeleton contract: see [`../door-17-upcoming/OPENING_DAY_PLAYBOOK.md`](../door-17-upcoming/OPENING_DAY_PLAYBOOK.md).
+Reusable opening-day routine: see [`../shared/DOOR_PROMPT_TEMPLATE.md`](../shared/DOOR_PROMPT_TEMPLATE.md) and the completed Door 17 reference [`../door-17-give-tabby-limbs/README.md`](../door-17-give-tabby-limbs/README.md).
 
 ```text
 door-22-upcoming/

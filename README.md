@@ -1,14 +1,14 @@
 # Advent of TabPFN-4 — Krupp Capital Quantitative Research
 
-**Five doors. Six live submissions. 18,921 unique official test rows. Three shared datasets. One honest scoreboard.**
+**Six doors. Seven live submissions. 18,921 official financial test rows + 1,181 robot-sensor test rows. Three shared datasets. One honest scoreboard.**
 
 A public, reproducible monorepo of TabPFN-4 experiments on noisy, point-in-time financial tables. Every verified submission runs on the hosted TabPFN-4 API, reports proper scoring rules and calibration next to ranking metrics, ships reproducible code and tests, and turns its results into a KC Orderflow Terminal chart — including the results that did **not** flatter the model.
 
-**Jump to:** [Overall findings](#overall-findings--the-whole-repo-in-three-charts) · [Door 01](#door-01--go-big-with-tabpfn-4) · [Door 03](#door-03--impress-the-grandmaster) · [Door 03b](#door-03b--mdqo-gate-7-derivatives-desk-monitor) · [Door 08](#door-08--tabpfn-4-thinking) · [Door 10](#door-10--best-predictive-agent) · [Door 15](#door-15--tabpfn-rel) · [Upcoming doors](#doors-17-22-24--the-calendar-ahead) · [Quickstart](#quickstart) · [Security](#security--zero-leakage)
+**Jump to:** [Overall findings](#overall-findings--the-whole-repo-in-three-charts) · [Door 01](#door-01--go-big-with-tabpfn-4) · [Door 03](#door-03--impress-the-grandmaster) · [Door 03b](#door-03b--mdqo-gate-7-derivatives-desk-monitor) · [Door 08](#door-08--tabpfn-4-thinking) · [Door 10](#door-10--best-predictive-agent) · [Door 15](#door-15--tabpfn-rel) · [Door 17](#door-17--give-tabby-limbs) · [Doors 22 & 24](#doors-22-24--the-calendar-ahead) · [Quickstart](#quickstart) · [Security](#security--zero-leakage)
 
 ---
 
-## The five-door story
+## The six-door story
 
 The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://github.com/PriorLabs/TabPFN), the foundation model for tabular data. Each door is a self-contained challenge with a fixed deadline, a strict chronological split and a public write-up. The repository keeps all submissions comparable through shared infrastructure:
 
@@ -28,15 +28,17 @@ The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://git
 | **08** | TabPFN-4 Thinking — Thinking OFF / ON / adaptive gate across nine contexts | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | 2026-12-29 | **Ready · Verified (Live TabPFN-4)** |
 | **10** | Best Predictive Agent — router, preflight leakage guardrail, TabPFN tool, demo CLI | Door 08 + Door 15 datasets | 2026-12-31 | **Ready · Verified (Live TabPFN-4)** |
 | **15** | TabPFN REL — 4-table PIT star schema vs manual flattening + GBDT + leaky trap | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) | 2027-01-05 | **Ready · Verified (Live TabPFN-4)** |
-| **17** | Reserved — opening-day playbook + reusable skeleton ready | TBA | TBA | Upcoming |
+| **17** | Give Tabby Limbs — 8-joint Ant-v5 quadruped, few-shot icy-surface adaptation + 0.5 s fall-warning gate + leaky-future trap | [`quadruped_sensor_logs.parquet`](door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet) | 2027-01-07 | **Ready · Verified (Live TabPFN-4)** |
 | **22** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 | **24** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 
-**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on the official chronological splits (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–120 s video script. The five primary-door live runs plus the independent Door 03b live run are the single source of truth for every number and chart below. Upcoming doors are scaffolds only: no task details are invented before opening day.
+**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on its official/held-out test split (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–120 s video script. The six primary-door live runs (Doors 01, 03, 08, 10, 15 and 17) plus the independent Door 03b live run are the single source of truth for every number and chart below. Doors 22 and 24 are scaffolds only: no task details are invented before opening day.
 
 ---
 
 ## Overall findings — the whole repo in three charts
+
+The three cross-door charts below cover the five live financial-classification doors (01, 03, 08, 10, 15); Door 17's simulated robot-control benchmark reports its own metrics in [Door 17](#door-17--give-tabby-limbs).
 
 These three cross-door charts are generated directly from the committed live artifacts (`door-*/results/metrics.json`) by [`shared/repo_overview_charts.py`](shared/repo_overview_charts.py). They are deterministic KC Terminal Cards: the PNG is embedded here, and the HTML link opens the interactive tooltip version. Nothing is hand-drawn or synthetic.
 
@@ -519,15 +521,84 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 .venv/bin/python -m pytest door-15-tabpfn-rel/tests -q
 ```
 
+## Door 17 — Give Tabby Limbs
+
+**Question:** Can a hosted TabPFN-4 model adapt a simulated 8-joint quadruped to an icy surface from a k=200 sensor context, predict all eight joint torques in one call, and warn of a fall 0.5 s ahead — while a leaky future-sensor control is measured and excluded?
+
+**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2027-01-07 · [`Door README`](door-17-give-tabby-limbs/README.md) · [`metrics.json`](door-17-give-tabby-limbs/results/metrics.json) · [`timing.json`](door-17-give-tabby-limbs/results/timing.json) · [`live_cache.npz`](door-17-give-tabby-limbs/results/live_cache.npz)
+
+| Property | Value |
+| --- | --- |
+| Dataset | [`door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet`](door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet) — 3,685 rows · 30 sensor channels (18 core states + 8 joint velocities + 4 foot contacts) · 8 torque targets · 45 MuJoCo Ant-v5 episodes |
+| Task | Multi-output torque control (8 joints in one `predict` call via a 38-column long-format adapter) + binary `fall_within_10_steps` (0.5 s @ 20 Hz) warning |
+| Splits | Episode-disjoint: train 17 / 1,516 rows (30 positives) · validation 12 / 988 (30) · test 16 icy episodes / 1,181 rows (60 positives) |
+| Scenarios | `dry_floor` (friction 1.0) · `icy_floor_parcel` (0.25, +25% torso mass) · `icy_gust_perturbation` (0.25 + lateral gusts) |
+| Live setup | Hosted `tabpfn-client` 0.11.6, `v4_default`, `fit_mode="fit_with_cache"`; 3 cold fits, 254 cached predict calls, 341.3 s wall clock; door-wide single-instance lock + credit preflight before any paid call |
+
+### The six arms — including the deliberate trap
+
+| Arm | Context / input | Model | Decision? |
+| --- | --- | --- | :---: |
+| Unadapted PD/MLP policy | 1,200 dry train rows | `MLPRegressor(64,64)`, dry only | yes |
+| **Ridge baseline** | 400 dry + 200 ice rows | `StandardScaler` + multi-output `Ridge(alpha=1.0)` | yes |
+| TabPFN-4 Zero-Shot | 400 dry rows | Hosted `TabPFNRegressor(v4_default, fit_with_cache)` ×8 joints | yes |
+| TabPFN-4 Few-Shot Adapted | 400 dry + 200 ice rows | Hosted `TabPFNRegressor(v4_default, fit_with_cache)`, no gradient retraining | yes |
+| TabPFN-4 + 0.5 s Fall-Warning Gate | few-shot + 600-row classifier | Hosted `TabPFNClassifier` + isotonic calibration; torques at 20 Hz, warning at 10 Hz; `P_fall >= 0.55` → 0.5 s recovery crouch | yes |
+| Leaky-Future-Sensor Control — **TRAP, excluded** | 400 dry + 200 ice + `z_future_5` | `Ridge` with future torso height `z_future_5` (`z_{t+5}`) from an oracle rollout | **no** |
+
+### Results — held-out icy test split (16 episodes · 1,181 rows)
+
+| Arm | Mean episode reward ↑ | Mean survival steps ↑ | Fall rate % ↓ | Action MSE ↓ |
+| --- | ---: | ---: | ---: | ---: |
+| Unadapted PD/MLP policy (dry only) | 55.31 | 79.6 | 50.0% | 0.106664 |
+| **Ridge baseline (dry + k=200 ice)** | 62.75 | 80.1 | 31.2% | 0.033051 |
+| TabPFN-4 Zero-Shot (dry only, live) | 42.72 | 71.1 | 50.0% | 0.071446 |
+| TabPFN-4 Few-Shot Adapted (live) | 59.26 | 75.2 | 43.8% | 0.003354 |
+| TabPFN-4 + 0.5 s Fall-Warning Gate (live) | 59.17 | 75.2 | 43.8% | 0.004310 |
+| Leaky-Future-Sensor Control — **TRAP, excluded** | 77.18 | 97.2 | 6.2% | 0.028918 |
+
+**Decision rule:** highest mean episode reward among clean arms (`is_leaky_control == false`); tie-break by lower fall rate %, then lower action MSE. **Winner: Ridge baseline (dry + k=200 ice)** at mean episode reward **62.75**, mean survival **80.1** steps, fall rate **31.2%** and action MSE **0.033051**. The leaky TRAP reaches 77.18 reward / 97.2 steps but is flagged `is_leaky_control: true` and excluded.
+
+**Calibrated 0.5 s fall warning (1,181 test rows, 60 positives):** Brier **0.0313**, BSS **+0.3632** (raw classifier 0.0601 / -0.2220), ROC-AUC **0.8644**, PR-AUC **0.4737**, ECE-10 **0.0149**; climatology Brier 0.0492 at train prevalence 0.0198. The 0.55 threshold fired on 1 of 16 episodes (1 gate trigger total, max calibrated P_fall 0.651); 23 held-out test rows exceed 0.55 and receive the recovery-crouch action in the action-MSE evaluation.
+
+**Charts — surface adaptation and fall-warning calibration + cache latency:**
+
+![Door 17 — simulated surface adaptation across six control arms](door-17-give-tabby-limbs/results/sim_surface_adaptation.png)
+
+*Interactive version: [`sim_surface_adaptation.html`](door-17-give-tabby-limbs/results/sim_surface_adaptation.html) · Survival steps (bars) and fall rate % (amber line, right axis) for all six arms including the red excluded Leaky TRAP; gold dashed line = 90-step target.*
+
+![Door 17 — 0.5 s fall-warning calibration and fit_with_cache latency](door-17-give-tabby-limbs/results/fall_warning_calibration.png)
+
+*Interactive version: [`fall_warning_calibration.html`](door-17-give-tabby-limbs/results/fall_warning_calibration.html) · Left: Brier / BSS / ECE-10 for the isotonic-calibrated warning vs train-prevalence climatology; right: cold fit seconds vs warm cached predict-step seconds.*
+
+![Door 17 — unadapted slip on ice vs TabPFN-4 few-shot with live P_fall gauge](door-17-give-tabby-limbs/results/tabby_quadruped_control.gif)
+
+*Replay from the committed live cache: episode `test_gust_3100` (icy_gust_perturbation); unadapted MLP 34 steps (falls) vs TabPFN-4 few-shot + gate 100 steps (stays up); 100 frames × 70 ms = 7.0 s, 960×600 px, 6.24 MB.*
+
+### What surprised us and what stays open
+
+- **Few-shot adaptation cuts torque error without gradient training.** Test action MSE falls from **0.071446** (zero-shot, 400 dry rows) to **0.003354** (few-shot, 400 dry + 200 ice rows).
+- **The gate threshold is strict.** Warning quality is strong offline (Brier 0.031, BSS +0.363, ECE-10 0.015), but `P_fall >= 0.55` fired once in the closed loop (max calibrated P_fall 0.651); the threshold was not tuned on test.
+- **The leaky future sensor is a measurable illusion.** Adding `z_future_5` lifts Ridge reward by +14.42 and changes fall rate by -25.0 pp, but it is excluded by `eligible_for_decision: false`.
+- **Simulated, small, single-run.** MuJoCo Ant-v5 with 16 icy test episodes (1,181 rows, 60 warning positives) and single-run timings; warm cached step (1365 ms mean) includes network round-trip and 1.15 s request pacing, so it is not 20 Hz real-time serving. Cold few-shot fit: 2.79 s (total all three fits: 19.35 s).
+
+**Reproduce:**
+
+```bash
+.venv/bin/python door-17-give-tabby-limbs/src/control_loop.py --live --backend auto   # guarded live run
+.venv/bin/python door-17-give-tabby-limbs/src/render_gif.py --backend auto
+.venv/bin/python door-17-give-tabby-limbs/src/plot_door17.py
+.venv/bin/python -m pytest door-17-give-tabby-limbs/tests -q
+```
+
 ---
 
-## Doors 17, 22, 24 — the calendar ahead
+## Doors 22, 24 — the calendar ahead
 
-The next three doors have a shared, tested skeleton ready to receive their briefs on opening day. **No task details or results are invented here before the door opens.**
+The remaining two doors have a shared, tested skeleton ready to receive their briefs on opening day. **No task details or results are invented here before the door opens.**
 
 | Door | Opens | Deadline | What is ready now |
 | :---: | --- | --- | --- |
-| **17** | 2026-12-17 | TBA | [`README`](door-17-upcoming/README.md) · [`OPENING_DAY_PLAYBOOK.md`](door-17-upcoming/OPENING_DAY_PLAYBOOK.md) · reusable `src/data_gate.py`, `src/live_client.py`, `src/plot_template.py` + smoke tests |
 | **22** | 2026-12-22 | TBA | [`README`](door-22-upcoming/README.md) · reusable skeleton + smoke tests · brief inserted from [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md) on opening day |
 | **24** | 2026-12-24 | TBA | [`README`](door-24-upcoming/README.md) · reusable skeleton + smoke tests · brief inserted from [`shared/DOOR_PROMPT_TEMPLATE.md`](shared/DOOR_PROMPT_TEMPLATE.md) on opening day |
 
@@ -543,6 +614,7 @@ flowchart LR
         D1["door01_go_big.parquet<br/>107,969 ES 1m bars"]
         D8["door08_tabpfn4_thinking.parquet<br/>9 PIT contexts - 12 all-NaN cols"]
         D15["door15_rel_vol_regime.parquet<br/>4,164h ES + VIX term structure"]
+        D17["quadruped_sensor_logs.parquet<br/>3,685 Ant-v5 rows - 30 sensor channels"]
         SEC["security_scan.py + CI gate<br/>OK - 0 findings"]
     end
 
@@ -550,19 +622,20 @@ flowchart LR
         API["tabpfn-client 0.11.6 - model v4_default<br/>TABPFN_TOKEN from gitignored .env"]
     end
 
-    subgraph DOORS["3 - Six Verified Quant Submissions (Live TabPFN-4)"]
+    subgraph DOORS["3 - Seven Live Submissions (Six Doors + Door 03b)"]
         T1["Door 01 - Go Big<br/>74,579-row scaling + recency weight<br/>session bootstrap + step=15 check"]
         T3["Door 03 - Impress the Grandmaster<br/>fail-closed autofit loop + Caruana ensemble<br/>pre-market briefing"]
         T3B["Door 03b - MDQO Gate-7 Monitor<br/>fail-closed veto + P1..P6 regime caps<br/>desk monitor simulation"]
         T8["Door 08 - Thinking<br/>group_col + group_time_col<br/>Pareto + validation-derived gate"]
         T10["Door 10 - Predictive Agent<br/>25-query router + leakage guardrail<br/>MCP-compatible TabPFN tool"]
         T15["Door 15 - TabPFN-Rel<br/>4-table PIT schema + leaky control<br/>reliability calibration"]
+        T17["Door 17 - Give Tabby Limbs<br/>few-shot icy-surface adaptation<br/>0.5 s fall-warning gate + GIF"]
     end
 
-    subgraph OUTPUT["4 - KC Orderflow Terminal and Upcoming Doors"]
+    subgraph OUTPUT["4 - KC Orderflow Terminal and Doors 22 / 24"]
         UI["kc_echarts_renderer.py<br/>2x Retina PNG + interactive HTML"]
         REPO["repo_overview_charts.py<br/>3 cross-door scoreboard charts"]
-        UP["Doors 17 - 22 - 24<br/>scaffold + prompt template ready"]
+        UP["Doors 22 - 24<br/>scaffold + prompt template ready"]
     end
 
     D1 --> T1
@@ -572,6 +645,7 @@ flowchart LR
     D15 --> T3B
     D15 --> T10
     D15 --> T15
+    D17 --> T17
     D1 --> T10
     API --> T1
     API --> T3
@@ -579,12 +653,14 @@ flowchart LR
     API --> T8
     API --> T10
     API --> T15
+    API --> T17
     T1 --> UI
     T3 --> UI
     T3B --> UI
     T8 --> UI
     T10 --> UI
     T15 --> UI
+    T17 --> UI
     UI --> REPO
     SRC["door-01/03/08/10/15<br/>results/metrics.json"] --> REPO
     REPO --> UI
@@ -701,12 +777,12 @@ Advent-of-tabpfn-2026-KC/
 ├── door-08-tabpfn4-thinking/     # Ready · Verified (Live TabPFN-4) — Thinking Pareto + gate
 ├── door-10-best-predictive-agent/# Ready · Verified (Live TabPFN-4) — 25-query router + agent CLI
 ├── door-15-tabpfn-rel/           # Ready · Verified (Live TabPFN-4) — 4-table relational + leaky control
-├── door-17-upcoming/             # scaffold + OPENING_DAY_PLAYBOOK.md + reusable skeleton
+├── door-17-give-tabby-limbs/     # Ready · Verified (Live TabPFN-4) — few-shot icy-surface adaptation + 0.5s fall gate
 ├── door-22-upcoming/             # scaffold + reusable skeleton
 └── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All door folders share the same scaffold: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/.gitkeep`, `results/.gitkeep`, `VIDEO_SCRIPT.md`. The six verified submissions add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; Door 08 and Door 15 `results/timing.json`; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/timing.json`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv` and offline-check `results/metrics_offline_demo.json` files). Door 15 additionally commits its generated 4-table schema under `data/relational/`. The upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
+All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; Door 08 and Door 15 `results/timing.json`; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/timing.json`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv` and offline-check `results/metrics_offline_demo.json`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/timing.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`).
 
 ### Chart inventory
 
@@ -726,6 +802,8 @@ Every chart is a deterministic KC Terminal Card (1400×820 PNG + interactive HTM
 | Door 08 | Per-horizon thinking delta | [`regime_thinking_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) | [`regime_thinking_delta.html`](door-08-tabpfn4-thinking/results/regime_thinking_delta.html) | Door 08 live metrics + timing |
 | Door 10 | Agent prediction output | [`agent_prediction_output.png`](door-10-best-predictive-agent/results/agent_prediction_output.png) | [`agent_prediction_output.html`](door-10-best-predictive-agent/results/agent_prediction_output.html) | Door 10 live metrics |
 | Door 15 | Relational comparison | [`rel_vs_flattened_gbdt.png`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.png) | [`rel_vs_flattened_gbdt.html`](door-15-tabpfn-rel/results/rel_vs_flattened_gbdt.html) | Door 15 live metrics |
+| Door 17 | Sim surface adaptation | [`sim_surface_adaptation.png`](door-17-give-tabby-limbs/results/sim_surface_adaptation.png) | [`sim_surface_adaptation.html`](door-17-give-tabby-limbs/results/sim_surface_adaptation.html) | Door 17 live metrics |
+| Door 17 | Fall warning & cache latency | [`fall_warning_calibration.png`](door-17-give-tabby-limbs/results/fall_warning_calibration.png) | [`fall_warning_calibration.html`](door-17-give-tabby-limbs/results/fall_warning_calibration.html) | Door 17 live metrics + timing |
 
 ---
 
@@ -740,6 +818,8 @@ Every chart is a deterministic KC Terminal Card (1400×820 PNG + interactive HTM
 | `door15_rel_vol_regime.parquet` | 15 | 4,164 | 21 | 0.548 MB | 0.254 | 2,915 / 625 / 624 |
 
 All files use Parquet with `zstd` compression and stay well below the 60 MB per-dataset budget. Targets, features, missingness and SHA-256 checksums are documented per dataset in [`shared/datasets/MANIFEST.json`](shared/datasets/MANIFEST.json).
+
+Door 17 adds a self-contained deterministic simulated sensor log at [`door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet`](door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet) (3,685 rows, 30 sensor channels, 8 torque targets, 45 MuJoCo Ant-v5 episodes) generated by its own `src/collect_logs.py`; it is not one of the three shared market-data exports.
 
 ### How the export works
 
@@ -834,10 +914,10 @@ Shared rules for every submission:
 3. **Baselines included.** Every benchmark number is paired with a naive baseline (constant, logistic regression or gradient boosting).
 4. **Calibration matters.** Report at least one proper scoring rule (Brier or log loss) in addition to ranking metrics.
 5. **Charts use the KC Terminal design system.** Render every chart with `render_kc_chart(...)`; commit deterministic `results/*.png` (2× Retina) plus `results/*.html`, keep the mandatory bottom legend, takeaway and provenance, and follow `shared/CHART_GUIDELINES.md`. Matplotlib/Seaborn is not allowed.
-6. **Datasets stay central.** Door folders reference `shared/datasets/`; do not duplicate raw data into door folders.
+6. **Datasets stay central where shared.** Door folders reference `shared/datasets/`; do not duplicate raw data into door folders. Door 17's deterministic simulated sensor log is generated by its own `src/collect_logs.py` and committed once under its `data/` folder.
 7. **Security scan passes.** `python3 shared/security_scan.py` must print `OK — 0 findings` before every commit; the GitHub Actions workflow `.github/workflows/security-scan.yml` enforces the same gate on every push and pull request to `main`.
 8. **Video script matches results.** Update `VIDEO_SCRIPT.md` with the final 60–120-second scene plan and only the numbers from `results/`.
-9. **Dual-mode execution with live-committed results.** Every verified door commits genuine `--live` hosted results (`results/metrics.json` declares `meta.execution_mode = "live"` and `meta.live_tabpfn_used = true`, using `tabpfn-client >= 0.11.2` with `model_path="v4_default"` or `tabpfn-rel` in Door 15; auth via the gitignored `.env`; fails closed without package or credential; no silent fallback). The seeded `--offline-demo` path (< 15 s, sklearn surrogates on the official splits) stays runnable for credential-free checks and writes `results/metrics_offline_demo.json` when live results exist, so live artifacts are never overwritten. Offline numbers are never presented as live TabPFN-4 API results; measured wall-clock timings live outside deterministic metrics where charts depend on them (Door 08 and Door 15 `results/timing.json`).
+9. **Dual-mode execution with live-committed results.** Every verified door commits genuine `--live` hosted results (`results/metrics.json` declares live execution — `meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors, `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17 — using `tabpfn-client >= 0.11.2` with `model_path="v4_default"` or `tabpfn-rel` in Door 15; auth via the gitignored `.env`; fails closed without package or credential; no silent fallback). The seeded `--offline-demo` path (< 15 s, sklearn surrogates on the official splits) stays runnable for credential-free checks and writes `results/metrics_offline_demo.json` when live results exist, so live artifacts are never overwritten. Offline numbers are never presented as live TabPFN-4 API results; measured wall-clock timings live outside deterministic metrics where charts depend on them (Door 08 and Door 15 `results/timing.json`).
 
 **Independent Challenge entries.** Each door folder is a separate submission for its own Challenge, with its own brief, code and results. Door 03b is an independent second Track B submission for Door 03 under Clause 4.4: it shares only the dataset and style kit, not Door 03 code. Shared infrastructure, security gates and derived datasets are reused, but no door project is resubmitted as another Challenge entry. The repository is public and the project code is licensed under Apache-2.0 (see [License](#license)).
 
@@ -855,7 +935,7 @@ This is a public repository. Treat every commit as public disclosure.
   - internal/private IPv4 addresses and banned infrastructure subnets,
   - files larger than 85 MB.
 - **GitHub Actions CI gate** — [`.github/workflows/security-scan.yml`](.github/workflows/security-scan.yml) runs `python3 shared/security_scan.py` on every `push` and `pull_request` to `main`; any finding fails the build immediately.
-- **Adversarial testing inside the doors** — Door 15's leaky negative-control join and Door 10's `ADVERSARIAL_LEAKAGE` suite make the leakage risk measurable and testable instead of hypothetical.
+- **Adversarial testing inside the doors** — Door 15's leaky negative-control join, Door 10's `ADVERSARIAL_LEAKAGE` suite and Door 17's `Leaky-Future-Sensor Control TRAP` make the leakage risk measurable and testable instead of hypothetical.
 
 ```bash
 python3 shared/security_scan.py            # scan what would be committed
