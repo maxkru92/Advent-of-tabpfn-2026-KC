@@ -428,8 +428,8 @@ def render_charts(
     cold_s = float(timing_head.get("cold_fit_seconds", timing.get("cold_fit_seconds", 0.0)))
     warm_ms = float(timing_head.get("warm_predict_step_ms", timing.get("warm_predict_step_ms_mean", 0.0)) or 0.0)
     takeaway2 = (
-        "Calibrated 0.5 s fall warning reaches Brier %.3f / BSS %+.3f / ECE-10 %.3f; "
-        "fit_with_cache cuts %.2f s cold fit to %.0f ms per warm step."
+        "Calibrated 0.5 s fall warning: Brier %.3f / BSS %+.3f / ECE-10 %.3f; "
+        "cold fit %.2f s, warm cached step %.0f ms (includes network + pacing, not real-time)."
         % (
             float(warning["brier"]),
             float(warning["bss"]),

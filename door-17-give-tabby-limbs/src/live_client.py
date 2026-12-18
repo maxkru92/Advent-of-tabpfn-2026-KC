@@ -508,16 +508,12 @@ def api_credit_headroom(usage: Mapping[str, Any]) -> Dict[str, Any]:
     monthly_limit = _usage_int(usage, "monthly_limit", "monthly_token_limit")
     if monthly_limit is None:
         monthly_limit = usage_limit
-    daily_present = any(
-        key in usage
-        for key in ("daily_tokens_used", "daily_usage", "daily_limit", "daily_token_limit")
-    )
     daily_usage = _usage_int(usage, "daily_tokens_used", "daily_usage")
     daily_limit = _usage_int(usage, "daily_limit", "daily_token_limit")
-    if daily_present and (daily_usage is None or daily_limit is None):
+    if daily_usage is None or daily_limit is None:
         raise LivePreflightError(
-            "credit preflight failed closed: incomplete daily usage counters "
-            "(both daily usage and daily limit are required when either is present)"
+            "credit preflight failed closed: missing or malformed daily usage counters "
+            "(both daily usage and daily limit are required)"
         )
 
     def _remaining(used: Optional[int], limit: Optional[int]) -> Optional[int]:

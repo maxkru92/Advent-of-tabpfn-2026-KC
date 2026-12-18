@@ -23,9 +23,27 @@ import pytest
 DOOR_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = DOOR_DIR.parent
 SRC_DIR = DOOR_DIR / "src"
-for _path in (str(SRC_DIR), str(REPO_ROOT)):
+
+# Door 17's src modules import each other as top-level modules (`live_client`,
+# `data_gate`, `sim_env`). When the whole repo is collected in one pytest
+# process those generic names collide with other doors (Door 01 also imports a
+# `live_client`), so load Door 17's copies and then remove the generic names
+# from sys.modules; the module objects below stay alive via local references.
+_GENERIC_SRC_MODULES = (
+    "data_gate",
+    "sim_env",
+    "live_client",
+    "control_loop",
+    "plot_door17",
+    "render_gif",
+)
+_saved_modules = {name: sys.modules.pop(name, None) for name in _GENERIC_SRC_MODULES}
+for _path in (str(REPO_ROOT), str(SRC_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
+# Put Door 17's src first so its modules win during this import block.
+sys.path.remove(str(SRC_DIR))
+sys.path.insert(0, str(SRC_DIR))
 
 import control_loop  # noqa: E402
 import data_gate  # noqa: E402
@@ -36,6 +54,12 @@ import sim_env  # noqa: E402
 from data_gate import DataGateError  # noqa: E402
 from live_client import LiveTabPFNUnavailable  # noqa: E402
 from sim_env import SimEnv  # noqa: E402
+
+for _name in _GENERIC_SRC_MODULES:
+    sys.modules.pop(_name, None)
+    _previous = _saved_modules[_name]
+    if _previous is not None:
+        sys.modules[_name] = _previous
 
 RESULTS_DIR = DOOR_DIR / "results"
 METRICS_PATH = RESULTS_DIR / "metrics.json"
@@ -591,6 +615,8 @@ def test_live_credit_preflight_requires_full_cost_free() -> None:
         "usage_limit": -1,
         "monthly_tokens_used": 99_000_000,
         "monthly_limit": -1,
+        "daily_tokens_used": 0,
+        "daily_limit": -1,
     }
     ok_unlimited = live_client.preflight_live_credits(need, usage=unlimited)
     assert ok_unlimited["unlimited"] is True
@@ -600,8 +626,11 @@ def test_live_credit_preflight_requires_full_cost_free() -> None:
     with pytest.raises(live_client.LivePreflightError):
         live_client.preflight_live_credits(need, usage={"foo": "bar"})
 
-    # Partial/malformed daily counters fail closed instead of falling back to
-    # the monthly allowance only.
+    # Missing or partial/malformed daily counters fail closed instead of
+    # falling back to the monthly allowance only.
+    no_daily = {"current_usage": 0, "usage_limit": 5_000_000}
+    with pytest.raises(live_client.LivePreflightError):
+        live_client.preflight_live_credits(1_000_000, usage=no_daily)
     partial_usage = {"current_usage": 0, "usage_limit": 5_000_000, "daily_usage": 4_900_000}
     with pytest.raises(live_client.LivePreflightError):
         live_client.preflight_live_credits(1_000_000, usage=partial_usage)
@@ -1155,7 +1184,10 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     assert "door-17-give-tabby-limbs/" in root_readme
     assert "door-17-upcoming/" not in root_readme
     assert "door-17-give-tabby-limbs/data/quadruped_sensor_logs.parquet" in root_readme
-    assert "Open" not in root_readme.split("| **17** |")[1].split("|")[4] or True
     row17 = [line for line in root_readme.splitlines() if line.startswith("| **17** |")]
     assert row17, "Door 17 row missing in root README"
     assert any("Ready · Verified (Live TabPFN-4)" in line for line in row17)
+    assert "## Full verified results" in root_readme
+    full_table = root_readme.split("## Full verified results")[1].split("## Repository layout")[0]
+    assert "| **17** |" in full_table
+    assert "175 tests" not in root_readme

@@ -132,7 +132,7 @@ The leaky arm adds `z_future_5` — the future torso height at `t+5` from a priv
 - **The leaky trap shows the value of the guardrail.** Future torso height lifts the Ridge reward from 62.75 to 77.18 (+14.42) and lowers fall rate from 31.2% to 6.2%, but the feature is unavailable at decision time and excluded.
 - **Small, simulated, single-split evidence.** 16 test episodes, 1,181 sensor rows and 60 positive warning rows from MuJoCo Ant-v5 — a deterministic simulated benchmark, not a physical robot. No confidence intervals are claimed; a deterministic planar fallback exists for headless runs (`--backend fallback`).
 - **Calibration split is small.** The isotonic map is fitted on 988 validation rows with 30 positives; test prevalence differs, so calibration and ECE should be read as a snapshot.
-- **Replay GIF uses cached actions.** The animation replays committed actions from `results/live_cache.npz`; the gate gauge shows the calibrated P_fall trace and the crouch highlight.
+- **Replay GIF uses cached actions.** The animation replays committed actions from `results/live_cache.npz`; the gate gauge shows the calibrated P_fall trace and gate-trigger markers (no crouch trigger in this GIF episode).
 
 ## Reproduce
 
