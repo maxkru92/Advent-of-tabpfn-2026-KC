@@ -46,7 +46,7 @@ Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-ch
 | `icy_floor_parcel` | 0.25 | 1.25× | none |
 | `icy_gust_perturbation` | 0.25 | 1.25× | lateral impulses at steps 25 / 50 / 75 |
 
-**Context selection (seed 20261217):** 400 evenly spaced `dry_floor` train rows + 200 stratified icy rows (all 30 icy positives + 170 sampled negatives). No validation or test row enters the context or any fit.
+**Context selection (seed 20261217):** 400 evenly spaced `dry_floor` train rows + 200 stratified icy rows (all 30 icy positives + 170 sampled negatives). No validation or test row enters the context or any TabPFN fit; validation rows are used only for isotonic calibration of the warning classifier.
 
 | Arm | Context / input | Model | Leaky? | Decision? |
 | --- | --- | --- | :---: | :---: |
@@ -58,7 +58,7 @@ Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-ch
 | Leaky-Future-Sensor Control | 400 dry + 200 ice + `z_future_5` | `Ridge` with the forbidden future torso height `z_future_5` (`z_{t+5}`) from an oracle expert rollout | **yes** | **no** |
 
 - **Closed-loop evaluation:** 16 held-out icy test episodes × max 100 steps at 20 Hz (`action_hold=1`); a fall ends the episode. Mean episode reward, mean survival steps, fall rate % and test action MSE (predictions vs held-out expert torques) are reported for all six arms.
-- **Warning calibration:** isotonic regression is fitted on validation raw probabilities (988 rows, 30 positives) and applied to test log probabilities. BSS reference is the train-split positive prevalence (0.019789); ECE uses 10 equal-width bins. Warning metrics are computed offline on the 1,181 held-out test rows (60 positives).
+- **Warning calibration:** isotonic regression is fitted on validation raw probabilities (988 rows, 30 positives) and applied to test raw probabilities. BSS reference is the train-split positive prevalence (0.019789); ECE uses 10 equal-width bins. Warning metrics are computed offline on the 1,181 held-out test rows (60 positives).
 - **Decision rule:** highest mean episode reward among clean arms (`is_leaky_control == false`); tie-break by lower fall rate %, then lower action MSE. The leaky TRAP can never win.
 - **Live execution:** real hosted TabPFN-4 API via `tabpfn-client` 0.11.6; live mode fails closed without credentials, takes a door-wide single-instance lock (`results/.live_run.lock`), and runs a free cost preflight (3 cold fits + 254 cached predict calls = 2,576,000 estimated credits) before any paid call. Live predict requests are paced at 1.15 s to stay below the 60 requests/min limit. `--offline-demo` uses seeded sklearn HistGradientBoosting surrogates and writes only `results/metrics_offline_demo.json`.
 
@@ -79,7 +79,7 @@ Before the next run, fail-closed guards were added and tested:
 | 2026-12-17 · before the run | Door-wide lock, full-cost preflight and offline artifact isolation added and tested. | Live run blocked while credits are short; no paid call. |
 | 2026-12-18 00:00 | Daily quota resets (monthly limit already raised to 25,000,000); preflight passes. | 2,576,000 credits required; 5,000,000 free. |
 | 2026-12-18 00:00:20 → 00:06:04 | Exactly one guarded `--live` run (`model_path="v4_default"`, `fit_mode="fit_with_cache"`, 20 Hz, 16 held-out icy test episodes). | 3 cold fits + 254 cached predict calls; 341.3 s wall clock; exit 0; artifacts written atomically. |
-| 2026-12-18 00:06 | Live proof and cache recorded; results committed. | `verified_live: true`, `live_api_called: true`; 3 fits / 254 predicts agree across `timing.json` and `live_cache_meta.json`. |
+| 2026-12-18 00:06 → 00:13 | Live proof and cache recorded at 00:06 UTC; results committed at 00:13 UTC. | `verified_live: true`, `live_api_called: true`; 3 fits / 254 predicts agree across `timing.json` and `live_cache_meta.json`. |
 
 ```mermaid
 flowchart LR
@@ -177,7 +177,7 @@ Wall-clock timings live only in `results/timing.json`; `results/metrics.json` is
 
 ## The Leaky-Future-Sensor Control (TRAP, excluded)
 
-The leaky arm adds `z_future_5` — the future torso height at `t+5` from a privileged reference expert rollout — to the Ridge context. It is flagged `is_leaky_control: true` and `eligible_for_decision: false`; `z_future_5` is not part of the clean 30-channel sensor contract. Relative to the clean Ridge baseline it changes mean episode reward by **+14.42** and fall rate by **-25.0 pp**; relative to the clean decision winner it changes reward by **+14.42** and fall rate by **-25.0 pp**. It is shown only as a red-team leakage demonstration.
+The leaky arm adds `z_future_5` — the future torso height at `t+5` from a privileged reference expert rollout — to the Ridge context. It is flagged `is_leaky_control: true` and `eligible_for_decision: false`; `z_future_5` is not part of the clean 30-channel sensor contract. Relative to the clean decision winner (Ridge baseline) it changes mean episode reward by **+14.42** and fall rate by **-25.0 pp**. It is shown only as a red-team leakage demonstration.
 
 ## What surprised us and what stays open
 

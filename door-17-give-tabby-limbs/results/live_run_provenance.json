@@ -35,6 +35,8 @@
       "live_fit_calls": 3,
       "live_predict_calls": 254,
       "observed_at_utc": "2026-12-18T00:06:04Z",
+      "results_commit": "c12f747",
+      "results_committed_at_utc": "2026-12-18T00:13:33Z",
       "verified_live": true,
       "wall_clock_seconds": 341.263
     }

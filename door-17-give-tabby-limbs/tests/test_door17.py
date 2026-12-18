@@ -1371,18 +1371,22 @@ def test_committed_charts_validate_and_render_deterministically(
         == "offline demo"
     )
 
-    # Re-render via render_kc_chart into tmp: deterministic byte-identical PNG.
-    result = plot_door17.render_charts(metrics=live_metrics, timing=live_timing, out_dir=tmp_path)
+    # Re-render twice via render_kc_chart: deterministic PNG within the
+    # environment, and committed HTML matches the current generator byte-for-byte
+    # (PNG bytes itself depends on OS fonts/Chrome rasterisation).
+    out_a, out_b = tmp_path / "a", tmp_path / "b"
+    result = plot_door17.render_charts(metrics=live_metrics, timing=live_timing, out_dir=out_a)
     assert result["title_subtitle_lengths"]["sim_surface_adaptation"][0] <= 50
     assert result["title_subtitle_lengths"]["sim_surface_adaptation"][1] <= 85
     assert result["title_subtitle_lengths"]["fall_warning_calibration"][0] <= 50
     assert result["title_subtitle_lengths"]["fall_warning_calibration"][1] <= 85
+    plot_door17.render_charts(metrics=live_metrics, timing=live_timing, out_dir=out_b)
     for stem in ("sim_surface_adaptation", "fall_warning_calibration"):
-        fresh_png = tmp_path / f"{stem}.png"
+        fresh_png = out_a / f"{stem}.png"
         with Image.open(fresh_png) as img:
             assert img.size == (1400, 820)
-        assert _sha256(fresh_png) == _sha256(RESULTS_DIR / f"{stem}.png")
-        assert (tmp_path / f"{stem}.html").is_file()
+        assert _sha256(fresh_png) == _sha256(out_b / f"{stem}.png")
+        assert (out_a / f"{stem}.html").read_bytes() == (RESULTS_DIR / f"{stem}.html").read_bytes()
 
 
 def test_committed_gif_is_compact_valid_and_reproducible(tmp_path: Path) -> None:
@@ -1479,8 +1483,12 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
         "29 tests",
         "Live-proof counters",
         "instrumented model and client call counters",
+        "No validation or test row enters the context or any TabPFN fit",
+        "applied to test raw probabilities",
+        "results committed at 00:13 UTC",
     ):
         assert needle in readme
+    assert "test log probabilities" not in readme
     winner = live_metrics["decision"]["winner"]
     winner_ctrl = live_metrics["arms"][winner]["control"]
     assert winner_ctrl["mean_survival_steps"] and f"{winner_ctrl['mean_survival_steps']:.1f}" in readme
@@ -1519,6 +1527,39 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     assert "unchanged from the completed guarded run" in root_readme
     assert "instrumented model and client call counters" in root_readme
     assert "`verified_live`, `live_fit_calls` and `live_predict_calls`" in root_readme
+    assert "`results/timing.json` for Doors 03b, 08, 15 and 17" in root_readme
+    assert "(Door 03b, Door 08, Door 15 and Door 17 `results/timing.json`)" in root_readme
+    assert "Door 15 `results/predictions_test.csv` and offline-check" not in root_readme
+    assert "vs clean winner Manual PIT + TabPFN-4" in root_readme
+    assert "## Start Here for Judges (2-Minute Overview)" in root_readme
+    assert root_readme.index("## Start Here for Judges (2-Minute Overview)") < root_readme.index(
+        "## The six-door story"
+    )
+    for needle in (
+        "Verified Live Counters",
+        "Red-Team Leakage Traps",
+        "Honest Negative Results",
+        "tabby_quadruped_control.gif",
+        "gate7_veto_and_uncertainty.png",
+    ):
+        assert needle in root_readme
+    for submission in (
+        "door-01-go-big-tabpfn4/README.md",
+        "door-03-impress-grandmaster/README.md",
+        "door-03b-mdqo-gate7-monitor/README.md",
+        "door-08-tabpfn4-thinking/README.md",
+        "door-10-best-predictive-agent/README.md",
+        "door-15-tabpfn-rel/README.md",
+        "door-17-give-tabby-limbs/README.md",
+    ):
+        assert submission in root_readme
+
+    workflow = (REPO_ROOT / ".github/workflows/security-scan.yml").read_text(
+        encoding="utf-8"
+    )
+    assert "pytest:" in workflow
+    assert "python -m pytest -q" in workflow
+    assert "secrets." not in workflow
 
     provenance = json.loads(
         (RESULTS_DIR / "live_run_provenance.json").read_text(encoding="utf-8")
@@ -1531,4 +1572,6 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     assert observations[-1]["live_fit_calls"] == 3
     assert observations[-1]["live_predict_calls"] == 254
     assert observations[-1]["wall_clock_seconds"] == 341.263
+    assert observations[-1]["results_commit"] == "c12f747"
+    assert observations[-1]["results_committed_at_utc"] == "2026-12-18T00:13:33Z"
     assert "live_run_provenance.json" in readme
