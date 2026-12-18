@@ -75,6 +75,108 @@ class InsufficientLiveCredits(LivePreflightError):
 class LiveRunLocked(LiveTabPFNUnavailable):
     """Raised when another --live runner already holds the single-instance lock."""
 
+
+# ---------------------------------------------------------------------------
+# Live call instrumentation (real counters, never mode flags)
+# ---------------------------------------------------------------------------
+
+
+class LiveCallCounter:
+    """Count successful calls made through instrumented live models.
+
+    Each ``InstrumentedLiveModel`` registers one private slot. ``fit`` /
+    ``predict`` / ``predict_proba`` advance the slot only after the hosted
+    model call returns. ``_live_predict`` records each successful client
+    predict round-trip through ``record_client_predict``. ``verified_live`` is
+    true only when every registered model completed at least one fit and one
+    prediction and the client count equals the model predict count, so a mode
+    flag, an unused wrapper or a bypassed call path cannot produce a live proof.
+    """
+
+    def __init__(self) -> None:
+        self._slots: Dict[object, List[int]] = {}
+        self._client_predict_calls = 0
+
+    def register_model(self) -> object:
+        slot = object()
+        self._slots[slot] = [0, 0]  # [fits, predicts]
+        return slot
+
+    def _record(self, slot: object, index: int) -> None:
+        if slot not in self._slots:
+            raise RuntimeError("unregistered live model slot")
+        self._slots[slot][index] += 1
+
+    def record_fit(self, slot: object) -> None:
+        self._record(slot, 0)
+
+    def record_predict(self, slot: object) -> None:
+        self._record(slot, 1)
+
+    def record_client_predict(self) -> None:
+        if not self._slots:
+            raise RuntimeError(
+                "client predict recorded before any live model was registered"
+            )
+        self._client_predict_calls += 1
+
+    def snapshot(self) -> Dict[str, Any]:
+        fit_calls = sum(int(slot[0]) for slot in self._slots.values())
+        predict_calls = sum(int(slot[1]) for slot in self._slots.values())
+        client_predict_calls = int(self._client_predict_calls)
+        all_models_exercised = bool(self._slots) and all(
+            fits > 0 and predicts > 0 for fits, predicts in self._slots.values()
+        )
+        return {
+            "verified_live": bool(
+                all_models_exercised and client_predict_calls == predict_calls
+            ),
+            "live_api_called": bool(fit_calls + predict_calls > 0),
+            "fit_calls": int(fit_calls),
+            "predict_calls": int(predict_calls),
+            "client_predict_calls": client_predict_calls,
+        }
+
+
+class InstrumentedLiveModel:
+    """Proxy around a hosted TabPFN model that counts real client calls.
+
+    Only ``build_live_regressor`` / ``build_live_classifier`` create these
+    wrappers. Offline surrogates are rejected, and the counter advances only
+    after the wrapped hosted model call returns successfully.
+    """
+
+    def __init__(self, model: Any, *, counter: LiveCallCounter) -> None:
+        if getattr(model, "is_offline_surrogate", False):
+            raise LiveTabPFNUnavailable(
+                "refusing to wrap an offline surrogate as a live model"
+            )
+        self._model = model
+        self._counter = counter
+        self._counter_slot = counter.register_model()
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "InstrumentedLiveModel":
+        self._model.fit(X, y)
+        self._counter.record_fit(self._counter_slot)
+        return self
+
+    def predict(self, X: np.ndarray) -> Any:
+        result = self._model.predict(X)
+        self._counter.record_predict(self._counter_slot)
+        return result
+
+    def predict_proba(self, X: np.ndarray) -> Any:
+        result = self._model.predict_proba(X)
+        self._counter.record_predict(self._counter_slot)
+        return result
+
+    def __getattr__(self, attribute: str) -> Any:
+        model = self.__dict__.get("_model")
+        if model is None:
+            raise AttributeError(attribute)
+        return getattr(model, attribute)
+
+
 # ---------------------------------------------------------------------------
 # Credentials (never print or log token values)
 # ---------------------------------------------------------------------------
@@ -132,29 +234,37 @@ def configure_live_client(repo_root: Optional[Path] = None) -> None:
 
 
 def build_live_regressor(
-    random_state: int = 42, repo_root: Optional[Path] = None
-) -> Any:
+    random_state: int = 42,
+    repo_root: Optional[Path] = None,
+    *,
+    counter: LiveCallCounter,
+) -> InstrumentedLiveModel:
     configure_live_client(repo_root)
     from tabpfn_client import TabPFNRegressor
 
-    return TabPFNRegressor(
+    model = TabPFNRegressor(
         model_path=MODEL_PATH,
         random_state=int(random_state),
         fit_mode=FIT_MODE,
     )
+    return InstrumentedLiveModel(model, counter=counter)
 
 
 def build_live_classifier(
-    random_state: int = 42, repo_root: Optional[Path] = None
-) -> Any:
+    random_state: int = 42,
+    repo_root: Optional[Path] = None,
+    *,
+    counter: LiveCallCounter,
+) -> InstrumentedLiveModel:
     configure_live_client(repo_root)
     from tabpfn_client import TabPFNClassifier
 
-    return TabPFNClassifier(
+    model = TabPFNClassifier(
         model_path=MODEL_PATH,
         random_state=int(random_state),
         fit_mode=FIT_MODE,
     )
+    return InstrumentedLiveModel(model, counter=counter)
 
 
 # ---------------------------------------------------------------------------

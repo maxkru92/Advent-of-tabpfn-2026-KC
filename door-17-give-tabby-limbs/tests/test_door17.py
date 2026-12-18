@@ -385,7 +385,8 @@ def test_warning_metrics_math() -> None:
 
 
 class _FakeRegressor:
-    def __init__(self) -> None:
+    def __init__(self, **kwargs) -> None:
+        self.kwargs = kwargs
         self.fit_calls = 0
         self.predict_calls = 0
         self.last_predict_shape: tuple[int, ...] | None = None
@@ -399,7 +400,45 @@ class _FakeRegressor:
     def predict(self, X: np.ndarray) -> np.ndarray:
         self.predict_calls += 1
         self.last_predict_shape = tuple(X.shape)
-        return np.clip(np.mean(X[:, :30], axis=1), -1.0, 1.0)
+        arr = np.asarray(X, dtype=float)
+        return np.tanh(np.mean(arr[:, :30], axis=1))
+
+
+class _FakeClassifier:
+    classes_ = np.array([0, 1])
+
+    def __init__(self, **kwargs) -> None:
+        self.kwargs = kwargs
+        self.fit_calls = 0
+        self.predict_calls = 0
+
+    def fit(self, X: np.ndarray, y: np.ndarray) -> "_FakeClassifier":
+        self.fit_calls += 1
+        return self
+
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        self.predict_calls += 1
+        arr = np.asarray(X, dtype=float)
+        p = 0.5 + 0.4 * np.tanh(np.mean(arr, axis=1))
+        return np.column_stack([1.0 - p, p])
+
+
+def _assert_counter(
+    counter: live_client.LiveCallCounter,
+    *,
+    verified: bool,
+    called: bool,
+    fits: int,
+    predicts: int,
+    client: int,
+) -> None:
+    assert counter.snapshot() == {
+        "verified_live": verified,
+        "live_api_called": called,
+        "fit_calls": fits,
+        "predict_calls": predicts,
+        "client_predict_calls": client,
+    }
 
 
 def test_long_format_multi_output_is_one_predict_call() -> None:
@@ -419,6 +458,254 @@ def test_long_format_multi_output_is_one_predict_call() -> None:
     assert np.all(pred >= -1.0) and np.all(pred <= 1.0)
 
 
+def test_live_wrappers_count_only_real_hosted_calls(monkeypatch: pytest.MonkeyPatch) -> None:
+    tabpfn_client = pytest.importorskip("tabpfn_client")
+    monkeypatch.setattr(live_client, "configure_live_client", lambda *args, **kwargs: None)
+    monkeypatch.setattr(tabpfn_client, "TabPFNRegressor", _FakeRegressor)
+    monkeypatch.setattr(tabpfn_client, "TabPFNClassifier", _FakeClassifier)
+
+    counter = live_client.LiveCallCounter()
+    reg = live_client.build_live_regressor(42, counter=counter)
+    clf = live_client.build_live_classifier(44, counter=counter)
+    assert isinstance(reg, live_client.InstrumentedLiveModel)
+    assert isinstance(clf, live_client.InstrumentedLiveModel)
+    # Building or wrapping a model alone is not evidence of a live API call.
+    _assert_counter(counter, verified=False, called=False, fits=0, predicts=0, client=0)
+
+    X = np.arange(8 * 30, dtype=float).reshape(8, 30) / 300.0
+    reg.fit(X, np.zeros(8))
+    clf.fit(X, np.array([0, 1, 0, 1, 0, 1, 0, 1]))
+    snap = counter.snapshot()
+    assert snap["live_api_called"] is True
+    assert snap["fit_calls"] == 2
+    assert snap["predict_calls"] == 0
+    assert snap["verified_live"] is False  # fits alone are not a live proof.
+
+    assert control_loop._live_predict(lambda: reg.predict(X), None, counter).shape == (8,)
+    snap = counter.snapshot()
+    assert snap["predict_calls"] == 1
+    assert snap["client_predict_calls"] == 1
+    assert snap["verified_live"] is False  # the classifier has not predicted yet.
+    proba = control_loop._live_predict(
+        lambda: live_client.predict_positive_proba(clf, X), None, counter
+    )
+    assert proba.shape == (8,)
+    snap = counter.snapshot()
+    assert snap["fit_calls"] == 2
+    assert snap["predict_calls"] == 2
+    assert snap["client_predict_calls"] == 2
+    assert snap["verified_live"] is True
+
+    # A model call that bypasses the client wrapper breaks the proof.
+    reg.predict(X)
+    snap = counter.snapshot()
+    assert snap["predict_calls"] == 3
+    assert snap["client_predict_calls"] == 2
+    assert snap["verified_live"] is False
+    assert snap["live_api_called"] is True
+
+    # A failing hosted call must not count as a successful live or client call.
+    class _FailingModel:
+        def fit(self, X, y):
+            raise RuntimeError("fit failed")
+
+        def predict(self, X):
+            raise RuntimeError("predict failed")
+
+        def predict_proba(self, X):
+            raise RuntimeError("predict_proba failed")
+
+    fail_counter = live_client.LiveCallCounter()
+    failing = live_client.InstrumentedLiveModel(_FailingModel(), counter=fail_counter)
+    with pytest.raises(RuntimeError):
+        failing.fit(X, np.zeros(8))
+    with pytest.raises(RuntimeError):
+        control_loop._live_predict(lambda: failing.predict(X), None, fail_counter)
+    with pytest.raises(RuntimeError):
+        failing.predict_proba(X)
+    _assert_counter(fail_counter, verified=False, called=False, fits=0, predicts=0, client=0)
+
+    # A 429 retry counts only the successful round-trip and its model predict.
+    sleeps: list[float] = []
+    monkeypatch.setattr(control_loop.time, "sleep", lambda seconds: sleeps.append(float(seconds)))
+    retry_counter = live_client.LiveCallCounter()
+    retry_reg = live_client.InstrumentedLiveModel(_FakeRegressor(), counter=retry_counter)
+    retry_reg.fit(X, np.zeros(8))
+    attempts = {"n": 0}
+
+    def _flaky_predict() -> np.ndarray:
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            raise RuntimeError("429 rate limit")
+        return retry_reg.predict(X)
+
+    assert control_loop._live_predict(_flaky_predict, None, retry_counter).shape == (8,)
+    assert attempts["n"] == 2
+    assert sleeps == [65.0]
+    _assert_counter(retry_counter, verified=True, called=True, fits=1, predicts=1, client=1)
+
+    # Every registered model must be fit and used; unknown slots fail closed.
+    partial_counter = live_client.LiveCallCounter()
+    first = live_client.InstrumentedLiveModel(_FakeRegressor(), counter=partial_counter)
+    second = live_client.InstrumentedLiveModel(_FakeRegressor(), counter=partial_counter)
+    first.fit(X, np.zeros(8))
+    control_loop._live_predict(lambda: first.predict(X), None, partial_counter)
+    assert partial_counter.snapshot()["verified_live"] is False
+    second.fit(X, np.zeros(8))
+    assert partial_counter.snapshot()["verified_live"] is False
+    control_loop._live_predict(lambda: second.predict(X), None, partial_counter)
+    assert partial_counter.snapshot()["verified_live"] is True
+    with pytest.raises(RuntimeError):
+        partial_counter.record_fit(object())
+    with pytest.raises(RuntimeError):
+        partial_counter.record_predict(object())
+    with pytest.raises(RuntimeError):
+        live_client.LiveCallCounter().record_client_predict()
+
+    # An offline surrogate can never be wrapped as a live model.
+    offline_counter = live_client.LiveCallCounter()
+    with pytest.raises(LiveTabPFNUnavailable):
+        live_client.InstrumentedLiveModel(
+            live_client.build_offline_regressor(42), counter=offline_counter
+        )
+    offline_snap = offline_counter.snapshot()
+    assert offline_snap["verified_live"] is False
+    assert offline_snap["fit_calls"] == 0
+    assert offline_snap["predict_calls"] == 0
+
+
+def test_live_proof_fields_come_from_instrumented_call_counters(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TABPFN_TOKEN", "tabpfn_sk_test_fake_token_counter_proof")
+    monkeypatch.setattr(control_loop, "configure_live_client", lambda *args, **kwargs: None)
+    monkeypatch.setattr(control_loop, "LIVE_MIN_REQUEST_INTERVAL_SECONDS", 0.0)
+    monkeypatch.setattr("tabpfn_client.estimate_cost", _fake_estimate_cost)
+    monkeypatch.setattr(
+        live_client,
+        "fetch_live_usage_raw",
+        lambda: {
+            "current_usage": 0,
+            "usage_limit": 5_000_000,
+            "monthly_tokens_used": 0,
+            "monthly_limit": 5_000_000,
+            "daily_tokens_used": 0,
+            "daily_limit": 5_000_000,
+        },
+    )
+
+    seen_counters: list = []
+    underlying: list[object] = []
+
+    def _wrap(model: object, *, counter: live_client.LiveCallCounter):
+        seen_counters.append(counter)
+        underlying.append(model)
+        return live_client.InstrumentedLiveModel(model, counter=counter)
+
+    def _build_regressor(
+        random_state: int = 42, repo_root=None, *, counter: live_client.LiveCallCounter
+    ):
+        return _wrap(_FakeRegressor(), counter=counter)
+
+    def _build_classifier(
+        random_state: int = 44, repo_root=None, *, counter: live_client.LiveCallCounter
+    ):
+        return _wrap(_FakeClassifier(), counter=counter)
+
+    monkeypatch.setattr(control_loop, "build_live_regressor", _build_regressor)
+    monkeypatch.setattr(control_loop, "build_live_classifier", _build_classifier)
+
+    out = tmp_path / "instrumented_live"
+    result = control_loop.run_benchmark(
+        mode=live_client.MODE_LIVE,
+        out_dir=out,
+        backend="fallback",
+        episode_ids=["test_gust_3100"],
+        max_steps=8,
+    )
+    assert len(seen_counters) == 3
+    assert all(c is seen_counters[0] for c in seen_counters)
+    counter = seen_counters[0]
+    snap = counter.snapshot()
+    independent_fits = sum(int(m.fit_calls) for m in underlying)
+    independent_predicts = sum(int(m.predict_calls) for m in underlying)
+    assert independent_fits == 3
+    assert independent_predicts > 0
+    assert snap["fit_calls"] == independent_fits
+    assert snap["predict_calls"] == independent_predicts
+    assert snap["client_predict_calls"] == independent_predicts
+    assert snap["verified_live"] is True
+
+    metrics = result["metrics"]
+    timing = result["timing"]
+    assert metrics["meta"]["mode"] == "live"
+    assert metrics["meta"]["verified_live"] is True
+    assert metrics["meta"]["live_api_called"] is True
+    assert timing["live_api"] is True
+    assert timing["live_fit_calls"] == snap["fit_calls"] == independent_fits
+    assert timing["live_predict_calls"] == snap["predict_calls"] == independent_predicts
+    cache_meta = json.loads((out / "live_cache_meta.json").read_text(encoding="utf-8"))
+    assert cache_meta["verified_live"] is True
+    assert cache_meta["live_fit_calls"] == timing["live_fit_calls"]
+    assert cache_meta["live_predict_calls"] == timing["live_predict_calls"]
+
+    # Mutation run: distinct counter snapshot values must drive every output
+    # field, proving no mode-flag or list-length fallback remains.
+    class _MutatedSnapshotCounter(live_client.LiveCallCounter):
+        def snapshot(self):
+            mutated = super().snapshot()
+            mutated["fit_calls"] = int(mutated["fit_calls"]) + 17
+            mutated["predict_calls"] = int(mutated["predict_calls"]) + 100
+            mutated["verified_live"] = False
+            mutated["live_api_called"] = False
+            return mutated
+
+    seen_counters.clear()
+    underlying.clear()
+    monkeypatch.setattr(control_loop, "LiveCallCounter", _MutatedSnapshotCounter)
+    mutated_out = tmp_path / "mutated_snapshot_live"
+    mutated = control_loop.run_benchmark(
+        mode=live_client.MODE_LIVE,
+        out_dir=mutated_out,
+        backend="fallback",
+        episode_ids=["test_gust_3100"],
+        max_steps=8,
+    )
+    assert isinstance(seen_counters[0], _MutatedSnapshotCounter)
+    mutated_fits = sum(int(m.fit_calls) for m in underlying)
+    mutated_predicts = sum(int(m.predict_calls) for m in underlying)
+    mutated_metrics = mutated["metrics"]
+    mutated_timing = mutated["timing"]
+    assert mutated_metrics["meta"]["mode"] == "live"
+    assert mutated_metrics["meta"]["verified_live"] is False
+    assert mutated_metrics["meta"]["live_api_called"] is False
+    assert mutated_timing["live_api"] is False
+    assert mutated_timing["live_fit_calls"] == mutated_fits + 17
+    assert mutated_timing["live_predict_calls"] == mutated_predicts + 100
+    assert mutated_timing["live_fit_calls"] != mutated_fits
+    assert mutated_timing["live_predict_calls"] != mutated_predicts
+    mutated_meta = json.loads(
+        (mutated_out / "live_cache_meta.json").read_text(encoding="utf-8")
+    )
+    assert mutated_meta["verified_live"] is False
+    assert mutated_meta["live_fit_calls"] == mutated_fits + 17
+    assert mutated_meta["live_predict_calls"] == mutated_predicts + 100
+
+    # Live mode refuses non-instrumented models instead of trusting the mode flag.
+    monkeypatch.setattr(control_loop, "build_live_regressor", lambda *args, **kwargs: object())
+    monkeypatch.setattr(control_loop, "build_live_classifier", lambda *args, **kwargs: object())
+    refused_out = tmp_path / "uninstrumented_live"
+    with pytest.raises(LiveTabPFNUnavailable):
+        control_loop.run_benchmark(
+            mode=live_client.MODE_LIVE,
+            out_dir=refused_out,
+            backend="fallback",
+            episode_ids=["test_gust_3100"],
+            max_steps=2,
+        )
+    assert not (refused_out / "metrics.json").exists()
+
+
 def test_live_credentials_fail_closed(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("TABPFN_TOKEN", raising=False)
     monkeypatch.delenv("TABPFN_API_KEY", raising=False)
@@ -426,9 +713,13 @@ def test_live_credentials_fail_closed(monkeypatch: pytest.MonkeyPatch, tmp_path:
     with pytest.raises(LiveTabPFNUnavailable):
         live_client.require_live_token(repo_root=tmp_path)
     with pytest.raises(LiveTabPFNUnavailable):
-        live_client.build_live_regressor(42, repo_root=tmp_path)
+        live_client.build_live_regressor(
+            42, repo_root=tmp_path, counter=live_client.LiveCallCounter()
+        )
     with pytest.raises(LiveTabPFNUnavailable):
-        live_client.build_live_classifier(42, repo_root=tmp_path)
+        live_client.build_live_classifier(
+            42, repo_root=tmp_path, counter=live_client.LiveCallCounter()
+        )
     # Missing mode artifacts must not be created by a refused live run.
     with pytest.raises(LiveTabPFNUnavailable):
         control_loop.run_benchmark(
@@ -1051,6 +1342,9 @@ def test_committed_charts_validate_and_render_deterministically(
         "ZERO SKILL BSS 0.00",
     ):
         assert label in warning_html
+    # Both cards show the verified-live tag only because meta.verified_live is true.
+    assert "verified live" in surface_html
+    assert "verified live" in warning_html
 
     # Option builders enforce semantics, thresholds and colours.
     option = plot_door17.build_surface_option(live_metrics)
@@ -1067,6 +1361,15 @@ def test_committed_charts_validate_and_render_deterministically(
     warning_option = plot_door17.build_warning_option(live_metrics, live_timing)
     assert len(warning_option["grid"]) == 2
     assert len(warning_option["series"]) == 3
+    assert plot_door17._mode_label({"meta": {"mode": "live", "verified_live": True}}) == "live"
+    assert (
+        plot_door17._mode_label({"meta": {"mode": "live", "verified_live": False}})
+        == "live (unverified)"
+    )
+    assert (
+        plot_door17._mode_label({"meta": {"mode": "offline_demo", "verified_live": False}})
+        == "offline demo"
+    )
 
     # Re-render via render_kc_chart into tmp: deterministic byte-identical PNG.
     result = plot_door17.render_charts(metrics=live_metrics, timing=live_timing, out_dir=tmp_path)
@@ -1161,6 +1464,23 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     assert "Apache-2.0" in readme
     assert "fit_with_cache" in readme
     assert "z_future_5" in readme or "z_{t+5}" in readme
+    for needle in (
+        "Live-run provenance",
+        "single-instance lock",
+        "2,576,000",
+        "4,997,476",
+        "2,524",
+        "3 cold fits + 254 cached predict calls",
+        "341.3 s",
+        "verified_live",
+        "live_api_called",
+        "client_predict_calls",
+        "1.25×",
+        "29 tests",
+        "Live-proof counters",
+        "instrumented model and client call counters",
+    ):
+        assert needle in readme
     winner = live_metrics["decision"]["winner"]
     winner_ctrl = live_metrics["arms"][winner]["control"]
     assert winner_ctrl["mean_survival_steps"] and f"{winner_ctrl['mean_survival_steps']:.1f}" in readme
@@ -1179,6 +1499,9 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     assert f"{live_metrics['warning']['brier']:.3f}" in script
     assert f"{live_timing['headline']['warm_predict_step_ms']:.0f} ms" in script
     assert "Leaky" in script or "TRAP" in script
+    assert "29 tests" in script
+    assert "27 tests" not in script
+    assert "verified live" in script
 
     root_readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "door-17-give-tabby-limbs/" in root_readme
@@ -1191,3 +1514,21 @@ def test_door_docs_embed_artifacts_and_live_numbers(live_metrics: dict, live_tim
     full_table = root_readme.split("## Full verified results")[1].split("## Repository layout")[0]
     assert "| **17** |" in full_table
     assert "175 tests" not in root_readme
+    assert "Live-run provenance" in root_readme
+    assert "2,576,000-credit" in root_readme
+    assert "unchanged from the completed guarded run" in root_readme
+    assert "instrumented model and client call counters" in root_readme
+    assert "`verified_live`, `live_fit_calls` and `live_predict_calls`" in root_readme
+
+    provenance = json.loads(
+        (RESULTS_DIR / "live_run_provenance.json").read_text(encoding="utf-8")
+    )
+    assert provenance["kind"] == "operator_log"
+    observations = provenance["observations"]
+    assert observations[0]["monthly_credits_free"] == 58_524
+    assert observations[1]["monthly_credits_free"] == 2_524
+    assert observations[2]["required_credits"] == 2_576_000
+    assert observations[-1]["live_fit_calls"] == 3
+    assert observations[-1]["live_predict_calls"] == 254
+    assert observations[-1]["wall_clock_seconds"] == 341.263
+    assert "live_run_provenance.json" in readme

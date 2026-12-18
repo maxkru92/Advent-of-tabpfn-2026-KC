@@ -1,0 +1,48 @@
+{
+  "door": 17,
+  "kind": "operator_log",
+  "note": "Observed states from the 2026-12-17/18 live-run session. Blocked preflights spend no credits. Final-run fields are backed by timing.json, metrics.json and live_cache_meta.json; committed live artifacts were not changed by the post-run proof hardening.",
+  "observations": [
+    {
+      "artifacts_written": false,
+      "detail": "Runner restart briefly launched a parallel --live process; both runs were stopped before any artifact was written.",
+      "event": "early_attempt_interrupted",
+      "monthly_credit_limit": 5000000,
+      "monthly_credits_free": 58524,
+      "monthly_credits_used": 4941476,
+      "observed_at_utc": "2026-12-17T18:48Z"
+    },
+    {
+      "detail": "Replacement token belonged to the same account and had the same monthly limit.",
+      "event": "replacement_token_checked",
+      "monthly_credit_limit": 5000000,
+      "monthly_credits_free": 2524,
+      "monthly_credits_used": 4997476,
+      "observed_at_utc": "2026-12-17T20:11Z"
+    },
+    {
+      "daily_credits_free_before_start": 5000000,
+      "detail": "Daily limit reset at 00:00 UTC; monthly limit already raised to 25,000,000; preflight passed.",
+      "event": "guarded_live_run_started",
+      "monthly_credit_limit": 25000000,
+      "observed_at_utc": "2026-12-18T00:00:20Z",
+      "required_credits": 2576000
+    },
+    {
+      "artifacts_written": true,
+      "event": "guarded_live_run_completed",
+      "exit_code": 0,
+      "live_fit_calls": 3,
+      "live_predict_calls": 254,
+      "observed_at_utc": "2026-12-18T00:06:04Z",
+      "verified_live": true,
+      "wall_clock_seconds": 341.263
+    }
+  ],
+  "schema": "door17-live-run-provenance-v1",
+  "guards": [
+    "door-wide single-instance flock (results/.live_run.lock)",
+    "free full-cost credit preflight (3 cold fits + 254 cached predicts = 2,576,000 credits)",
+    "offline artifact isolation (metrics_offline_demo.json only)"
+  ]
+}

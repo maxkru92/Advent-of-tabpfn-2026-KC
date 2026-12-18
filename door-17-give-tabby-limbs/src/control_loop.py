@@ -56,6 +56,8 @@ from live_client import (  # noqa: E402
     MODE_LIVE,
     MODE_OFFLINE,
     MODEL_PATH,
+    InstrumentedLiveModel,
+    LiveCallCounter,
     LiveTabPFNUnavailable,
     acquire_live_lock,
     build_live_classifier,
@@ -333,19 +335,26 @@ class _RateLimiter:
         self._last_start = time.monotonic()
 
 
-def _live_predict(fn: Any, limiter: Optional[_RateLimiter]) -> Any:
-    """Run a live predict call with pacing and one safe 429 retry."""
+def _live_predict(
+    fn: Any,
+    limiter: Optional[_RateLimiter],
+    counter: Optional[LiveCallCounter] = None,
+) -> Any:
+    """Run a live predict call with pacing, safe 429 retries and success count."""
     for attempt in range(3):
         if limiter is not None:
             limiter.wait()
         try:
-            return fn()
+            result = fn()
         except Exception as exc:  # pragma: no cover - network path
             msg = str(exc)
             if ("429" in msg or "Rate limit" in msg) and attempt < 2:
                 time.sleep(65.0)
                 continue
             raise
+        if counter is not None:
+            counter.record_client_predict()
+        return result
 
 
 # ---------------------------------------------------------------------------
@@ -561,10 +570,11 @@ def _run_benchmark_impl(
             "cost_plan": cost_plan,
         }
 
+    live_counter = LiveCallCounter()
     if mode == MODE_LIVE:
-        zero_model = build_live_regressor(42, repo_root=repo_root)
-        few_model = build_live_regressor(43, repo_root=repo_root)
-        warn_model = build_live_classifier(44, repo_root=repo_root)
+        zero_model = build_live_regressor(42, repo_root=repo_root, counter=live_counter)
+        few_model = build_live_regressor(43, repo_root=repo_root, counter=live_counter)
+        warn_model = build_live_classifier(44, repo_root=repo_root, counter=live_counter)
         engine_name = "TabPFN-4 hosted API (tabpfn_client, model_path=v4_default, fit_mode=fit_with_cache)"
     else:
         zero_model = build_offline_regressor(42)
@@ -573,9 +583,10 @@ def _run_benchmark_impl(
         engine_name = "offline-demo deterministic sklearn HistGradientBoosting surrogates"
     if mode == MODE_LIVE:
         for _name, model in (("zero_shot", zero_model), ("few_shot", few_model), ("warning", warn_model)):
-            if getattr(model, "is_offline_surrogate", False):
+            if not isinstance(model, InstrumentedLiveModel):
                 raise LiveTabPFNUnavailable(
-                    "live mode resolved an offline surrogate for %s; refusing to continue" % _name
+                    "live mode requires an instrumented live TabPFN model for %s; "
+                    "refusing to continue" % _name
                 )
 
     # ---------------- Model fits (timed separately from metrics) ----------------
@@ -623,11 +634,14 @@ def _run_benchmark_impl(
     _timed_fit("tabpfn4_warning_classifier_fit", lambda: warn_model.fit(X_fs_ctx, y_warn_fs))
 
     limiter = _RateLimiter(LIVE_MIN_REQUEST_INTERVAL_SECONDS) if mode == MODE_LIVE else None
+    live_predict_counter = live_counter if mode == MODE_LIVE else None
 
     # ---------------- Warning calibration on validation (before closed loop) -----
     batch_ms: Dict[str, float] = {}
     t0 = time.perf_counter()
-    val_raw = _live_predict(lambda: predict_positive_proba(warn_model, X_val), limiter)
+    val_raw = _live_predict(
+        lambda: predict_positive_proba(warn_model, X_val), limiter, live_predict_counter
+    )
     batch_ms["validation_fall_probs_ms"] = _r((time.perf_counter() - t0) * 1000.0, 3)
     calibrator = IsotonicRegression(out_of_bounds="clip", y_min=0.0, y_max=1.0)
     calibrator.fit(val_raw, y_warn_val)
@@ -680,7 +694,9 @@ def _run_benchmark_impl(
             if active["tabpfn4_zero_shot"]:
                 X = np.vstack([tr.feat for tr in active["tabpfn4_zero_shot"]])
                 t0 = time.perf_counter()
-                pred = _live_predict(lambda: predict_torques_batch(zero_model, X), limiter)
+                pred = _live_predict(
+                    lambda: predict_torques_batch(zero_model, X), limiter, live_predict_counter
+                )
                 warm_ms["tabpfn4_zero_shot"].append((time.perf_counter() - t0) * 1000.0)
                 for tr, action in zip(active["tabpfn4_zero_shot"], pred):
                     tr.action = action
@@ -690,7 +706,9 @@ def _run_benchmark_impl(
             if fs_active:
                 X = np.vstack([tr.feat for tr in fs_active])
                 t0 = time.perf_counter()
-                pred = _live_predict(lambda: predict_torques_batch(few_model, X), limiter)
+                pred = _live_predict(
+                    lambda: predict_torques_batch(few_model, X), limiter, live_predict_counter
+                )
                 warm_ms["tabpfn4_few_shot"].append((time.perf_counter() - t0) * 1000.0)
                 for tr, action in zip(fs_active, pred):
                     if tr.arm_key == "tabpfn4_few_shot":
@@ -706,7 +724,9 @@ def _run_benchmark_impl(
                     X = np.vstack([tr.feat for tr in active["tabpfn4_gated"]])
                     t0 = time.perf_counter()
                     raw = _live_predict(
-                        lambda: predict_positive_proba(warn_model, X), limiter
+                        lambda: predict_positive_proba(warn_model, X),
+                        limiter,
+                        live_predict_counter,
                     )
                     warm_ms["tabpfn4_warning_classifier"].append(
                         (time.perf_counter() - t0) * 1000.0
@@ -773,13 +793,19 @@ def _run_benchmark_impl(
 
         # ---------------- Held-out batch predictions + warning metrics --------
         t0 = time.perf_counter()
-        pred_zs_test = _live_predict(lambda: predict_torques_batch(zero_model, X_test), limiter)
+        pred_zs_test = _live_predict(
+            lambda: predict_torques_batch(zero_model, X_test), limiter, live_predict_counter
+        )
         test_batch_predict_ms["zero_shot_torques"] = _r((time.perf_counter() - t0) * 1000.0, 3)
         t0 = time.perf_counter()
-        pred_fs_test = _live_predict(lambda: predict_torques_batch(few_model, X_test), limiter)
+        pred_fs_test = _live_predict(
+            lambda: predict_torques_batch(few_model, X_test), limiter, live_predict_counter
+        )
         test_batch_predict_ms["few_shot_torques"] = _r((time.perf_counter() - t0) * 1000.0, 3)
         t0 = time.perf_counter()
-        test_raw = _live_predict(lambda: predict_positive_proba(warn_model, X_test), limiter)
+        test_raw = _live_predict(
+            lambda: predict_positive_proba(warn_model, X_test), limiter, live_predict_counter
+        )
         test_batch_predict_ms["test_fall_probs"] = _r((time.perf_counter() - t0) * 1000.0, 3)
         test_cal = np.clip(calibrator.predict(test_raw), 0.0, 1.0)
 
@@ -901,14 +927,15 @@ def _run_benchmark_impl(
         leaky_ctrl = arm_metrics["leaky_future_trap"]["control"]
         ridge_ctrl = arm_metrics["ridge_baseline"]["control"]
         winner_ctrl = arm_metrics[winner]["control"]
+        live_counts = live_counter.snapshot()
 
         metrics: Dict[str, Any] = {
             "door": 17,
             "title": "Give Tabby Limbs",
             "meta": {
                 "mode": mode,
-                "verified_live": bool(mode == MODE_LIVE),
-                "live_api_called": bool(mode == MODE_LIVE),
+                "verified_live": bool(live_counts["verified_live"]),
+                "live_api_called": bool(live_counts["live_api_called"]),
                 "engine": engine_name,
                 "tabpfn_model": MODEL_PATH,
                 "tabpfn_fit_mode": FIT_MODE,
@@ -1126,18 +1153,19 @@ def _run_benchmark_impl(
             + fit_seconds.get("tabpfn4_few_shot_cold_fit", 0.0)
             + fit_seconds.get("tabpfn4_warning_classifier_fit", 0.0)
         )
-        live_batch_calls = 4  # validation probs + zero-shot MSE + few-shot MSE + test probs
-        live_predict_calls = (
-            len(warm_ms["tabpfn4_zero_shot"])
-            + len(warm_ms["tabpfn4_few_shot"])
-            + len(warm_ms["tabpfn4_warning_classifier"])
-            + live_batch_calls
-        )
+        offline_batch_predict_calls = 0
+        if mode == MODE_OFFLINE:
+            offline_batch_predict_calls = (
+                len(warm_ms["tabpfn4_zero_shot"])
+                + len(warm_ms["tabpfn4_few_shot"])
+                + len(warm_ms["tabpfn4_warning_classifier"])
+                + 4
+            )
         wall = time.perf_counter() - started
         timing: Dict[str, Any] = {
             "door": 17,
             "mode": mode,
-            "live_api": bool(mode == MODE_LIVE),
+            "live_api": bool(live_counts["verified_live"]),
             "engine": engine_name,
             "note": (
                 "Wall-clock timings are separate from deterministic metrics.json. "
@@ -1166,9 +1194,9 @@ def _run_benchmark_impl(
                 **batch_ms,
             },
             "control_refresh_blocks": int(num_refreshes),
-            "live_predict_calls": int(live_predict_calls if mode == MODE_LIVE else 0),
-            "offline_batch_predict_calls": int(live_predict_calls if mode == MODE_OFFLINE else 0),
-            "live_fit_calls": 3 if mode == MODE_LIVE else 0,
+            "live_predict_calls": int(live_counts["predict_calls"]),
+            "offline_batch_predict_calls": int(offline_batch_predict_calls),
+            "live_fit_calls": int(live_counts["fit_calls"]),
             "wall_clock_seconds": _r(wall, 3),
         }
 
@@ -1180,7 +1208,7 @@ def _run_benchmark_impl(
                     "door": 17,
                     "mode": MODE_LIVE,
                     "schema": "door17-live-cache-v1",
-                    "verified_live": True,
+                    "verified_live": bool(live_counts["verified_live"]),
                     "engine": engine_name,
                     "test_episodes": int(len(test_specs)),
                     "test_rows": int(len(test_pos)),
@@ -1195,8 +1223,8 @@ def _run_benchmark_impl(
                     "gif_adapted_fell": bool(tr_g.fell),
                     "gif_gate_triggers": int(tr_g.gate_triggers),
                     "gif_pfall_max": _r(tr_g.max_pfall, 6),
-                    "live_predict_calls": int(live_predict_calls),
-                    "live_fit_calls": 3,
+                    "live_predict_calls": int(live_counts["predict_calls"]),
+                    "live_fit_calls": int(live_counts["fit_calls"]),
                     "artifacts": {
                         "metrics": "results/metrics.json",
                         "timing": "results/timing.json",

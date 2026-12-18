@@ -16,6 +16,8 @@
 | **Primary metrics** | Mean episode reward · mean survival steps · fall rate % · action MSE · warning Brier / BSS / ROC-AUC / PR-AUC / ECE-10 |
 | **License** | Apache-2.0 |
 
+**Live-proof counters:** `verified_live`, `live_fit_calls` and `live_predict_calls` are emitted from instrumented model and client call counters, not from mode flags or derived list lengths.
+
 ## Objective
 
 Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-channel sensor state to 8 joint torques (`tau_0..tau_7`), and a separate classifier predicts whether the robot will fall within the next 10 steps (0.5 s). The experiment tests whether **in-context few-shot adaptation** with TabPFN-4 on 200 labelled icy rows improves closed-loop survival over dry-only and classical baselines, and whether a calibrated fall-warning gate opens a safe recovery crouch. A deliberate **Leaky-Future-Sensor Control (TRAP)** adds the forbidden future torso height `z_future_5` (`z_{t+5}`) and is excluded from the decision rule.
@@ -42,7 +44,7 @@ Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-ch
 | --- | ---: | ---: | --- |
 | `dry_floor` | 1.0 | 1.0× | none |
 | `icy_floor_parcel` | 0.25 | 1.25× | none |
-| `icy_gust_perturbation` | 0.25 | 1.0× | lateral impulses at steps 25 / 50 / 75 |
+| `icy_gust_perturbation` | 0.25 | 1.25× | lateral impulses at steps 25 / 50 / 75 |
 
 **Context selection (seed 20261217):** 400 evenly spaced `dry_floor` train rows + 200 stratified icy rows (all 30 icy positives + 170 sampled negatives). No validation or test row enters the context or any fit.
 
@@ -59,6 +61,59 @@ Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-ch
 - **Warning calibration:** isotonic regression is fitted on validation raw probabilities (988 rows, 30 positives) and applied to test log probabilities. BSS reference is the train-split positive prevalence (0.019789); ECE uses 10 equal-width bins. Warning metrics are computed offline on the 1,181 held-out test rows (60 positives).
 - **Decision rule:** highest mean episode reward among clean arms (`is_leaky_control == false`); tie-break by lower fall rate %, then lower action MSE. The leaky TRAP can never win.
 - **Live execution:** real hosted TabPFN-4 API via `tabpfn-client` 0.11.6; live mode fails closed without credentials, takes a door-wide single-instance lock (`results/.live_run.lock`), and runs a free cost preflight (3 cold fits + 254 cached predict calls = 2,576,000 estimated credits) before any paid call. Live predict requests are paced at 1.15 s to stay below the 60 requests/min limit. `--offline-demo` uses seeded sklearn HistGradientBoosting surrogates and writes only `results/metrics_offline_demo.json`.
+
+## Live-run provenance — interrupted attempts, fail-closed guards, one verified run
+
+The committed live numbers come from **one complete, guarded hosted TabPFN-4 run**. Earlier attempts on 2026-12-17 were interrupted before any artifact was written: after a runner restart a second `--live` process started briefly, and both runs were stopped before metrics, cache, charts or GIF existed. Nothing from those attempts was kept, partially written or committed. The timeline below is an operator log, also stored machine-readably in [`results/live_run_provenance.json`](results/live_run_provenance.json); the completed run's fields are backed by `results/metrics.json`, `results/timing.json` and `results/live_cache_meta.json`.
+
+Before the next run, fail-closed guards were added and tested:
+
+- **Single-instance lock:** `results/.live_run.lock` holds a non-blocking exclusive `flock` for the whole live run. A second `--live` process exits with `LiveRunLocked` before loading data or spending credits, even if it uses a different `--out-dir`.
+- **Full-cost credit preflight:** free `tabpfn_client.estimate_cost` calls price the complete run (3 cold fits + every cached predict call = **2,576,000 credits**) and compare it with the free daily **and** monthly credits from the API usage endpoint. Any missing value or shortfall raises `InsufficientLiveCredits` before any model is built; blocked preflights spend no credits.
+- **Artifact isolation:** `--offline-demo` writes only `results/metrics_offline_demo.json` and can never overwrite live metrics, timing or cache.
+
+| Operator log (UTC) | Event | Credit / run state |
+| --- | --- | --- |
+| 2026-12-17 · early attempt | Live attempt interrupted after a runner restart briefly launched a parallel `--live` process; both runs stopped before any artifact was written. | 4,941,476 / 5,000,000 monthly credits used (58,524 free), below the 2,576,000-credit plan; no artifacts written or committed. |
+| 2026-12-17 20:11 | Replacement token checked: same account, same monthly limit. | 4,997,476 / 5,000,000 used (2,524 free); fail-closed preflight refuses without spending. |
+| 2026-12-17 · before the run | Door-wide lock, full-cost preflight and offline artifact isolation added and tested. | Live run blocked while credits are short; no paid call. |
+| 2026-12-18 00:00 | Daily quota resets (monthly limit already raised to 25,000,000); preflight passes. | 2,576,000 credits required; 5,000,000 free. |
+| 2026-12-18 00:00:20 → 00:06:04 | Exactly one guarded `--live` run (`model_path="v4_default"`, `fit_mode="fit_with_cache"`, 20 Hz, 16 held-out icy test episodes). | 3 cold fits + 254 cached predict calls; 341.3 s wall clock; exit 0; artifacts written atomically. |
+| 2026-12-18 00:06 | Live proof and cache recorded; results committed. | `verified_live: true`, `live_api_called: true`; 3 fits / 254 predicts agree across `timing.json` and `live_cache_meta.json`. |
+
+```mermaid
+flowchart LR
+    A["2026-12-17 · early attempt interrupted<br/>brief parallel launch after runner restart<br/>stopped before any artifact was written"]
+    B["Quota below full-run cost<br/>2,576,000 credits required<br/>preflight fails closed · 0 credits spent"]
+    C["Guards enabled<br/>door-wide lock + full-cost preflight<br/>offline artifacts isolated"]
+    D["2026-12-18 00:00 UTC · quota reset<br/>preflight passes: 2,576,000 required / 5,000,000 free"]
+    E["00:00:20–00:06:04 UTC · one --live run<br/>3 cold fits + 254 cached predicts<br/>341.3 s · exit 0"]
+    F["verified_live = true<br/>metrics.json + timing.json<br/>live_cache.npz + live_cache_meta.json"]
+    A --> B --> C --> D --> E --> F
+    classDef blocked fill:#1b0d12,stroke:#ff0055,color:#c8d6dc;
+    classDef live fill:#0c1c2a,stroke:#00e5ff,color:#c8d6dc;
+    classDef ok fill:#0b1f19,stroke:#00ffbb,color:#c8d6dc;
+    class A,B blocked;
+    class C,D live;
+    class E,F ok;
+```
+
+### Live-proof fields — what each field proves
+
+| Field | Location | Role |
+| --- | --- | --- |
+| `meta.mode` | `results/metrics.json` | Selected execution mode (`live` or `offline_demo`). A mode label alone is never treated as live proof. |
+| `meta.live_api_called` | `results/metrics.json` | True when the instrumented counter recorded at least one successful hosted fit or predict call. |
+| `meta.verified_live` | `results/metrics.json`, `results/live_cache_meta.json` | True only when every registered live model wrapper completed at least one fit and one prediction **and** the client-round-trip counter equals the model predict counter. |
+| `live_api` | `results/timing.json` | Mirrors `verified_live`: timings are labelled live only when the same counter proof is complete. |
+| `live_fit_calls`, `live_predict_calls` | `results/timing.json`, `results/live_cache_meta.json` | Totals from the same `LiveCallCounter.snapshot()`. |
+| `client_predict_calls` | `LiveCallCounter.snapshot()` (internal cross-check) | Counted by `_live_predict` once per successful client predict round-trip; must equal model `predict_calls`. |
+
+**How the proof is enforced:** `build_live_regressor` and `build_live_classifier` wrap hosted TabPFN models in `InstrumentedLiveModel` with a shared `LiveCallCounter`. A wrapper advances the counter only after the wrapped `fit`, `predict` or `predict_proba` returns successfully; offline surrogates are rejected; live mode refuses any model that is not an `InstrumentedLiveModel`; and `_live_predict` counts every successful client predict round-trip. A bypassed call path, an unused model or a failed call keeps `verified_live` false. The tests include a mutation run that injects distinct counter values and proves every emitted proof field follows the counter snapshot, not mode flags or list lengths. This hardening was applied after the completed live run and did not re-run the API; the committed artifacts above remain those of the completed run (3 fits, 254 predicts, `verified_live: true`).
+
+**Visual evidence:** both KC Terminal cards tag the run as `verified live` only when `meta.verified_live` is true; the GIF replays the exact actions and calibrated `P_fall` trace from `results/live_cache.npz` and shows the verified-live cache counts in its footer. `--offline-demo` results stay separate in `results/metrics_offline_demo.json`.
+
+**Verify it yourself:** `results/metrics.json` → `meta.mode == "live"`, `meta.verified_live == true`, `meta.live_api_called == true`; `results/timing.json` → `live_fit_calls == 3`, `live_predict_calls == 254`, `wall_clock_seconds == 341.263`; `results/live_cache_meta.json` → same counts and `verified_live == true`; `results/live_run_provenance.json` → operator log with the same final counts. Run `.venv/bin/python -m pytest door-17-give-tabby-limbs/tests -q` (29 tests) and `python3 shared/security_scan.py --all` (`OK — 0 findings`).
 
 ## Results — held-out icy test split (16 episodes · 1,181 rows)
 
@@ -151,6 +206,6 @@ python3 shared/security_scan.py --all   # OK — 0 findings
 
 ## Tests, security & license
 
-- `tests/test_door17.py` covers the fail-closed data gate, episode-disjoint splits, leakage isolation, simulation contracts (MuJoCo Ant-v5 + planar fallback), the long-format single-call torque adapter, fail-closed credentials, the live single-instance lock and credit preflight, offline-demo artifact isolation, the leaky trap exclusion, committed live metrics/cache/timing consistency, deterministic KC charts, the GIF and the documentation.
+- `tests/test_door17.py` covers the fail-closed data gate, episode-disjoint splits, leakage isolation, simulation contracts (MuJoCo Ant-v5 + planar fallback), the long-format single-call torque adapter, fail-closed credentials, instrumented live call counters (including a mutation test that drives every proof field from the counter snapshot), the live single-instance lock and credit preflight, offline-demo artifact isolation, the leaky trap exclusion, committed live metrics/cache/timing consistency, deterministic KC charts, the GIF, the live-run provenance and the documentation.
 - `python3 shared/security_scan.py --all` returns `OK — 0 findings`; no token, credential, absolute path or raw cache is committed.
 - Code and results are licensed under **Apache-2.0**.

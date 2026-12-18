@@ -535,6 +535,8 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 | Scenarios | `dry_floor` (friction 1.0) · `icy_floor_parcel` (0.25, +25% torso mass) · `icy_gust_perturbation` (0.25 + lateral gusts) |
 | Live setup | Hosted `tabpfn-client` 0.11.6, `v4_default`, `fit_mode="fit_with_cache"`; 3 cold fits, 254 cached predict calls, 341.3 s wall clock; door-wide single-instance lock + credit preflight before any paid call |
 
+**Live-run provenance:** an early live attempt on 2026-12-17 was stopped before any artifact was written; the door-wide single-instance lock and **2,576,000-credit** full-cost preflight then blocked runs while credits were short, and **one guarded `--live` run** completed on 2026-12-18 00:00:20–00:06:04 UTC (**3 cold fits, 254 cached predicts**, 341.3 s, exit 0). The post-run proof hardening now derives `verified_live`, `live_fit_calls` and `live_predict_calls` from instrumented model and client call counters instead of a mode flag or derived list lengths for any new `--live` run; the committed artifacts above are unchanged from the completed guarded run (`verified_live: true`, 3 fits, 254 predicts). See [`Door 17 README`](door-17-give-tabby-limbs/README.md) for the operator-log timeline, fail-closed guards and proof-field roles.
+
 ### The six arms — including the deliberate trap
 
 | Arm | Context / input | Model | Decision? |
@@ -714,14 +716,14 @@ python3 shared/security_scan.py                # must print: OK — 0 findings
 ### Run the test suite
 
 ```bash
-.venv/bin/python -m pytest -q                  # full suite: 202 tests, including all door, shared and upcoming-door skeleton tests
+.venv/bin/python -m pytest -q                  # full suite: 204 tests, including all door, shared and upcoming-door skeleton tests
 ```
 
 ---
 
 ## Full verified results — live TabPFN-4 API reference table
 
-All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 202 tests pass.
+All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 204 tests pass.
 
 | Door | Submission (live mode) | Headline official-test-split result | Artifacts |
 | :---: | --- | --- | --- |

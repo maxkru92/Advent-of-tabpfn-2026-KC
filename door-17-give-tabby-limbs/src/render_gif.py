@@ -187,9 +187,16 @@ def _build_base(meta: Dict[str, Any]) -> Image.Image:
     # Footer provenance
     episode_id = str(meta.get("selected_gif_episode", "test episode"))
     scene = str(meta.get("selected_gif_scenario", "icy_gust_perturbation"))
+    verified = bool(meta.get("verified_live"))
+    fits = meta.get("live_fit_calls")
+    predicts = meta.get("live_predict_calls")
+    label = "Verified live cache" if verified else "Live cache"
+    counts = ""
+    if verified and fits is not None and predicts is not None:
+        counts = " · %d fits / %d predicts" % (int(fits), int(predicts))
     footer = (
-        "Live cache: results/%s · %s · scenario %s · source: door-17-give-tabby-limbs/results/metrics.json"
-        % (LIVE_CACHE_NAME, episode_id, scene)
+        "%s: results/%s · %s · scenario %s%s · source: metrics.json"
+        % (label, LIVE_CACHE_NAME, episode_id, scene, counts)
     )
     draw.text((22, CANVAS_H - 16), footer, font=f_small, fill=MUTED)
     return canvas

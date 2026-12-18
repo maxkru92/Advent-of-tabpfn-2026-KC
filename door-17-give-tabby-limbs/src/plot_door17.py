@@ -80,7 +80,9 @@ def _assert_card_text(title: str, subtitle: str) -> None:
 
 def _mode_label(metrics: Dict[str, Any]) -> str:
     meta = metrics.get("meta", {})
-    return "live" if bool(meta.get("verified_live")) else "offline demo"
+    if str(meta.get("mode")) == "live":
+        return "live" if bool(meta.get("verified_live")) else "live (unverified)"
+    return "offline demo"
 
 
 def build_surface_option(metrics: Dict[str, Any]) -> Dict[str, Any]:
@@ -165,7 +167,7 @@ def build_surface_option(metrics: Dict[str, Any]) -> Dict[str, Any]:
                                 "color": KC_TOKENS["gold"],
                                 "fontSize": 8,
                                 "fontFamily": "ui-monospace, Menlo, monospace",
-                                "position": "insideEndTop",
+                                "position": "insideStartTop",
                             },
                         }
                     ],
@@ -388,13 +390,19 @@ def render_charts(
 
     # -------- Chart 1: surface adaptation --------
     title1 = "Door 17 · Sim Surface Adaptation"
-    mode_tag = "live" if mode == "live" else "offline demo"
+    mode_tag = {
+        "live": "verified live",
+        "live (unverified)": "live (unverified)",
+    }.get(mode, "offline demo")
     subtitle1 = "Held-out icy test · survival steps & fall rate %% · 6 arms · %s" % mode_tag
     _assert_card_text(title1, subtitle1)
     takeaway1 = (
         "%s winner %s: %.1f steps, %.1f%% falls; leaky TRAP hits %.1f steps via z_{t+5} and is excluded."
         % (
-            "Live" if mode == "live" else "Offline demo",
+            {
+                "live": "Verified-live",
+                "live (unverified)": "Live (unverified)",
+            }.get(mode, "Offline demo"),
             arms[winner_key]["short_label"],
             float(winner_ctrl["mean_survival_steps"]),
             float(winner_ctrl["fall_rate_pct"]),
@@ -415,7 +423,7 @@ def render_charts(
         takeaway=takeaway1,
         source="door-17-give-tabby-limbs/results/metrics.json",
         rows=rows,
-        metric="survival steps · fall rate %% (%s)" % mode,
+        metric="survival steps · fall rate %% (%s)" % mode_tag,
         out_png=target_dir / "sim_surface_adaptation.png",
         out_html=target_dir / "sim_surface_adaptation.html",
         legend=legend1,
@@ -452,7 +460,7 @@ def render_charts(
         takeaway=takeaway2,
         source="door-17-give-tabby-limbs/results/metrics.json + timing.json",
         rows=rows,
-        metric="0.5 s fall warning · fit_with_cache latency (%s)" % mode,
+        metric="0.5 s fall warning · fit_with_cache latency (%s)" % mode_tag,
         out_png=target_dir / "fall_warning_calibration.png",
         out_html=target_dir / "fall_warning_calibration.html",
         legend=legend2,
