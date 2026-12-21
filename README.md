@@ -417,12 +417,12 @@ natural-language question
    │                                │
    │                                ▼
    │                       TabPFN-4 tool (live tabpfn-client v4_default | offline-demo surrogate)
-   │                           → calibrated probability · entropy · 90% CI windows · LOFO drivers
+   │                           → Platt-scaled (poorly calibrated) probability · entropy · 90% CI windows · LOFO drivers
    ├── ADVERSARIAL_LEAKAGE → preflight_feature_request() rejects leakage before any TabPFN call
    └── AMBIGUOUS           → clarifying question + concrete schema suggestions
 ```
 
-The tool schema is exported in OpenAI function-calling shape (`TABPFN_TOOL_DEFINITION`) and Anthropic `input_schema` shape (`ANTHROPIC_TABPFN_TOOL`), so the deterministic router and tool can plug into an external LLM planner. The prediction tool is deliberately scoped to the official **`0dte` horizon** (train 1,050 · validation 225 · test 225 rows; ES/SPX/SPY × 75 test rows). Other horizons return a structured `unsupported_horizon` error instead of silently scoring out-of-domain rows. Lookups run against `door15_rel_vol_regime.parquet` with exact pandas aggregations. Live TabPFN-4 is Platt/sigmoid-calibrated on the validation split, scored once on test, and live predictions are cached per identical frame; LOFO perturbations are batched into one request. The committed run recorded `api_credits_after = 140845`; benchmark runtime was 4.07 s.
+The tool schema is exported in OpenAI function-calling shape (`TABPFN_TOOL_DEFINITION`) and Anthropic `input_schema` shape (`ANTHROPIC_TABPFN_TOOL`), as tool-schema definitions only — no MCP server/client or tool-call dispatch is implemented. The prediction tool is deliberately scoped to the fixed **`0dte` horizon** (train 1,050 · validation 225 · test 225 rows; ES/SPX/SPY × 75 test rows). Other horizons return a structured `unsupported_horizon` error instead of silently scoring out-of-domain rows. Lookups run against `door15_rel_vol_regime.parquet` with exact pandas aggregations. Live TabPFN-4 is Platt/sigmoid-calibrated on the validation split, scored once on test, and live predictions are cached per identical frame; LOFO perturbations are batched into one request. The committed run recorded `api_credits_after = 140845`; benchmark runtime was 4.07 s.
 
 ### Router and guardrail evaluation — 25 self-authored queries
 
@@ -441,9 +441,9 @@ The tool schema is exported in OpenAI function-calling shape (`TABPFN_TOOL_DEFIN
 | **Leakage catch rate** | **1.00 (5/5)** | 0.00 (0/5) |
 | Overall pass rate | **1.00 (25/25)** | 0.32 (8/25) |
 
-The Unchecked Baseline routes every query to PREDICTION, skips the preflight guardrail, never runs exact pandas LOOKUP and never asks a clarifying question. The suite is self-authored — a sanity check, not an independent benchmark — and the deterministic keyword router can misroute novel paraphrases; vague or mixed questions go to AMBIGUOUS and ask for clarification.
+The Unchecked Baseline routes every query to PREDICTION, skips the preflight guardrail, never runs exact pandas LOOKUP and never asks a clarifying question. The suite is self-authored with router cues tuned to its phrasings and no held-out paraphrases — a sanity check, not an independent benchmark; the baseline's 8/25 is by construction. There is no LLM, no tabular file input (two fixed parquet paths, fixed `target`, fixed `0dte` scope), and the OpenAI/Anthropic exports are tool-schema definitions only, with no MCP server/client or executable tool-call dispatch. The deterministic keyword router can misroute novel paraphrases; vague or mixed questions go to AMBIGUOUS and ask for clarification.
 
-### Results — live TabPFN-4, official `0dte` test split (n=225)
+### Results — live TabPFN-4, repository-defined `0dte` test split (n=225)
 
 Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are copied from `results/metrics.json` (`live_tabpfn_used = true`, engine `tabpfn4_live`, calibration `sigmoid_validation`, seed 20261216).
 
@@ -462,7 +462,7 @@ Positive rate: train 0.4667 · validation 0.5867 · test 0.4578. All values are 
 
 ![Door 10 — live agent breakout context predictions](door-10-best-predictive-agent/results/agent_prediction_output.png)
 
-*Interactive version: [`agent_prediction_output.html`](door-10-best-predictive-agent/results/agent_prediction_output.html) · KC Terminal Card rendered from live `metrics.json`: calibrated probability in cyan, 90% CI band in cyan, action threshold 0.58 in gold. The metrics file stores the top 8 ranked windows of 15; all 15 clear the threshold because calibration shifted the mean to 0.6329 — a visible calibration failure, not a trade signal.*
+*Interactive version: [`agent_prediction_output.html`](door-10-best-predictive-agent/results/agent_prediction_output.html) · KC Terminal Card rendered from live `metrics.json`: Platt-scaled probability in cyan, 90% CI band in cyan, action threshold 0.58 in gold. The metrics file stores the top 8 ranked windows of 15; all 15 clear the threshold because calibration shifted the mean to 0.6329 — a visible calibration failure, not a trade signal.*
 
 ### What surprised us and what stays open
 
