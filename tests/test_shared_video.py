@@ -47,9 +47,9 @@ def test_normalize_narration_remaining_pronunciation_rules():
 
 def test_parse_script_scenes_reads_door01_script():
     rows = demo_video.parse_script_scenes(REPO_ROOT / "door-01-go-big-tabpfn4" / "VIDEO_SCRIPT.md")
-    assert len(rows) == 6
-    assert rows[0]["time"] == "0:00–0:10"
-    assert rows[0]["narration"].startswith("Can TabPFN-4 scale")
+    assert len(rows) == 7
+    assert rows[0]["time"].startswith("0:00")
+    assert rows[0]["narration"].startswith("Door 01")
 
 
 def test_parse_script_scenes_empty_raises(tmp_path):

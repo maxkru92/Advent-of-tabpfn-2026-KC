@@ -16,13 +16,13 @@
 
 - **Verified Live Counters** — `verified_live`, `live_fit_calls` and `live_predict_calls` come from instrumented model and client call counters, not mode flags or derived list lengths; the hardening ran after the completed live run and the committed live artifacts are unchanged. Details: [Door 17 live-run provenance](door-17-give-tabby-limbs/README.md#live-run-provenance--interrupted-attempts-fail-closed-guards-one-verified-run).
 - **Red-Team Leakage Traps** — Leaky controls are measured and excluded: Door 17's `z_future_5` TRAP lifts reward to 77.18 (+14.42) but cannot win; Door 15's leaky join adds +0.2820 PR-AUC / +0.1407 ROC-AUC over the clean winner and is excluded; Door 10's preflight catches 5/5 adversarial leakage prompts.
-- **Honest Negative Results** — Live is not automatically a win: Door 08 Thinking ON scores BSS −0.3963 vs OFF −0.1875; Door 10's live Brier 0.2874 trails logistic regression (0.2721) and climatology (0.2483); Door 01 full-context BSS is ≈0; Door 17's closed-loop winner is Ridge ahead of TabPFN-4 few-shot.
+- **Honest Negative Results** — Live is not automatically a win: Door 08 Thinking ON scores BSS −0.3963 vs OFF −0.1875; Door 10's live Brier 0.2874 trails logistic regression (0.2721) and climatology (0.2483); Door 01 (interim rebuild, 5/11 live rungs cached, six fits PENDING) reaches full-context BSS +0.0033; Door 17's closed-loop winner is Ridge ahead of TabPFN-4 few-shot.
 
-**All 7 live submissions:** [Door 01 — Go Big](door-01-go-big-tabpfn4/README.md) · [Door 03 — Impress the Grandmaster](door-03-impress-grandmaster/README.md) · [Door 03b — MDQO Gate-7 Monitor](door-03b-mdqo-gate7-monitor/README.md) · [Door 08 — TabPFN-4 Thinking](door-08-tabpfn4-thinking/README.md) · [Door 10 — Best Predictive Agent](door-10-best-predictive-agent/README.md) · [Door 15 — TabPFN REL](door-15-tabpfn-rel/README.md) · [Door 17 — Give Tabby Limbs](door-17-give-tabby-limbs/README.md)
+**Six live submissions plus Door 01 as an interim rebuild:** [Door 01 — Go Big (interim: cached live rungs, 6 fits PENDING)](door-01-go-big-tabpfn4/README.md) · [Door 03 — Impress the Grandmaster](door-03-impress-grandmaster/README.md) · [Door 03b — MDQO Gate-7 Monitor](door-03b-mdqo-gate7-monitor/README.md) · [Door 08 — TabPFN-4 Thinking](door-08-tabpfn4-thinking/README.md) · [Door 10 — Best Predictive Agent](door-10-best-predictive-agent/README.md) · [Door 15 — TabPFN REL](door-15-tabpfn-rel/README.md) · [Door 17 — Give Tabby Limbs](door-17-give-tabby-limbs/README.md)
 
 ---
 
-**Six doors. Seven live submissions. 18,921 official financial test rows + 1,181 robot-sensor test rows. Three shared datasets. One honest scoreboard.**
+**Six doors. Six live submissions plus Door 01 as an interim rebuild. 232,142 official financial test rows (230,021 Door 01 + 624 Door 03 + 648 Door 08 + 225 Door 10 + 624 Door 15; Door 03b reuses the Door 15 test split) + 1,181 robot-sensor test rows. Three shared datasets. One honest scoreboard.**
 
 A public, reproducible monorepo of TabPFN-4 experiments on noisy, point-in-time financial tables. Every verified submission runs on the hosted TabPFN-4 API, reports proper scoring rules and calibration next to ranking metrics, ships reproducible code and tests, and turns its results into a KC Orderflow Terminal chart — including the results that did **not** flatter the model.
 
@@ -45,7 +45,7 @@ The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://git
 
 | Door | Focus | Dataset | Deadline | Status |
 | :---: | --- | --- | --- | --- |
-| **01** | Go Big with TabPFN-4 — embargoed context scaling `2k → full` on ES intraday | [`door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) | 2026-12-22 | **Ready · Verified (Live TabPFN-4)** |
+| **01** | Go Big — Binance Vision Spot BTCUSDT/ETHUSDT 1m rebuild (interim: live cache partial 5/11; PENDING BTC 500k, BTC 1M, BTC 1M v3.5, ETH 100k/1M/full) | Cached live TabPFN-4 full context (1,073,410 train rows, 230,021 test rows): PR-AUC **0.5226**, ROC-AUC **0.5314**, Brier **0.2492**, BSS **+0.0033**, Log-Loss 0.6916, ECE 0.0096; HistGB PR-AUC 0.5191 / BSS +0.0027; LogReg 0.5123 / +0.0012. 10k → full: PR-AUC 0.5178 → 0.5226, BSS -0.0177 → +0.0033, ECE 0.0601 → 0.0096. 1,000-replicate UTC-day block bootstrap full−10k BSS Δ +0.0210 (95% CI +0.0171 to +0.0248). ETHUSDT live TabPFN-4 PENDING; HistGB full PR-AUC 0.5266 / BSS +0.0038. Old ES result archived under `door-01-go-big-tabpfn4/archive/es-2026-12/`. | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`btc_ladder_pr_bss.png`](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.png) · [`btc_full_reliability.png`](door-01-go-big-tabpfn4/results/btc_full_reliability.png) |
 | **03** | Impress the Grandmaster — Track B "In the Wild": fail-closed autofit loop + pre-market briefing | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) + Door 08 check | 2026-12-24 | **Ready · Verified (Live TabPFN-4)** |
 | **03b** | MDQO Gate-7 Derivatives Desk Monitor — second Door 03 Track B submission (Clause 4.4): fail-closed veto + P1..P6 regime state-machine | [`door15_rel_vol_regime.parquet`](shared/datasets/door15_rel_vol_regime.parquet) + Door 08 check | 2026-12-24 | **Ready · Verified (Live TabPFN-4)** |
 | **08** | TabPFN-4 Thinking — Thinking OFF / ON / adaptive gate across nine contexts | [`door08_tabpfn4_thinking.parquet`](shared/datasets/door08_tabpfn4_thinking.parquet) | 2026-12-29 | **Ready · Verified (Live TabPFN-4)** |
@@ -55,27 +55,27 @@ The Advent of TabPFN-4 is a seasonal research sprint around [TabPFN](https://git
 | **22** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 | **24** | Reserved — reusable skeleton ready | TBA | TBA | Upcoming |
 
-**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on its official/held-out test split (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–180 s video script (natural narration pace). The six primary-door live runs (Doors 01, 03, 08, 10, 15 and 17) plus the independent Door 03b live run are the single source of truth for every number and chart below. Doors 22 and 24 are scaffolds only: no task details are invented before opening day.
+**Ready · Verified (Live TabPFN-4)** means the door has a committed genuine hosted-API benchmark on its official/held-out test split (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the market doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17), unit tests under `tests/`, KC Terminal ECharts PNG + HTML pairs, a final README and a 60–180 s video script (natural narration pace). The five primary-door live runs (Doors 03, 08, 10, 15 and 17) plus the independent Door 03b live run are the single source of truth for every verified number and chart below. Door 01 is an interim Binance rebuild (cached live rungs, six fits PENDING, `meta.live_tabpfn_used = false`), so its numbers are interim. Doors 22 and 24 are scaffolds only: no task details are invented before opening day.
 
 ---
 
 ## Overall findings — the whole repo in three charts
 
-The three cross-door charts below cover the five live financial-classification doors (01, 03, 08, 10, 15); Door 17's simulated robot-control benchmark reports its own metrics in [Door 17](#door-17--give-tabby-limbs).
+The three cross-door charts below cover the five financial-classification doors (01, 03, 08, 10, 15); Door 01 is an interim rebuild with cached live rungs and six PENDING fits, and the charts label it INTERIM/PENDING. Door 17's simulated robot-control benchmark reports its own metrics in [Door 17](#door-17--give-tabby-limbs).
 
-These three cross-door charts are generated directly from the committed live artifacts (`door-*/results/metrics.json`) by [`shared/repo_overview_charts.py`](shared/repo_overview_charts.py). They are deterministic KC Terminal Cards: the PNG is embedded here, and the HTML link opens the interactive tooltip version. Nothing is hand-drawn or synthetic.
+These three cross-door charts are generated directly from the current committed artifacts (`door-*/results/metrics.json`) by [`shared/repo_overview_charts.py`](shared/repo_overview_charts.py). They are deterministic KC Terminal Cards: the PNG is embedded here, and the HTML link opens the interactive tooltip version. Nothing is hand-drawn or synthetic.
 
 ### 1. The honest scoreboard — Brier Skill Score
 
-![Five live doors — Brier Skill Score scoreboard](shared/charts/repo_live_scoreboard_bss.png)
+![Four live doors + Door 01 interim — Brier Skill Score scoreboard](shared/charts/repo_live_scoreboard_bss.png)
 
-*Interactive version: [`shared/charts/repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) · Source: `door-01/03/08/10/15 results/metrics.json` · 18,921 official test rows · Brier Skill Score (higher is better, 0 = climatology).*
+*Interactive version: [`shared/charts/repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) · Source: `door-01/03/08/10/15 results/metrics.json` (Door 01 interim: 5/11 cached live rungs, 6 PENDING) · 232,142 official test rows (230,021 + 624 + 648 + 225 + 624) · Brier Skill Score (higher is better, 0 = climatology).*
 
 **What this chart says.** Brier Skill Score is already measured against each door's climatology baseline, so the gold zero line is the "no-skill" mark. Three doors tell a positive-then-honest story:
 
 - **Door 03** — validation-selected Caruana ensemble **+0.0832** test BSS.
 - **Door 15** — Manual PIT + TabPFN-4 **+0.0815** test BSS.
-- **Door 01** — full-context live TabPFN-4 **+0.0000** (effectively parity with climatology, +0.000016 in raw metrics).
+- **Door 01 (INTERIM, 5/11 live rungs cached, six fits PENDING)** — cached live TabPFN-4 full context **+0.0033**; a small positive BSS, not a final live result.
 - **Door 08** — Thinking OFF **−0.1875**; the train→test prevalence shift breaks calibration.
 - **Door 10** — live agent 0DTE model **−0.1576**; every learned model sits behind climatology on this 225-row slice.
 
@@ -85,11 +85,11 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 
 ### 2. Ranking power — ROC-AUC and PR-AUC
 
-![Ranking power across the five live doors](shared/charts/repo_ranking_snapshot.png)
+![Ranking power across four live doors + Door 01 interim](shared/charts/repo_ranking_snapshot.png)
 
-*Interactive version: [`shared/charts/repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) · Source: `door-01/03/08/10/15 results/metrics.json` · ROC-AUC and PR-AUC on official test splits.*
+*Interactive version: [`shared/charts/repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) · Source: `door-01/03/08/10/15 results/metrics.json` (Door 01 interim) · ROC-AUC and PR-AUC on official test splits.*
 
-**What this chart says.** Door 03 (ROC-AUC **0.6815**) and Door 15 (**0.6827**) are the clear ranking standouts, both around 0.68. Door 01 sits near random at **0.5294**, while Door 08 (**0.4220**) and Door 10 (**0.4254**) fall below 0.43. The blue PR-AUC bars are deliberately shown next to ROC-AUC with a warning label in the subtitle: **PR-AUC depends heavily on each door's base rate** (0.49 in Door 01, 0.24 in Doors 03 and 15, 0.28 pooled in Door 08, 0.46 in Door 10's 0DTE slice), so these bars are a cross-door snapshot of what signal exists — not a league table.
+**What this chart says.** Door 03 (ROC-AUC **0.6815**) and Door 15 (**0.6827**) are the clear ranking standouts, both around 0.68. Door 01 (interim cached live full context) sits near random at **0.5314** (its BTCUSDT 10k rung scores ROC-AUC 0.5294), while Door 08 (**0.4220**) and Door 10 (**0.4254**) fall below 0.43. The blue PR-AUC bars are deliberately shown next to ROC-AUC with a warning label in the subtitle: **PR-AUC depends heavily on each door's base rate** (0.49 in Door 01, 0.24 in Doors 03 and 15, 0.28 pooled in Door 08, 0.46 in Door 10's 0DTE slice), so these bars are a cross-door snapshot of what signal exists — not a league table.
 
 ### 3. Why guardrails matter — clean vs leaky / unchecked
 
@@ -112,63 +112,57 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 
 **Question:** Does TabPFN-4 improve as its in-context window grows on a large, noisy financial table — without leaking future information?
 
-**Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-22 · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json) · [`demo_video.mp4`](door-01-go-big-tabpfn4/results/demo_video.mp4) · [`record_demo_video.py`](door-01-go-big-tabpfn4/src/record_demo_video.py)
+**Status:** Interim · live cache partial (5/11) · **PENDING:** BTC 500k, BTC 1M, BTC 1M (v3.5), ETH 100k, ETH 1M, ETH full · **Deadline:** 2026-12-22 23:59 CET · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json) · [`data_manifest.json`](door-01-go-big-tabpfn4/results/data_manifest.json) · [`POST_RESET.md`](door-01-go-big-tabpfn4/POST_RESET.md) · [`VIDEO_SCRIPT.md`](door-01-go-big-tabpfn4/VIDEO_SCRIPT.md) · [`PLATFORM_DESCRIPTION.md`](door-01-go-big-tabpfn4/PLATFORM_DESCRIPTION.md) · [`demo_video.mp4`](door-01-go-big-tabpfn4/results/demo_video.mp4) (interim cut) · [`archive/es-2026-12/`](door-01-go-big-tabpfn4/archive/es-2026-12/README.md)
 
 | Property | Value |
 | --- | --- |
-| Dataset | [`shared/datasets/door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) — 107,969 rows · 20 PIT numeric features · 13.154 MB |
-| Task | Binary classification — ES close 15 bars ahead is higher, within the same RTH session |
-| Splits | Chronological by session: train 74,969 · validation 16,200 · test 16,800 (44 sessions, 2026-10-06 → 2026-12-04) |
-| Positive rate | 0.497 overall · test 0.487 |
-| Live setup | Hosted `tabpfn-client`, `TabPFNClassifier(model_path="v4_default", random_state=20261216)`; 11 API calls, 207,033 estimated credits, 77.3 s end-to-end |
+| Dataset | Binance Vision Spot monthly 1m klines, BTCUSDT + ETHUSDT, 2024-01 → 2026-11 — public URLs, SHA-256 hashes, rows, gaps and licence in [`data_manifest.json`](door-01-go-big-tabpfn4/results/data_manifest.json) |
+| Licence | Binance Vision data and derived artefacts: CC BY-NC-SA 4.0, non-commercial, attribution Binance Vision, no endorsement or logo; code Apache-2.0 |
+| Rows per symbol | 1,533,465 rows after warm-up/tail removal and before embargo; 1,533,435 post-embargo analysed rows (1,533,600 raw, 0 duplicates, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 months in microsecond timestamp format) |
+| Task | Binary classification: `y = 1[close(t+15) > close(t)]` on the symbol's continuous 1-minute grid |
+| Features | 24 point-in-time features (ret/rv/range windows, close_loc, log volume/quote/trades, volume_z_60, taker ratios/imbalance, tod/dow sin/cos); no RSI/SMA |
+| Splits | Chronological 70/15/15 per symbol: train 1,073,410 · validation 230,004 · test 230,021; 15-bar embargo at both boundaries; 120-bar warm-up purge; 15-bar tail purge |
+| Live setup | Hosted `tabpfn-client`, `v4_default`, `n_estimators=4`; 11 planned live fits: BTCUSDT v4 10k/50k/100k/250k/500k/1M/full (7), BTCUSDT v3.5 1M (1), ETHUSDT v4 100k/1M/full (3); **5/11 cached live fits**, 3,971,953 credits spent in the ledger (every ok fit exactly its quote, 0 retries); fit 6 (`BTCUSDT v4 500k`) failed: ledger records 2 retries, 0 credits used and error `RuntimeError`. The 5,000,000 daily token limit (resets 00:00 UTC) is recorded in `results/credit_ledger.json` (`daily_limit`) and the guard config; HTTP 429 itself is not stored in `metrics.json` or the ledger |
 
-### What we built
+### Results — BTCUSDT official test split (230,021 rows), cached live rungs
 
-- **Embargoed context scaling** from `2k` → `5k` → `10k` → `25k` → `50k` → `full`. The final train session and any row within 15 minutes (= the label horizon) before validation are removed, leaving **74,579 eligible train rows** for the `full` context. Every context uses the most recent eligible rows in chronological order, no shuffle.
-- **Recency-weighted arm** on the full context with exponential session-age decay and half-life chosen on validation only (90 sessions selected; effective sample size 63,179).
-- **Overlap-aware uncertainty**: 1,000-replicate session-cluster bootstrap over the 44 test sessions (consecutive 15-bar labels overlap 14/15 bars), plus a disjoint `step=15` sensitivity check on 1,120 test rows.
-- **High-volatility regime proxy**: train-standardised composite of `vix_level`, `rv_60m` and `range_pct`; the test slice contains **5,608 of 16,800 rows (33.4%)**. It is a feature proxy, not dealer gamma.
-- **Selective prediction** with thresholds `τ ∈ {0, 0.02, 0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30}`.
-- Baselines: HistGradientBoosting and Logistic Regression on train-fitted preprocessing; TabPFN-4 uses native NaN handling on all 20 raw features.
+| Arm (full context) | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **TabPFN-4 · cached live (`v4_default`)** | **0.5206** | **0.5314** | **0.5226** | **0.2492** | **+0.0033** | **0.6916** | 0.0096 |
+| HistGradientBoosting | 0.5217 | 0.5303 | 0.5191 | 0.2494 | +0.0027 | 0.6919 | 0.0091 |
+| Logistic Regression | 0.5127 | 0.5210 | 0.5123 | 0.2497 | +0.0012 | 0.6926 | 0.0108 |
 
-### Results — official test split (16,800 rows)
+**Cached TabPFN-4 ladder (BTCUSDT):** 10k PR-AUC **0.5178** / BSS **-0.0177** / ECE **0.0601** → 50k 0.5107 / -0.0139 / 0.0489 → 100k 0.5113 / -0.0040 / 0.0322 → 250k 0.5177 / +0.0010 / 0.0194 → full **0.5226 / +0.0033 / 0.0096**. **PENDING:** 500k and 1M live rungs; their baselines are complete (`HistGradientBoosting` 500k PR-AUC 0.5150, 1M 0.5217; full 0.5191). Paired 1,000-replicate UTC-day block bootstrap (160 days): full − 10k BSS Δ **+0.0210** (95% CI **+0.0171** to **+0.0248**); accuracy Δ **+0.0039** (CI **-0.0006** to **+0.0086**); PR-AUC Δ **+0.0048** (CI **-0.0005** to **+0.0105**). Disjoint step=15 BTC subset (15,335 rows): TabPFN-4 full PR-AUC **0.5137**, BSS **+0.0022**, Brier **0.2495**.
 
-| Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **TabPFN-4 · live API (`v4_default`)** | **0.5294** | **0.5013** | **0.2501** | **+0.0000** | **0.6933** | 0.0242 |
-| HistGradientBoosting | 0.5045 | 0.4933 | 0.2530 | −0.0115 | 0.6992 | 0.0466 |
-| Logistic Regression | 0.5053 | 0.4894 | 0.2509 | −0.0034 | 0.6950 | **0.0241** |
+**ETHUSDT reduced ladder — live TabPFN-4 PENDING for 100k / 1M / full.** Baselines are complete: HistGradientBoosting 100k PR-AUC 0.5205 / BSS -0.0087 → full PR-AUC **0.5266**, BSS **+0.0038**, ECE **0.0111** (Acc 0.5258, ROC 0.5362, Brier 0.2491, Log-Loss 0.6914). TabPFN-3.5 at 1M is offered by `list_available_models` and **PENDING** (quote 1,492,413).
 
-**Scaling curve in one line:** going from `10k` to `full` improves PR-AUC from **0.4960 → 0.5013**, BSS from **−0.0173 → +0.0000** and ECE from **0.0585 → 0.0242**. In the high-vol slice the same step moves PR-AUC **0.4707 → 0.4755**, BSS **−0.0310 → −0.0109** and ECE **0.0945 → 0.0464**. The paired session bootstrap supports the full-over-10k gain on BSS (Δ **+0.0173**, 95% CI **0.0025–0.0312**) and Brier (Δ **−0.00435**, CI **−0.00782 to −0.00064**). The disjoint `step=15` check lands at PR-AUC **0.5079** and BSS **+0.0021**.
+**Charts — cached live results and explicit PENDING markers:**
 
-**Charts — the scaling story and the tail calibration story:**
+![Door 01 — BTCUSDT context ladder, 5/11 cached live rungs with PENDING 500k and 1M](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.png)
 
-![Door 01 — live TabPFN-4 context scaling, PR-AUC and BSS vs context size](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png)
+*Interactive version: [`btc_ladder_pr_bss.html`](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.html) · Real cached live metrics from `door-01-go-big-tabpfn4/results/metrics.json`; PENDING live rungs are labelled on the chart and in the README.*
 
-*Interactive version: [`scaling_auc_vs_rows.html`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.html) · Real live metrics from `door-01-go-big-tabpfn4/results/metrics.json`; the curve shows how PR-AUC and BSS move as the in-context window grows toward 74,579 embargoed train rows.*
+![Door 01 — BTCUSDT full-context reliability, ECE10 decile bins](door-01-go-big-tabpfn4/results/btc_full_reliability.png)
 
-![Door 01 — high-vol tail calibration reliability, 10k vs full context](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png)
+*Interactive version: [`btc_full_reliability.html`](door-01-go-big-tabpfn4/results/btc_full_reliability.html) · Full-context calibration: TabPFN-4 ECE 0.0096, HistGB 0.0091, LogReg 0.0108.*
 
-*Interactive version: [`tail_calibration_reliability.html`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.html) · Reliability diagram for the high-volatility tail slice: larger context cuts ECE from 0.0945 to 0.0464 and improves BSS while ranking gains remain modest.*
+![Door 01 — paired UTC-day block bootstrap, BSS deltas with 95% CI](door-01-go-big-tabpfn4/results/btc_bootstrap_bss.png)
 
-### What surprised us and what stays open
+*Interactive version: [`btc_bootstrap_bss.html`](door-01-go-big-tabpfn4/results/btc_bootstrap_bss.html) · 1,000 replicates over 160 UTC-day blocks; intervals that span zero are not promoted.*
 
-- **The model is calibrated but not a money printer.** Live TabPFN-4 wins ROC-AUC, PR-AUC, Brier and Log-Loss among the three arms on full context, but ECE is a 0.0001 coin-flip against Logistic Regression, and full BSS is **+0.000016** (95% CI −0.0074 to +0.0069). This is a calibration and scaling benchmark, not a claim of tradable edge.
-- **Recency weighting did not replicate.** Validation picked a 90-session half-life for a tiny validation Brier gain (0.000041), but test deltas were null (Brier **+0.00016**, PR-AUC **−0.00003**, BSS **−0.00066**, all CIs spanning zero). It was **not promoted** under the Brier gate.
-- **High-vol ranking caveat.** In the high-vol slice HistGradientBoosting still ranks better (PR-AUC **0.4967**, ROC-AUC **0.5076** vs TabPFN-4's **0.4755 / 0.5010**), while TabPFN-4 has clearly better Brier/BSS/ECE. TabPFN-4 is not best on every high-vol metric.
-- **Selective prediction is not a free accuracy boost.** At τ=0.02 coverage falls to 54.3% and directional accuracy rises from 52.13% to 52.99%, but Brier and ECE worsen; at τ=0.05 accuracy drops to 51.46%; high-τ cells are tiny (n=10 at τ=0.20 with ECE 0.45) and unstable. No confidence-filter deployment is recommended from this window.
-- **Live latency is one full-test batch call** (4,738 ms including network and cold context upload), not per-row serving latency; repeated probes were skipped to protect quota.
-- **Single test window, overlapping labels.** 44 sessions are mitigated by the cluster bootstrap and disjoint check, but regime uncertainty remains. No test-set tuning was done; validation picked only the recency half-life.
+![Door 01 — ETHUSDT reduced ladder, live TabPFN-4 PENDING, baselines shown](door-01-go-big-tabpfn4/results/eth_ladder_pr_bss.png)
 
-**Decision rule:** serve the full embargoed context with unweighted live TabPFN-4; do not promote recency weighting; reject smaller contexts for high-vol stress use without recalibration; do not deploy a selective filter from this test window; make no trading claim.
+*Interactive version: [`eth_ladder_pr_bss.html`](door-01-go-big-tabpfn4/results/eth_ladder_pr_bss.html) · ETHUSDT live TabPFN-4 ladder is PENDING; HistGB and LogReg baselines are complete.*
 
-**Reproduce:**
+**Pending live fits (PENDING until the post-reset run):** BTCUSDT v4 500k (1,064,132), BTCUSDT v4 1M (2,984,826), BTCUSDT v3.5 1M (1,492,413), ETHUSDT v4 100k (227,410), ETHUSDT v4 1M (2,984,826), ETHUSDT v4 full (2,984,826) — total 11,738,433 credits. The preflight guard passes on resume: monthly remaining 13,454,571, committed 3,971,953, cap 16,000,000, safe cap 16,000,000, available to spend 12,028,047, remaining plan quote 11,738,433, daily token limit 5,000,000 (resets 2026-12-22 00:00 UTC). The exact post-reset commands (Path A full plan if the daily limit is raised; Path B Option 2 subset with TabPFN-3.5 and BTC 500k baselines-only) are in [`POST_RESET.md`](door-01-go-big-tabpfn4/POST_RESET.md).
+
+**Archive:** the old ES-based Door 01 results, charts, code and docs were moved unchanged to [`door-01-go-big-tabpfn4/archive/es-2026-12/`](door-01-go-big-tabpfn4/archive/es-2026-12/README.md). The old parquet was not moved and remains at `shared/datasets/door01_go_big.parquet`; the rebuild does not use it. Its previous README numbers no longer describe this directory.
+
+**Reproduce (cache-only, 0 new API calls):**
 
 ```bash
-.venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --live    # uses cached live predictions; 0 new API calls from committed cache
-.venv/bin/python door-01-go-big-tabpfn4/src/plot_scaling.py                # regenerates both KC Terminal charts
-.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py           # re-records results/demo_video.mp4 (Kokoro af_heart + ffmpeg + Playwright; no API calls)
-.venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
+cd door-01-go-big-tabpfn4 && ./run.sh          # assemble metrics, optional LSE skip, charts, README, platform draft
+cd .. && .venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
 ```
 
 ---
@@ -643,7 +637,7 @@ Each upcoming door already has the same structure as the verified doors: `README
 ```mermaid
 flowchart LR
     subgraph DATA["1 - Shared PIT Data and Security Kit"]
-        D1["door01_go_big.parquet<br/>107,969 ES 1m bars"]
+        D1["Binance Vision Spot 1m klines<br/>BTCUSDT + ETHUSDT - 1,533,435 rows each"]
         D8["door08_tabpfn4_thinking.parquet<br/>9 PIT contexts - 12 all-NaN cols"]
         D15["door15_rel_vol_regime.parquet<br/>4,164h ES + VIX term structure"]
         D17["quadruped_sensor_logs.parquet<br/>3,685 Ant-v5 rows - 30 sensor channels"]
@@ -655,7 +649,7 @@ flowchart LR
     end
 
     subgraph DOORS["3 - Seven Live Submissions (Six Doors + Door 03b)"]
-        T1["Door 01 - Go Big<br/>74,579-row scaling + recency weight<br/>session bootstrap + step=15 check"]
+        T1["Door 01 - Go Big<br/>Binance Vision rebuild - live cache 5/11<br/>context ladder + block bootstrap"]
         T3["Door 03 - Impress the Grandmaster<br/>fail-closed autofit loop + Caruana ensemble<br/>pre-market briefing"]
         T3B["Door 03b - MDQO Gate-7 Monitor<br/>fail-closed veto + P1..P6 regime caps<br/>desk monitor simulation"]
         T8["Door 08 - Thinking<br/>group_col + group_time_col<br/>Pareto + validation-derived gate"]
@@ -753,11 +747,11 @@ python3 shared/security_scan.py                # must print: OK — 0 findings
 
 ## Full verified results — live TabPFN-4 API reference table
 
-All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 270 tests pass.
+All numbers below are **live hosted TabPFN-4 API results on the official test splits** (`meta.execution_mode = "live"` and `meta.live_tabpfn_used = true` for the financial-classification doors; Door 01 is an interim cut with cached live TabPFN-4 rungs, `live_tabpfn_used = false`, 5/11 keys and explicit PENDING markers; the old ES result is archived; `meta.mode = "live"`, `meta.verified_live = true` and `meta.live_api_called = true` for Door 17's simulated robot-control benchmark; `tabpfn-client 0.11.6`, `model_path = "v4_default"`; Door 15 also runs hosted `tabpfn-rel 0.0.7`). `python3 shared/security_scan.py --all` reports `OK — 0 findings`, and all 270 tests pass.
 
 | Door | Submission (live mode) | Headline official-test-split result | Artifacts |
 | :---: | --- | --- | --- |
-| **01** | Go Big — embargoed context scaling `2k → 74,579` + recency `sample_weight` + session bootstrap + step=15 check + selective prediction | Full context 74,579 rows **PR-AUC 0.5013**, **ROC-AUC 0.5294**, Brier **0.2501**, BSS **+0.0000**, Log-Loss 0.6933, ECE 0.0242 (vs HGB PR 0.4933 / ROC 0.5045; LogReg PR 0.4894 / ROC 0.5053, ECE 0.0241). 10k truncation PR 0.4960, BSS −0.0173, ECE 0.0585; high-vol slice 10k → full: PR **0.4707 → 0.4755**, BSS **−0.0310 → −0.0109**, ECE **0.0945 → 0.0464**. Recency arm (half-life 90 sessions chosen on validation) is neutral on test (Brier +0.00016, BSS −0.00066; CIs include 0) → not promoted. Session-cluster bootstrap full−10k BSS Δ +0.0173 (95% CI 0.0025–0.0312), Brier Δ −0.00435 (CI −0.00782 to −0.00064); disjoint step=15 PR-AUC 0.5079, BSS +0.0021; selective prediction shows no monotonic accuracy edge (honest negative). | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`scaling.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) · [`tail_calibration.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) |
+| **01** | Go Big — Binance Vision Spot BTCUSDT/ETHUSDT 1m rebuild (interim: live cache partial 5/11; PENDING BTC 500k, BTC 1M, BTC 1M v3.5, ETH 100k/1M/full) | Cached live TabPFN-4 full context (1,073,410 train rows, 230,021 test rows): PR-AUC **0.5226**, ROC-AUC **0.5314**, Brier **0.2492**, BSS **+0.0033**, Log-Loss 0.6916, ECE 0.0096; HistGB PR-AUC 0.5191 / BSS +0.0027; LogReg 0.5123 / +0.0012. 10k → full: PR-AUC 0.5178 → 0.5226, BSS -0.0177 → +0.0033, ECE 0.0601 → 0.0096. 1,000-replicate UTC-day block bootstrap full−10k BSS Δ +0.0210 (95% CI +0.0171 to +0.0248). ETHUSDT live TabPFN-4 PENDING; HistGB full PR-AUC 0.5266 / BSS +0.0038. Old ES result archived under `door-01-go-big-tabpfn4/archive/es-2026-12/`. | [`README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`btc_ladder_pr_bss.png`](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.png) · [`btc_full_reliability.png`](door-01-go-big-tabpfn4/results/btc_full_reliability.png) |
 | **03** | Track B "In the Wild" — fail-closed data gate + 5-round autofit loop + Caruana greedy ensemble + OOS gate + dry-run briefing | Champion **R4 Caruana Greedy Ensemble** (validation-selected weights: `tabpfn4_raw_native` 0.65, `logistic_domain_imputed` 0.20, `lightgbm_domain_native` 0.10, `tabpfn4_domain_native` 0.05; gate R1 and R4 PASS, R2 and R3 FAIL vs R1). Test ROC-AUC **0.6815**, PR-AUC **0.4295**, Brier **0.1668**, BSS **+0.0832**, Log-Loss 0.5107, ECE 0.0404; validation Brier 0.1756 / PR-AUC 0.4599. Latest signal p=0.4166 ≥ 0.1881 → ELEVATED; dry-run audit hash `4c1ae39a…`. Honest limitation: R0 baseline test BSS +0.0876 is marginally higher than R4. | [`README`](door-03-impress-grandmaster/README.md) · [`metrics.json`](door-03-impress-grandmaster/results/metrics.json) · [`session_report.json`](door-03-impress-grandmaster/results/autofit_session_report.json) · [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) |
 | **03b** | Track B "In the Wild" — second Door 03 submission (Clause 4.4): own TabPFN-4 pipeline + fail-closed MDQO Gate-7 veto + P1..P6 regime state-machine + desk monitor | Strict Gate-7 (`P ≥ 0.58` & `U ≤ 0.25`) passes **0/624** test bars (624 VETO); raw TabPFN-4 full-test ROC-AUC **0.6773**, PR-AUC **0.4195**, Brier **0.1679**, BSS **+0.0773**, Log-Loss 0.5130, ECE 0.0389. Point-Estimate passes 8/624 (87.5% win-rate, Brier 0.1351); GBDT 28/624 (64.3%, Brier 0.2262); regime P2 584 (93.6%, 50% cap), P4 30 (0%, 4.8%), P6 10 (1.6%, 100%), effective cap 0% on all bars. Latest p=0.4328, U=0.9869 → VETO / P2 / no trade. | [`README`](door-03b-mdqo-gate7-monitor/README.md) · [`metrics.json`](door-03b-mdqo-gate7-monitor/results/metrics.json) · [`live_cache.npz`](door-03b-mdqo-gate7-monitor/results/live_cache.npz) · [`gate7.png`](door-03b-mdqo-gate7-monitor/results/gate7_veto_and_uncertainty.png) · [`regime.png`](door-03b-mdqo-gate7-monitor/results/regime_state_size_cap.png) |
 | **08** | TabPFN-4 Thinking — pooled multi-context Thinking OFF / ON (`micro`, `mini`; no `medium` due to quota) + validation-derived Adaptive Gate + NaN ablation + cluster bootstrap | Pooled test OFF / ON / Hybrid: Brier **0.3228 / 0.3796 / 0.3228**, BSS **−0.1875 / −0.3963 / −0.1875**, ROC-AUC 0.4220 / 0.3712 / 0.4220, PR-AUC 0.2305 / 0.2165 / 0.2305. Validation-derived gate `enabled_horizons = []` routes 0% (honest negative: ON loses validation on all horizons; micro beats mini by 0.000168 validation Brier; medium quoted 2,966,400 credits > 1,600,000 cap). ON test ΔBrier (OFF−ON): 0dte +0.0064, short_swing +0.0921, swing −0.2863 (drift, not tuned). Ablation: native-26 0.3228, active-13 0.3228, median-imputed 0.3187. Wall-clock in `timing.json`: OFF 2.50 s vs ON micro 77.45 s (43× fit, 31× total); Hybrid 3.85 ms per test tick. | [`README`](door-08-tabpfn4-thinking/README.md) · [`metrics.json`](door-08-tabpfn4-thinking/results/metrics.json) · [`timing.json`](door-08-tabpfn4-thinking/results/timing.json) · [`pareto.png`](door-08-tabpfn4-thinking/results/pareto_thinking_tradeoff.png) · [`regime_delta.png`](door-08-tabpfn4-thinking/results/regime_thinking_delta.png) |
@@ -804,7 +798,7 @@ Advent-of-tabpfn-2026-KC/
 │       ├── door08_tabpfn4_thinking.parquet
 │       └── door15_rel_vol_regime.parquet
 ├── tests/                        # security_scan.py regression tests (local .env handling)
-├── door-01-go-big-tabpfn4/       # Ready · Verified (Live TabPFN-4) — scaling + recency + bootstrap
+├── door-01-go-big-tabpfn4/       # Interim · cached live rungs · 6 fits PENDING — Binance Vision rebuild
 ├── door-03-impress-grandmaster/  # Ready · Verified (Live TabPFN-4) — autofit loop + ensemble + briefing
 ├── door-03b-mdqo-gate7-monitor/  # Ready · Verified (Live TabPFN-4) — second Door 03 Track B: Gate-7 veto + P1..P6 regime monitor
 ├── door-08-tabpfn4-thinking/     # Ready · Verified (Live TabPFN-4) — Thinking Pareto + gate
@@ -815,7 +809,7 @@ Advent-of-tabpfn-2026-KC/
 └── door-24-upcoming/             # scaffold + reusable skeleton
 ```
 
-All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The seven verified submissions add submission modules under `src/`, tests under `tests/`, a reproducible `src/record_demo_video.py` and recorded `results/demo_video.mp4` (shared Kokoro voice `af_heart`, speed 1.1, optional `hex transcribe` check; `--strict-hex` exits with code 2 on missing expected terms), and committed live results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json`; Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`); their `VIDEO_SCRIPT.md` files stay placeholder scaffolds without a recorded demo video until opening day.
+All door folders share the same core structure: `README.md`, `pyproject.toml`, `src/__init__.py`, `data/`, `results/`, `VIDEO_SCRIPT.md`. The six verified submissions and the interim Door 01 rebuild add submission modules under `src/`, tests under `tests/`, a reproducible `src/record_demo_video.py` and recorded `results/demo_video.mp4` (shared Kokoro voice `af_heart`, speed 1.1, optional `hex transcribe` check; `--strict-hex` exits with code 2 on missing expected terms), and committed results (`results/metrics.json`, `results/*.png`, `results/*.html`; `results/timing.json` for Doors 03b, 08, 15 and 17; Door 01 `results/live_cache.npz` + `results/live_cache_meta.json` (interim cached live rungs); Door 03b `results/live_cache.npz`, `results/cache/` and offline-check artifacts; Door 15 `results/predictions_test.csv`; Door 17 `data/quadruped_sensor_logs.parquet`, `results/live_cache.npz`, `results/live_cache_meta.json`, `results/tabby_quadruped_control.gif` and `results/metrics_offline_demo.json`). Committed offline-check artifacts exist for Doors 01, 03, 03b, 08, 10 and 17; Door 15's offline-demo path is runnable but its offline artifacts are not committed. Door 15 additionally commits its generated 4-table schema under `data/relational/`. The two upcoming doors add `tests/test_smoke_skeleton.py` and the reusable `src/` skeleton (`data_gate.py`, `live_client.py`, `plot_template.py`); their `VIDEO_SCRIPT.md` files stay placeholder scaffolds without a recorded demo video until opening day.
 
 ### Chart inventory
 
@@ -823,11 +817,13 @@ Every chart is a deterministic KC Terminal Card (1400×820 PNG + interactive HTM
 
 | Scope | Chart | PNG | Interactive HTML | Source |
 | --- | --- | --- | --- | --- |
-| Repo | Live BSS scoreboard | [`repo_live_scoreboard_bss.png`](shared/charts/repo_live_scoreboard_bss.png) | [`repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) | Five doors' live `metrics.json` |
-| Repo | Ranking snapshot | [`repo_ranking_snapshot.png`](shared/charts/repo_ranking_snapshot.png) | [`repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) | Five doors' live `metrics.json` |
+| Repo | Live BSS scoreboard | [`repo_live_scoreboard_bss.png`](shared/charts/repo_live_scoreboard_bss.png) | [`repo_live_scoreboard_bss.html`](shared/charts/repo_live_scoreboard_bss.html) | Five doors' current `metrics.json` (Door 01 interim) |
+| Repo | Ranking snapshot | [`repo_ranking_snapshot.png`](shared/charts/repo_ranking_snapshot.png) | [`repo_ranking_snapshot.html`](shared/charts/repo_ranking_snapshot.html) | Five doors' current `metrics.json` (Door 01 interim) |
 | Repo | Guardrails vs shortcuts | [`repo_guardrails_vs_shortcuts.png`](shared/charts/repo_guardrails_vs_shortcuts.png) | [`repo_guardrails_vs_shortcuts.html`](shared/charts/repo_guardrails_vs_shortcuts.html) | Door 15 + Door 10 live `metrics.json` |
-| Door 01 | Context scaling | [`scaling_auc_vs_rows.png`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.png) | [`scaling_auc_vs_rows.html`](door-01-go-big-tabpfn4/results/scaling_auc_vs_rows.html) | Door 01 live metrics |
-| Door 01 | Tail calibration reliability | [`tail_calibration_reliability.png`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.png) | [`tail_calibration_reliability.html`](door-01-go-big-tabpfn4/results/tail_calibration_reliability.html) | Door 01 live metrics |
+| Door 01 | BTCUSDT context ladder | [`btc_ladder_pr_bss.png`](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.png) | [`btc_ladder_pr_bss.html`](door-01-go-big-tabpfn4/results/btc_ladder_pr_bss.html) | Door 01 interim `metrics.json` |
+| Door 01 | Full-context reliability | [`btc_full_reliability.png`](door-01-go-big-tabpfn4/results/btc_full_reliability.png) | [`btc_full_reliability.html`](door-01-go-big-tabpfn4/results/btc_full_reliability.html) | Door 01 interim `metrics.json` |
+| Door 01 | UTC-day block bootstrap | [`btc_bootstrap_bss.png`](door-01-go-big-tabpfn4/results/btc_bootstrap_bss.png) | [`btc_bootstrap_bss.html`](door-01-go-big-tabpfn4/results/btc_bootstrap_bss.html) | Door 01 interim `metrics.json` |
+| Door 01 | ETHUSDT reduced ladder (TabPFN-4 PENDING) | [`eth_ladder_pr_bss.png`](door-01-go-big-tabpfn4/results/eth_ladder_pr_bss.png) | [`eth_ladder_pr_bss.html`](door-01-go-big-tabpfn4/results/eth_ladder_pr_bss.html) | Door 01 interim `metrics.json` |
 | Door 03 | Autofit progression | [`autofit_progression.png`](door-03-impress-grandmaster/results/autofit_progression.png) | [`autofit_progression.html`](door-03-impress-grandmaster/results/autofit_progression.html) | Door 03 live metrics |
 | Door 03b | Gate-7 veto & uncertainty | [`gate7_veto_and_uncertainty.png`](door-03b-mdqo-gate7-monitor/results/gate7_veto_and_uncertainty.png) | [`gate7_veto_and_uncertainty.html`](door-03b-mdqo-gate7-monitor/results/gate7_veto_and_uncertainty.html) | Door 03b live metrics |
 | Door 03b | Regime state & size cap | [`regime_state_size_cap.png`](door-03b-mdqo-gate7-monitor/results/regime_state_size_cap.png) | [`regime_state_size_cap.html`](door-03b-mdqo-gate7-monitor/results/regime_state_size_cap.html) | Door 03b live metrics + cache |
@@ -846,7 +842,7 @@ Every chart is a deterministic KC Terminal Card (1400×820 PNG + interactive HTM
 
 | Dataset | Door | Rows | Features | Size | Positive rate | Split (train / valid / test) |
 | --- | :---: | ---: | ---: | ---: | ---: | --- |
-| `door01_go_big.parquet` | 01 | 107,969 | 20 | 13.154 MB | 0.497 | 74,969 / 16,200 / 16,800 |
+| `door01_go_big.parquet` | 01 (archived ES) | 107,969 | 20 | 13.154 MB | 0.497 | 74,969 / 16,200 / 16,800 — old Door 01 dataset; the parquet was not moved and remains here, but it is no longer used by the Binance Vision rebuild (public URLs and hashes in `door-01-go-big-tabpfn4/results/data_manifest.json`) |
 | `door08_tabpfn4_thinking.parquet` | 08 | 4,344 | 26 | 0.106 MB | 0.510 | 3,042 / 654 / 648 |
 | `door15_rel_vol_regime.parquet` | 15 | 4,164 | 21 | 0.548 MB | 0.254 | 2,915 / 625 / 624 |
 
@@ -910,11 +906,11 @@ from shared.kc_echarts_renderer import render_kc_chart
 
 render_kc_chart(
     option,                                   # ECharts 5.6+ option dict
-    title="Door 01 · Model comparison",
+    title="Door 01 · Interim cached live result",
     subtitle="ROC-AUC on official test split · chronological 70/15/15",
-    takeaway="TabPFN-4 beats the logistic baseline while staying calibrated.",
-    source="shared/datasets/door01_go_big.parquet",
-    rows=16800,
+    takeaway="Cached live TabPFN-4 full context: BSS +0.0033; six fits PENDING.",
+    source="door-01-go-big-tabpfn4/results/metrics.json",
+    rows=230021,
     metric="ROC-AUC (test)",
     out_png="door-01-go-big-tabpfn4/results/benchmark.png",
     out_html="door-01-go-big-tabpfn4/results/benchmark.html",

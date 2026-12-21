@@ -1,466 +1,287 @@
-# Door 01 — Go Big with TabPFN-4
+# Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild)
 
-> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **Ready · Verified (Live TabPFN-4)** · Deadline: **2026-12-22**
-
-| | |
-| --- | --- |
-| **Status** | Ready · Verified — live TabPFN-4 API run complete (`live_tabpfn_used: true`); offline-demo path retained |
-| **Opens** | Open now |
-| **Deadline** | 2026-12-22 (22 December 2026) |
-| **Dataset** | [`shared/datasets/door01_go_big.parquet`](../shared/datasets/door01_go_big.parquet) |
-| **Task** | Binary classification — next 15-bar direction of ES; embargoed context-scaling curve |
-| **Primary metrics** | ROC-AUC, PR-AUC, Brier, Brier Skill Score, Log-Loss, ECE, inference latency |
-
-## Objective
-
-Push TabPFN-4 on a large, noisy, realistic financial table: 107,969 rows of
-point-in-time ES intraday market states with 20 features and a strict
-chronological split. Door 01 measures whether TabPFN-4 scales with a growing
-in-context window without leaking future information — and compares full-context
-scaling against a recency-weighted arm, overlapping-bar-safe uncertainty, and
-selective prediction.
-
-## Dataset
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (5/11) · PENDING: BTC 500k, BTC 1M, BTC 1M (v3.5), ETH 100k, ETH 1M, ETH full** · Deadline: **2026-12-22 23:59 CET**
 
 | Property | Value |
 | --- | --- |
-| Rows | 107,969 (RTH bars with a valid forward label) |
-| Features | 20 numeric |
-| Size | 13.154 MB (Parquet, zstd) |
-| Positive rate | 0.497 |
-| Time range | 2025-11-03 → 2026-12-04 (UTC) |
-| Splits | train 74,969 · validation 16,200 · test 16,800 (chronological by session) |
+| Dataset | Binance Vision Spot monthly 1m klines, BTCUSDT + ETHUSDT, 2024-01 → 2026-11 (`results/data_manifest.json`; public URLs in `run.sh`) |
+| Licence | Binance Vision data: CC BY-NC-SA 4.0; attribution: Binance Vision; derived artefacts keep CC BY-NC-SA 4.0; no Binance endorsement or logo; non-commercial |
+| Task | Binary classification: `y = 1[close(t+15) > close(t)]` on the symbol's continuous 1-minute grid |
+| Features | 24 point-in-time features (ret/rv/range windows, close_loc, log volume/quote/trades, volume_z_60, taker ratios/imbalance, tod/dow sin/cos); no retail indicators (no RSI/SMA) |
+| Splits | Chronological 70/15/15 per symbol: train 1,073,410 · validation 230,004 · test 230,021; 15-bar embargo at both boundaries; 120-bar warm-up purge; 15-bar tail purge |
+| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 5 of 11 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 6 pending fits are not attempted, not because all probabilities are cached (cache status: partial, 5/11 keys) |
+| BTCUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
+| ETHUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
+| Hardware | Apple M3 Max · 14 cores · 36.0 GB RAM · Python 3.12.12 |
 
-Feature groups (strictly backward-looking at time `t`):
+> **Binance Vision attribution:** Data source: Binance Vision Spot monthly klines (`data.binance.vision`), licence CC BY-NC-SA 4.0. No endorsement by Binance. Derived artefacts carry the same licence and are non-commercial. Public URLs, SHA-256 hashes, row counts, gap report and licence are in [`results/data_manifest.json`](results/data_manifest.json).
 
-- **Returns & trend:** `ret_1m`, `ret_5m`, `ret_15m`, `ret_30m`, `ret_60m`, `sma_gap_15`, `sma_gap_60`
-- **Volatility & range:** `rv_5m`, `rv_15m`, `rv_60m`, `range_pct`, `close_loc`
-- **Liquidity:** `log_volume`, `volume_z_60`
-- **Cross-asset context:** `vix_level`, `vix_chg_15m`, `vix_chg_60m`, `spx_basis_pct`
-- **Clock:** `minute_et`, `dow`
+## What we built
 
-**Target:** `target = 1` if the ES close 15 bars ahead within the same RTH
-session is greater than the current close, else `0`.
+- **Data pipeline** (`src/binance_data.py`, `src/features.py`): downloads 35 monthly zips per symbol (2024-01 → 2026-11) plus their `.CHECKSUM` sidecars, verifies SHA-256, converts 2025+ microsecond timestamps to milliseconds, deduplicates on `open_time`, reports minute gaps, and builds the 24 point-in-time features on a continuous 1-minute UTC grid. Raw zips and processed parquet stay local; the public URLs and hashes are committed in `results/data_manifest.json`.
+- **Strict protocol**: warm-up (first 120 bars) and tail (last 15 bars) purge, then chronological 70/15/15 split and a 15-bar embargo at both split boundaries (`train→validation` and `validation→test`). No test-set tuning. Boundary checks are stored per symbol in `metrics.json` (`leakage_checks`).
+- **Context ladder**: BTCUSDT 10k / 50k / 100k / 250k / 500k / 1M / full; ETHUSDT 100k / 1M / full. Each rung is the most recent eligible train rows in chronological order (no shuffle). TabPFN-4 uses `model_path="v4_default"` and `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M is included when `list_available_models` offers it.
+- **Credit guard** (`src/credit_guard.py`): preflight calls `get_api_usage`, `list_available_models` and `estimate_cost` for every planned fit before any live fit; the run aborts loudly when the full-context quote or total quote exceeds the safe cap or remaining balance; it reserves before each call, reconciles against the actual usage delta after it, counts retries, and never truncates rows or changes `n_estimators`.
+- **Metrics** (`src/metrics.py`): accuracy, ROC-AUC, PR-AUC, Brier, BSS, log-loss, ECE10, runtime fit/predict, hardware, credits per rung; 1,000-replicate paired UTC-day block bootstrap; disjoint step=15 test subset.
+- **Baselines** (`src/baselines.py`): HistGradientBoosting, Logistic Regression (median imputer + scaler) and climatology (context positive rate) on every rung. NaN values stay NaN (no imputation for trees/TabPFN).
+- **Archive**: the old ES-based Door 01 results, charts, code and docs are archived unchanged under [`archive/es-2026-12/`](archive/es-2026-12/README.md). The old parquet was not moved and remains at `shared/datasets/door01_go_big.parquet`; the rebuild does not use it.
 
-Missing values are preserved as `NaN` (no imputation for TabPFN-4; the logistic
-baseline uses a fit-on-train-only median imputer). Provenance, missingness and
-checksums are documented in [`shared/datasets/MANIFEST.json`](../shared/datasets/MANIFEST.json).
+## Features (24, point-in-time)
 
-## Method
+`ret_1m`, `ret_5m`, `ret_15m`, `ret_30m`, `ret_60m`, `ret_120m`, `rv_5m`, `rv_15m`, `rv_60m`, `range_pct`, `range_15m`, `close_loc`, `log_volume`, `log_quote_volume`, `log_trades`, `volume_z_60`, `taker_buy_ratio`, `taker_buy_ratio_15m`, `taker_imbalance`, `taker_imbalance_15m`, `tod_sin`, `tod_cos`, `dow_sin`, `dow_cos`
 
-**Execution modes (`src/benchmark_scaling.py`):**
+## Results — BTCUSDT
 
-- **`--live` (committed results):** real TabPFN-4 inference through
-  `tabpfn-client >= 0.11.2` with `TabPFNClassifier(model_path="v4_default",
-  random_state=20261216)`. Authentication loads the repo-root `.env` via
-  `python-dotenv` and reads `TABPFN_TOKEN` (fallback `TABPFN_API_KEY`), then
-  calls `tabpfn_client.set_access_token(...)`; credentials are never logged.
-  Missing client/credential exits with code 2; there is no silent fallback.
-  Every API call is priced first with `tabpfn_client.estimate_cost` (free).
-  Live probabilities and per-call timing are cached in
-  `results/live_cache.npz` / `results/live_cache_meta.json`, so a rerun from the
-  committed cache makes **0 new API calls** (delete the two cache files to
-  force a fresh live API run). This live run used **11 calls, 207,033 estimated
-  credits** (cap 250,000) and took **77.3 s** including local baselines and
-  post-processing.
-- **`--offline-demo` (default CLI mode, seeded, ~7–8 s; committed results use `--live`):** CPU-only benchmark on the
-  real official splits with an explicitly labelled sklearn
-  `HistGradientBoostingClassifier` surrogate for the TabPFN-4 arm plus the
-  same HistGB and Logistic Regression baselines. If a live `results/metrics.json`
-  already exists, the offline check writes `results/metrics_offline_demo.json`
-  instead of overwriting live results or charts.
+### TabPFN-4 context ladder (official test split, 230,021 rows)
 
-**Embargoed context scaling:**
-
-1. The official `split` column is used unchanged: train = 74,969 rows,
-   validation = 16,200 (untouched), test = 16,800 evaluated once. No test-set
-   tuning; model hyperparameters are fixed.
-2. **Temporal embargo:** the final train session before validation
-   (2026-08-06, 390 rows) and any train row within 15 minutes (= the 15-bar
-   label horizon) before the first validation timestamp are removed →
-   **74,579 eligible train rows**.
-3. Context sizes `2k, 5k, 10k, 25k, 50k, full` use the **k most recent eligible
-   train rows in chronological order** (no shuffle); "full" is the 74,579
-   eligible rows. Each TabPFN-4 fit is tested once on all 16,800 test rows.
-4. **High-volatility / gamma-stress regime proxy (fit on eligible train only):**
-   top quartile of a train-standardised composite z-score of `vix_level`,
-   `rv_60m` and `range_pct` (missing VIX median-imputed from train); threshold
-   `1.396` score units. Applied unchanged to test, where **5,608 of 16,800 rows
-   (33.4%)** fall in the high-vol stress slice. This is a feature proxy, not a
-   raw dealer-gamma feed.
-5. **Recency-weighted arm (killer feature):** on the full 74,579-row eligible
-   context, sample weights use exponential session-age decay
-   `w_i ∝ 0.5 ** (age_sessions_i / half_life_sessions)` normalised to mean 1,
-   where `age_sessions` counts NY sessions after the row's session (0 = most
-   recent eligible session). Half-life candidates `{10, 30, 90}` sessions were
-   compared on **validation Brier only** against an unweighted full-context
-   baseline; the lowest validation Brier is selected (90 sessions).
-6. **Session-cluster bootstrap:** 1,000 nonparametric replicates over the
-   **44 test sessions** (America/New_York date derived from `ts_utc`),
-   identical draws across models for paired deltas, percentile 95% CIs for
-   ROC-AUC, PR-AUC, Brier and BSS. This accounts for the 14/15-bar target
-   overlap.
-7. **Disjoint `step=15` sensitivity check:** first bar of each NY session plus
-   every 15th bar within the session → **1,120 test rows across 44 sessions**
-   with non-overlapping 15-bar labels; re-evaluates ranking, calibration and
-   Brier.
-8. **Selective prediction:** keep rows with `|p - 0.5| >= tau` for
-   `tau ∈ {0, 0.02, 0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30}`; report
-   coverage, directional accuracy (`1[p > 0.5]`), Brier and ECE on retained
-   rows.
-9. **Metrics:** ROC-AUC, PR-AUC, Brier, Brier Skill Score (vs the context's
-   climatology prevalence), Log-Loss, ECE (10 quantile bins) and latency.
-   In live mode `inference_latency_ms.p50/p99` is the wall-clock of the single
-   full-test API predict call (includes network); repeated single-row probes
-   were skipped to avoid extra quota.
-
-## Results
-
-> **Live TabPFN-4 mode** (`execution_mode: "live"`, `meta.live_tabpfn_used:
-> true`, `tabpfn_arm_id: "tabpfn4_live"`, backend
-> `tabpfn_client:v4_default`). All numbers below come from the official test
-> split (16,800 rows) and are stored in [`results/metrics.json`](results/metrics.json).
-> Offline-demo surrogate numbers are kept separately in
-> [`results/metrics_offline_demo.json`](results/metrics_offline_demo.json) for
-> mode verification and are not mixed with live results.
-
-### Full embargoed context (74,579 eligible train rows) — official test split
-
-| Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE | Latency (ms) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **TabPFN-4 · live API (`v4_default`)** | **0.5294** | **0.5013** | **0.2501** | **+0.0000** | **0.6933** | 0.0242 | 4,738 (full test predict) |
-| HistGradientBoosting baseline | 0.5045 | 0.4933 | 0.2530 | -0.0115 | 0.6992 | 0.0466 | local CPU |
-| Logistic Regression baseline | 0.5053 | 0.4894 | 0.2509 | -0.0034 | 0.6950 | **0.0241** | local CPU |
-
-Live TabPFN-4 has the best ROC-AUC, PR-AUC, Brier and Log-Loss among the three
-arms on the full context. Logistic Regression is marginally better on ECE
-(0.0241 vs 0.0242, a 0.0001 difference); overall BSS is essentially zero
-(+0.000016), so this is a calibration / scaling benchmark with weak
-directional signal — not a claim of tradable edge.
-
-### Embargoed context scaling — live TabPFN-4 (`--live`, 6 fits + test predict)
-
-| Context | Rows | ROC-AUC | PR-AUC | Brier | BSS | ECE | High-vol PR-AUC | High-vol Brier | High-vol BSS | High-vol ECE |
+| Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 2k | 2,000 | 0.4979 | 0.4899 | 0.2810 | -0.0734 | 0.1496 | 0.4848 | 0.2725 | -0.0870 | 0.1306 |
-| 5k | 5,000 | 0.5041 | 0.4923 | 0.2551 | -0.0160 | 0.0560 | 0.4788 | 0.2555 | -0.0214 | 0.0707 |
-| 10k (classic limit) | 10,000 | 0.5060 | 0.4960 | 0.2544 | -0.0173 | 0.0585 | 0.4707 | 0.2573 | -0.0310 | 0.0945 |
-| 25k | 25,000 | 0.5019 | 0.4838 | 0.2531 | -0.0112 | 0.0410 | 0.4741 | 0.2570 | -0.0221 | 0.0732 |
-| 50k | 50,000 | 0.5101 | 0.4925 | 0.2527 | -0.0100 | 0.0438 | 0.4738 | 0.2584 | -0.0337 | 0.0743 |
-| **full** | **74,579** | **0.5294** | **0.5013** | **0.2501** | **+0.0000** | **0.0242** | **0.4755** | **0.2525** | **-0.0109** | **0.0464** |
+| 10k | 10,000 | 0.5168 | 0.5294 | 0.5178 | 0.2552 | -0.0177 | 0.7048 | 0.0601 | 1.4219 | 17.7928 |
+| 50k | 50,000 | 0.5152 | 0.5229 | 0.5107 | 0.2537 | -0.0139 | 0.7012 | 0.0489 | 2.4137 | 19.7570 |
+| 100k | 100,000 | 0.5163 | 0.5245 | 0.5113 | 0.2510 | -0.0040 | 0.6954 | 0.0322 | 4.4157 | 21.7128 |
+| 250k | 250,000 | 0.5173 | 0.5300 | 0.5177 | 0.2497 | +0.0010 | 0.6926 | 0.0194 | 12.1702 | 37.0888 |
+| 500k | 500,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| 1M | 1,000,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| full | 1,073,410 | 0.5206 | 0.5314 | 0.5226 | 0.2492 | +0.0033 | 0.6916 | 0.0096 | 32.5407 | 131.1848 |
 
-Live scaling lifts overall PR-AUC from 0.4960 (10k) to 0.5013 (full), Brier
-from 0.2544 to 0.2501, BSS from -0.0173 to +0.0000 and ECE from 0.0585 to
-0.0242. The curve is noisy between 10k and 50k (25k PR-AUC 0.4838 dips below
-10k), and the high-volatility gain is much smaller than in the offline
-surrogate: high-vol PR-AUC rises 0.4707 → 0.4755 (+0.0048) and high-vol ECE
-falls 0.0945 → 0.0464, but HistGradientBoosting still has higher high-vol
-ranking (PR-AUC 0.4967, ROC-AUC 0.5076) while TabPFN-4 is better calibrated
-in that slice (high-vol Brier 0.2525 vs 0.2551; BSS -0.0109 vs -0.0211; ECE
-0.0464 vs 0.0662).
+### Full-context arm comparison (BTCUSDT)
 
-### Session-cluster bootstrap (1,000 replicates over 44 test sessions)
+| Arm | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Credits (est / actual) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **TabPFN-4 (v4_default, 4 estimators)** | 0.5206 | 0.5314 | 0.5226 | 0.2492 | +0.0033 | 0.6916 | 0.0096 | 2,984,826 / 2,984,826 |
+| HistGradientBoosting | 0.5217 | 0.5303 | 0.5191 | 0.2494 | +0.0027 | 0.6919 | 0.0091 | 0 / 0 |
+| Logistic Regression | 0.5127 | 0.5210 | 0.5123 | 0.2497 | +0.0012 | 0.6926 | 0.0108 | 0 / 0 |
+| Climatology | 0.4930 | n/a | n/a | 0.2500 | +0.0000 | 0.6932 | 0.0088 | 0 / 0 |
 
-| Series | ROC-AUC [95% CI] | PR-AUC [95% CI] | Brier [95% CI] | BSS [95% CI] |
-| --- | --- | --- | --- | --- |
-| TabPFN-4 live · 10k | 0.5060 [0.4746, 0.5370] | 0.4960 [0.4531, 0.5393] | 0.2544 [0.2506, 0.2581] | -0.0173 [-0.0319, -0.0025] |
-| **TabPFN-4 live · full** | **0.5294 [0.5035, 0.5558]** | **0.5013 [0.4639, 0.5370]** | **0.2501 [0.2483, 0.2520]** | **+0.0000 [-0.0074, +0.0069]** |
-| HistGradientBoosting · full | 0.5045 [0.4823, 0.5281] | 0.4933 [0.4593, 0.5261] | 0.2530 [0.2504, 0.2559] | -0.0115 [-0.0231, -0.0011] |
-| Logistic Regression · full | 0.5053 [0.4811, 0.5272] | 0.4894 [0.4510, 0.5244] | 0.2509 [0.2497, 0.2523] | -0.0034 [-0.0087, +0.0014] |
-| TabPFN-4 live + recency · full | 0.5292 [0.5029, 0.5564] | 0.5013 [0.4627, 0.5398] | 0.2502 [0.2482, 0.2524] | -0.0006 [-0.0089, +0.0073] |
+> **PENDING live fits:** BTC 500k, BTC 1M, BTC 1M (v3.5), ETH 100k, ETH 1M, ETH full. **PENDING** rows have no cached live prediction yet; the baselines below are complete and not affected.
 
-Paired bootstrap deltas (same resampled sessions):
+**Scaling in one line:** BTCUSDT goes from PR-AUC 0.5178 and BSS -0.0177 at 10,000 rows to PR-AUC 0.5226 and BSS +0.0033 at full context (1,073,410 rows).
 
-- **full − 10k (TabPFN-4 live):** BSS **+0.0173** [0.0025, 0.0312] and Brier
-  **-0.00435** [-0.00782, -0.00064] are clearly positive (CIs exclude 0);
-  PR-AUC +0.00524 [-0.02871, +0.03774] and ROC-AUC +0.02337 [-0.01608,
-  +0.06519] have CIs that include 0 due to wide session-level uncertainty.
-- **TabPFN-4 full − HistGradientBoosting full:** Brier **-0.00289** [-0.00528,
-  -0.00061] and BSS **+0.01156** [+0.00243, +0.02110] favour TabPFN-4;
-  PR-AUC +0.00795 [-0.01467, +0.03042] and ROC-AUC +0.02493 [-0.00094,
-  +0.04985] include 0.
-- **recency full − unweighted full:** PR-AUC -0.00003 [-0.00440, +0.00429],
-  Brier +0.00016 [-0.00020, +0.00054], BSS -0.00066 [-0.00215, +0.00081] —
-  all CIs include 0; the recency arm is statistically indistinguishable from
-  unweighted full context.
+### Baseline ladders (BTCUSDT)
 
-### Killer feature — recency-weighted full-context arm (validation-selected)
+**HistGradientBoosting**
 
-Validation selection (Brier only; test untouched):
+| Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10k | 10,000 | 0.5164 | 0.5233 | 0.5120 | 0.2821 | -0.1249 | 0.7801 | 0.1473 | 1.0978 | 0.0781 |
+| 50k | 50,000 | 0.5134 | 0.5209 | 0.5086 | 0.2585 | -0.0332 | 0.7122 | 0.0738 | 1.1262 | 0.0587 |
+| 100k | 100,000 | 0.5152 | 0.5218 | 0.5105 | 0.2530 | -0.0120 | 0.6996 | 0.0440 | 1.1473 | 0.0543 |
+| 250k | 250,000 | 0.5180 | 0.5253 | 0.5156 | 0.2502 | -0.0010 | 0.6937 | 0.0211 | 1.3966 | 0.0537 |
+| 500k | 500,000 | 0.5184 | 0.5247 | 0.5150 | 0.2498 | +0.0009 | 0.6927 | 0.0126 | 1.6763 | 0.0573 |
+| 1M | 1,000,000 | 0.5226 | 0.5319 | 0.5217 | 0.2492 | +0.0033 | 0.6915 | 0.0081 | 2.1879 | 0.0591 |
+| full | 1,073,410 | 0.5217 | 0.5303 | 0.5191 | 0.2494 | +0.0027 | 0.6919 | 0.0091 | 2.3787 | 0.0619 |
 
-| Candidate arm on full 74,579 rows | Half-life (sessions) | Validation Brier | Validation PR-AUC | Validation ECE | Selected |
-| --- | ---: | ---: | ---: | ---: | --- |
-| Unweighted full (reference) | — | 0.249361 | 0.49725 | 0.02440 | — |
-| Recency-weighted | 10 | 0.250618 | 0.48926 | 0.03103 | no |
-| Recency-weighted | 30 | 0.249565 | 0.49907 | 0.02361 | no |
-| Recency-weighted | **90** | **0.249320** | 0.49890 | **0.02318** | **yes** |
+**Logistic Regression**
 
-Test results for the selected 90-session half-life arm (weights: 195 train
-sessions, min 0.4314, max 1.9222, mean 1, effective sample size 63,179.2 of
-74,579 rows):
+| Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 10k | 10,000 | 0.5100 | 0.5205 | 0.5098 | 0.2611 | -0.0412 | 0.7233 | 0.0760 | 0.0267 | 0.0306 |
+| 50k | 50,000 | 0.5130 | 0.5202 | 0.5079 | 0.2508 | -0.0023 | 0.6948 | 0.0231 | 0.1164 | 0.0269 |
+| 100k | 100,000 | 0.5109 | 0.5157 | 0.5060 | 0.2501 | -0.0000 | 0.6933 | 0.0140 | 0.2325 | 0.0268 |
+| 250k | 250,000 | 0.5131 | 0.5186 | 0.5093 | 0.2498 | +0.0006 | 0.6928 | 0.0110 | 0.6196 | 0.0275 |
+| 500k | 500,000 | 0.5140 | 0.5202 | 0.5106 | 0.2497 | +0.0011 | 0.6926 | 0.0086 | 1.3599 | 0.0275 |
+| 1M | 1,000,000 | 0.5131 | 0.5212 | 0.5123 | 0.2497 | +0.0012 | 0.6926 | 0.0102 | 2.8196 | 0.0281 |
+| full | 1,073,410 | 0.5127 | 0.5210 | 0.5123 | 0.2497 | +0.0012 | 0.6926 | 0.0108 | 2.9373 | 0.0275 |
 
-| Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| TabPFN-4 live · full (unweighted) | **0.5294** | **0.5013** | **0.2501** | **+0.0000** | **0.6933** | 0.0242 |
-| TabPFN-4 live · full + recency (HL 90) | 0.5292 | 0.5013 | 0.2502 | -0.0006 | 0.6937 | **0.0234** |
-| Δ (recency − unweighted) | -0.00017 | -0.00003 | +0.00016 | -0.00066 | +0.00036 | -0.00075 |
+## Results — ETHUSDT (reduced ladder)
 
-In the high-volatility slice the recency arm gives PR-AUC 0.4754, BSS -0.0116,
-Brier 0.2527 and ECE **0.0425** vs unweighted full 0.4755 / -0.0109 / 0.2525 /
-0.0464 (ECE improvement -0.0039). Relative to 10k truncation the recency arm
-improves PR-AUC +0.0052, Brier -0.0042, BSS +0.0167 and ECE -0.0350, but
-unweighted full context already achieves that. **Honest result:** recency
-weighting was selected on a tiny validation Brier edge (0.000041) that did not
-transfer to test Brier/PR-AUC/BSS; it is not promoted under the Brier gate.
+**TabPFN-4 (v4_default, 4 estimators)**
 
-### Disjoint `step=15` sensitivity check (1,120 rows, 44 sessions)
+| Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100k | 100,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| 1M | 1,000,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| full | 1,073,410 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
 
-| Context · arm | ROC-AUC | PR-AUC | Brier | BSS | ECE |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 10k · TabPFN-4 live | 0.5188 | 0.4898 | 0.2542 | -0.0164 | 0.0539 |
-| **full · TabPFN-4 live** | **0.5293** | **0.5079** | **0.2496** | **+0.0021** | 0.0386 |
-| full · HistGradientBoosting | 0.4916 | 0.4816 | 0.2536 | -0.0139 | 0.0633 |
-| full · Logistic Regression | 0.4956 | 0.4814 | 0.2513 | -0.0048 | 0.0412 |
-| full · TabPFN-4 live + recency | 0.5268 | 0.5061 | 0.2501 | -0.0001 | **0.0380** |
+**HistGradientBoosting (baseline, all rungs complete)**
 
-The disjoint rows reproduce the full-test direction: full-context TabPFN-4
-has higher PR-AUC/BSS and lower Brier than 10k and both baselines. With only
-1,120 rows the differences are noisy and ECE is higher on every arm.
+| Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100k | 100,000 | 0.5202 | 0.5289 | 0.5205 | 0.2522 | -0.0087 | 0.6979 | 0.0427 | 1.6328 | 0.0516 |
+| 1M | 1,000,000 | 0.5259 | 0.5355 | 0.5251 | 0.2491 | +0.0037 | 0.6914 | 0.0096 | 2.5244 | 0.0766 |
+| full | 1,073,410 | 0.5258 | 0.5362 | 0.5266 | 0.2491 | +0.0038 | 0.6914 | 0.0111 | 2.1524 | 0.0600 |
 
-### Selective prediction (|p − 0.5| ≥ τ)
+**Full-context arm comparison (ETHUSDT)**
 
-| τ | Full: coverage | Full: dir. acc. | Full: Brier | Full: ECE | 10k: coverage | 10k: dir. acc. | 10k: Brier | 10k: ECE |
-| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 0.00 | 100.0% | 52.13% | 0.2501 | 0.0242 | 100.0% | 49.99% | 0.2544 | 0.0585 |
-| 0.02 | 54.29% | **52.99%** | 0.2502 | 0.0386 | 76.32% | 49.92% | 0.2557 | 0.0704 |
-| 0.05 | 15.74% | 51.46% | 0.2546 | 0.0806 | 43.77% | 49.18% | 0.2593 | 0.0905 |
-| 0.10 | 1.80% | 52.32% | 0.2605 | 0.1298 | 10.40% | 52.35% | 0.2639 | 0.1118 |
-| 0.20 | 0.06% (n=10) | 60.00% | 0.2627 | 0.4507 | 0.82% | 53.28% | 0.3097 | 0.2455 |
+| Arm | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Credits (est / actual) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **TabPFN-4 (v4_default, 4 estimators)** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| HistGradientBoosting | 0.5258 | 0.5362 | 0.5266 | 0.2491 | +0.0038 | 0.6914 | 0.0111 | 0 / 0 |
+| Logistic Regression | 0.5205 | 0.5343 | 0.5245 | 0.2494 | +0.0027 | 0.6919 | 0.0140 | 0 / 0 |
+| Climatology | 0.4956 | n/a | n/a | 0.2501 | +0.0000 | 0.6933 | 0.0089 | 0 / 0 |
 
-Full curves for all arms and thresholds are in `results/metrics.json`. The
-confidence filter is **not** a monotonic accuracy booster: at τ=0.02 full
-accuracy rises from 52.13% to 52.99% while Brier/ECE worsen, at τ=0.05 accuracy
-drops to 51.46%, and high-τ cells are tiny and unstable (n=10 at τ=0.20 with
-ECE 0.45).
+## Paired UTC-day block bootstrap
 
-### Charts
+Paired UTC-day block bootstrap: 1000 replicates over 160 UTC-day blocks (230,021 test rows), percentile 95% CI.
 
-![Live TabPFN-4 context scaling — PR-AUC and BSS vs context size](results/scaling_auc_vs_rows.png)
+| Comparison | Metric | Delta | 95% CI low | 95% CI high |
+| --- | --- | ---: | ---: | ---: |
+| full_minus_10k_v4 | accuracy | +0.0039 | -0.0006 | +0.0086 |
+| full_minus_10k_v4 | roc_auc | +0.0021 | -0.0029 | +0.0069 |
+| full_minus_10k_v4 | pr_auc | +0.0048 | -0.0005 | +0.0105 |
+| full_minus_10k_v4 | brier | -0.0060 | -0.0071 | -0.0049 |
+| full_minus_10k_v4 | bss | +0.0210 | +0.0171 | +0.0248 |
+| full_minus_10k_v4 | log_loss | -0.0133 | -0.0156 | -0.0109 |
+| v4_minus_histgb_full | accuracy | -0.0010 | -0.0040 | +0.0019 |
+| v4_minus_histgb_full | roc_auc | +0.0011 | -0.0028 | +0.0047 |
+| v4_minus_histgb_full | pr_auc | +0.0036 | -0.0003 | +0.0072 |
+| v4_minus_histgb_full | brier | -0.0002 | -0.0004 | +0.0001 |
+| v4_minus_histgb_full | bss | +0.0006 | -0.0003 | +0.0015 |
+| v4_minus_histgb_full | log_loss | -0.0003 | -0.0008 | +0.0002 |
+| v4_minus_logreg_full | accuracy | +0.0080 | +0.0040 | +0.0117 |
+| v4_minus_logreg_full | roc_auc | +0.0105 | +0.0056 | +0.0150 |
+| v4_minus_logreg_full | pr_auc | +0.0104 | +0.0054 | +0.0155 |
+| v4_minus_logreg_full | brier | -0.0005 | -0.0008 | -0.0003 |
+| v4_minus_logreg_full | bss | +0.0021 | +0.0012 | +0.0031 |
+| v4_minus_logreg_full | log_loss | -0.0011 | -0.0015 | -0.0006 |
+| v4_minus_climatology_full | accuracy | +0.0276 | +0.0202 | +0.0350 |
+| v4_minus_climatology_full | brier | -0.0008 | -0.0012 | -0.0004 |
+| v4_minus_climatology_full | bss | +0.0033 | +0.0018 | +0.0048 |
+| v4_minus_climatology_full | log_loss | -0.0016 | -0.0024 | -0.0009 |
 
-[Interactive HTML: scaling_auc_vs_rows.html](results/scaling_auc_vs_rows.html)
+## Disjoint step=15 check
 
-![Live TabPFN-4 high-vol tail calibration — reliability diagram, 10k vs full context](results/tail_calibration_reliability.png)
+| Symbol | Step (min) | Disjoint rows | Share of test |
+| --- | ---: | ---: | ---: |
+| BTCUSDT | 15 | 15,335 | 6.7% |
+| ETHUSDT | 15 | 15,335 | 6.7% |
 
-[Interactive HTML: tail_calibration_reliability.html](results/tail_calibration_reliability.html)
+| Symbol | Context | Arm | Disjoint PR-AUC | Disjoint BSS | Disjoint Brier |
+| --- | --- | --- | ---: | ---: | ---: |
+| BTCUSDT | full | TabPFN-4 (v4_default, 4 estimators) | 0.5137 | +0.0022 | 0.2495 |
+| BTCUSDT | full | HistGradientBoosting | 0.5156 | +0.0023 | 0.2495 |
+| BTCUSDT | full | Logistic Regression | 0.5032 | +0.0004 | 0.2499 |
+| ETHUSDT | full | HistGradientBoosting | 0.5222 | +0.0029 | 0.2494 |
+| ETHUSDT | full | Logistic Regression | 0.5205 | +0.0022 | 0.2496 |
 
-## Decision rule
+## Pending live fits (PENDING until the cached live run completes)
 
-- **Serve the full embargoed context (74,579 rows) with unweighted live
-  TabPFN-4.** It has the best overall PR-AUC/Brier/Log-Loss/ROC-AUC, and its
-  Brier/BSS gains over 10k have paired session-bootstrap CIs excluding zero.
-- **Do not promote the recency-weighted arm under the Brier gate.** The
-  validation Brier gain (0.000041) did not replicate on test (Brier +0.00016,
-  PR-AUC -0.00003, every paired CI spans 0). It may be worth revisiting only
-  if high-vol ECE (0.0425 vs 0.0464) is the sole objective.
-- **Reject 10k–50k contexts for high-vol stress usage** without recalibration:
-  full context has the lowest high-vol ECE (0.0464) and Brier (0.2525) of the
-  TabPFN-4 contexts; high-vol ranking gain over 10k is small, and HistGB still
-  ranks the slice better (PR-AUC 0.4967) with worse calibration.
-- **Do not deploy a confidence filter / selective strategy from this test
-  window:** accuracy does not increase monotonically with τ and high-τ
-  estimates are based on very few rows.
-- **No trading claim:** full-context BSS is +0.000016 (95% CI -0.0074 to
-  +0.0069), so the model must not be promoted on this benchmark alone.
+| Key | Symbol | Context | Arm | Train rows | Test rows | Estimated cost | Status |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| BTCUSDT__v4_default__n4__500k | BTCUSDT | 500k | TabPFN-4 (v4_default, 4 estimators) | 500,000 | 230,021 | 1,064,132 | **PENDING** |
+| BTCUSDT__v4_default__n4__1M | BTCUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **PENDING** |
+| BTCUSDT__v3.5_default__n4__1M | BTCUSDT | 1M | TabPFN-3.5 (v3.5_default, 4 estimators) | 1,000,000 | 230,021 | 1,492,413 | **PENDING** |
+| ETHUSDT__v4_default__n4__100k | ETHUSDT | 100k | TabPFN-4 (v4_default, 4 estimators) | 100,000 | 230,021 | 227,410 | **PENDING** |
+| ETHUSDT__v4_default__n4__1M | ETHUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **PENDING** |
+| ETHUSDT__v4_default__n4__full | ETHUSDT | full | TabPFN-4 (v4_default, 4 estimators) | 1,073,410 | 230,021 | 2,984,826 | **PENDING** |
 
-## Failure modes & limitations
+Total estimated cost of pending live fits: 11,738,433 credits.
 
-- **Weak signal:** full-context live ROC-AUC is 0.529 (CI 0.504–0.556) and
-  BSS is ~0; the direction target is noisy and calibration-focused.
-- **High-vol ranking caveat:** in the high-vol slice HistGradientBoosting has
-  higher PR-AUC/ROC-AUC (0.4967/0.5076 vs live TabPFN-4 0.4755/0.5010), while
-  live TabPFN-4 has clearly better Brier/BSS/ECE. Do not describe TabPFN-4 as
-  best on every high-vol ranking metric.
-- **Recency weighting is neutral on test:** selected half-life 90 sessions
-  (effective sample size 63,179 of 74,579); validation gain was 0.000041
-  Brier and test Brier/PR/BSS deltas were null within paired bootstrap CIs.
-- **Selective prediction failed to show a monotonic edge:** accuracy is flat
-  or worse beyond τ=0.02 and thin high-τ bins (n=10 at τ=0.20) are unreliable.
-- **Single test window & overlapping labels:** test is 44 sessions
-  (2026-10-06 → 2026-12-04); consecutive 15-bar labels overlap 14/15 bars.
-  Cluster bootstrap (1,000 replicates) and the disjoint step=15 check (1,120
-  rows) mitigate but do not remove regime uncertainty.
-- **High-vol proxy, not dealer gamma:** VIX level, 60m realised vol and RTH
-  range are a feature proxy; missing VIX is median-imputed from train.
-- **Live latency is a single full-test API wall-clock** (4,738 ms including
-  download/upload and network for full context), not per-row inference; p50=p99
-  because repeat probes were skipped to protect API quota. Local baseline
-  latencies are not directly comparable.
-- **Cold-context uploads:** the measured live latencies include cold context
-  uploads on every call. In production serving, these transfer costs can be
-  removed by using `fit_mode="fit_with_cache"` (not used in this benchmark).
-- **Live API dependency & quota:** `--live` needs `tabpfn-client>=0.11.2`
-  (Python >= 3.10) and a hosted credential; this run used 207,033 estimated
-  credits across 11 calls. Committed predictions are cached in
-  `results/live_cache.npz`; delete cache files to force a fresh live API run.
-- **Offline surrogate is not live TabPFN-4:** `results/metrics_offline_demo.json`
-  is retained only for mode checking and must not be quoted as live numbers.
-- **No test-set tuning:** hyperparameters fixed; validation used only for
-  recency half-life selection; test evaluated once.
+## Declared baselines-only live arms
 
-## Protocol
+No live fit is declared baselines-only; the full planned live scope is in use.
 
-1. Use only the official `split` column. Never train or tune on `validation` + `test` together.
-2. No look-ahead: features at row `t` use data at or before `t` only. Do not add future bars, labels or derived leakage.
-3. Handle missing values with TabPFN-4's native NaN support or a fit-on-train-only pipeline.
-4. Report ROC-AUC, PR-AUC, log loss, Brier, Brier Skill Score, ECE and reliability; include naive and strong baselines on the same split.
-5. Render charts with `render_kc_chart(...)` from [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) following [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md); commit 2× Retina PNGs plus interactive HTML under `results/`.
+## Live credit ledger
 
-## Setup
+| Fit | Estimated cost | Actual used | Retries | Status |
+| --- | ---: | ---: | ---: | --- |
+| `BTCUSDT/v4/full` | 2,984,826 | 2,984,826 | 0 | ok |
+| `BTCUSDT/v4/10k` | 124,877 | 124,877 | 0 | ok |
+| `BTCUSDT/v4/50k` | 166,559 | 166,559 | 0 | ok |
+| `BTCUSDT/v4/100k` | 227,410 | 227,410 | 0 | ok |
+| `BTCUSDT/v4/250k` | 468,281 | 468,281 | 0 | ok |
+| `BTCUSDT/v4/500k` | 1,064,132 | 0 | 2 | failed |
 
-Run from the repository root (`.venv` on Python 3.12 / uv):
+Ledger totals: spent 3,971,953 credits, reserved 0 credits, cap 16,000,000, daily limit 5,000,000 (2026-12-21 UTC), spent today 3,971,953 credits.
 
-```bash
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python -r requirements.txt
-# requirements include: numpy, pandas, pyarrow, scikit-learn, lightgbm,
-# python-dotenv, tabpfn-client>=0.11.2, tabpfn-rel>=0.0.6, playwright, pillow, pytest
-# Re-recording the demo video uses the shared neural voice helper
-# shared/tts_voice.py (kokoro-onnx, voice af_heart, speed 1.1), ffmpeg/ffprobe
-# and Playwright Chrome/Chromium; the Kokoro model files download once (~350 MB)
-# and are SHA-256 verified. No API calls and no credentials are needed.
+## Preflight, balance and credit guard
 
-# Create .env (ignored by git) with your own hosted TabPFN-4 credentials:
-#   TABPFN_TOKEN=your_token_here
-#   TABPFN_API_KEY=your_token_here
-#   TABPFN_MODEL_PATH=v4_default
+| Guard field | Value |
+| --- | ---: |
+| API credits used | 11,545,429 |
+| API credit limit | 25,000,000 |
+| API credits remaining | 13,454,571 |
+| Committed in this run (ledger) | 3,971,953 |
+| Configured cap (cumulative run spend) | 16,000,000 |
+| Safe cap (min of cap and remaining + committed) | 16,000,000 |
+| Available to spend (min of cap − committed, remaining) | 12,028,047 |
+| Total planned quote (full plan) | 15,710,386 |
+| Remaining plan quote (uncached, not skipped) | 11,738,433 |
+| Daily token limit (resets 00:00 UTC) | 5,000,000 |
+| Full-context quote (max) | 2,984,826 |
+| TabPFN-3.5 offered by list_available_models | yes |
+| Planned live fits | 11 |
 
-.venv/bin/python shared/security_scan.py --all   # OK — 0 findings (.env is skipped)
-```
+| Fit | Model | Train rows | Test rows | Estimators | Estimated cost | Pricing |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| `BTCUSDT/v4/full` | v4_default | 1,073,410 | 230,021 | 4 | 2,984,826 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/10k` | v4_default | 10,000 | 230,021 | 4 | 124,877 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/50k` | v4_default | 50,000 | 230,021 | 4 | 166,559 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/100k` | v4_default | 100,000 | 230,021 | 4 | 227,410 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/250k` | v4_default | 250,000 | 230,021 | 4 | 468,281 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/500k` | v4_default | 500,000 | 230,021 | 4 | 1,064,132 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v4/1M` | v4_default | 1,000,000 | 230,021 | 4 | 2,984,826 | tabpfn_v4_2026_11 |
+| `BTCUSDT/v3.5/1M` | v3.5_default | 1,000,000 | 230,021 | 4 | 1,492,413 | quota_v3 |
+| `ETHUSDT/v4/full` | v4_default | 1,073,410 | 230,021 | 4 | 2,984,826 | tabpfn_v4_2026_11 |
+| `ETHUSDT/v4/100k` | v4_default | 100,000 | 230,021 | 4 | 227,410 | tabpfn_v4_2026_11 |
+| `ETHUSDT/v4/1M` | v4_default | 1,000,000 | 230,021 | 4 | 2,984,826 | tabpfn_v4_2026_11 |
 
-Door-specific metadata lives in [`pyproject.toml`](pyproject.toml); code goes into [`src/`](src/__init__.py).
+The guard aborts loudly before any live fit when the full-context quote exceeds the configured cap or when the total planned quote exceeds the safe cap (the smaller of the configured cap and the remaining API balance). Reservations are taken before each call, reconciled against the actual usage delta after it, and retries are counted.
+
+## Charts (KC Orderflow Terminal, Apache ECharts)
+
+![BTCUSDT context ladder — PR-AUC and BSS vs context size](results/btc_ladder_pr_bss.png)
+
+*Interactive version: [`results/btc_ladder_pr_bss.html`](results/btc_ladder_pr_bss.html) · generated from `results/metrics.json` via `src/plot_results.py`.*
+
+![BTCUSDT full-context reliability diagram (ECE10 decile bins)](results/btc_full_reliability.png)
+
+*Interactive version: [`results/btc_full_reliability.html`](results/btc_full_reliability.html) · generated from `results/metrics.json` via `src/plot_results.py`.*
+
+![BTCUSDT paired UTC-day block bootstrap ΔBSS with 95% CI](results/btc_bootstrap_bss.png)
+
+*Interactive version: [`results/btc_bootstrap_bss.html`](results/btc_bootstrap_bss.html) · generated from `results/metrics.json` via `src/plot_results.py`.*
+
+![ETHUSDT reduced context ladder — PR-AUC and BSS](results/eth_ladder_pr_bss.png)
+
+*Interactive version: [`results/eth_ladder_pr_bss.html`](results/eth_ladder_pr_bss.html) · generated from `results/metrics.json` via `src/plot_results.py`.*
+
+## Optional LSE arm (ES / SPY, RTH label rule)
+
+- **Status:** `skipped_no_key` — LSE_API_KEY (or LSE_KEY) not set; optional arm skipped. No LSE data is committed or published.
+- **Credit:** Data: London Strategic Edge. Never pooled with the Binance arm and never called a public dataset.
+- **Protocol:** `src/lse.py` fetches ES/SPY 1-minute candles with the user's own `LSE_API_KEY` (X-API-Key header, code-only, in memory); same 24 features; RTH rule: keep 09:30–15:59 America/New_York bars, drop the last 15 bars per session, no cross-session labels; no LSE rows, features, labels, predictions or caches are ever committed; only aggregate metrics/charts are written to `results/lse_results.json`.
+- **Run without a key:** `run.sh` passes and marks the arm `skipped_no_key`.
 
 ## Reproduce
 
-From the repository root:
-
 ```bash
-# Live TabPFN-4 run (uses .env credential; reuses results/live_cache.npz if present):
-.venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --live
-.venv/bin/python door-01-go-big-tabpfn4/src/plot_scaling.py          # live charts from results/metrics.json
+cd door-01-go-big-tabpfn4
+./run.sh                      # one-command rerun from caches (0 new API calls)
+./run.sh --refresh            # force re-download + feature rebuild
 
-# Offline-demo check (seeded sklearn surrogate, ~7 s; preserves live metrics.json):
-.venv/bin/python door-01-go-big-tabpfn4/src/benchmark_scaling.py --offline-demo
-# -> writes results/metrics_offline_demo.json when results/metrics.json is live
-
-# Re-record the demo video from committed live metrics + charts (local neural
-# Kokoro voice af_heart, speed 1.1; ffmpeg/ffprobe, Playwright Chrome/Chromium):
-.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py
-# optional: keep deck.html, scene PNGs/WAVs, voice_track.wav and timeline.json outside the repo:
-.venv/bin/python door-01-go-big-tabpfn4/src/record_demo_video.py --work-dir /tmp/door01-video-work
-
-# Tests (24 tests, no real API calls) + security gate:
-.venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q
-.venv/bin/python shared/security_scan.py --all
+# Step by step (from the repository root):
+.venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --prepare    # download + SHA-256 verify + features
+.venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --offline    # HistGB / LogReg / climatology
+.venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --preflight  # free: usage + models + cost quotes
+.venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --live       # guarded, cached live fits
+.venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --assemble   # rebuild metrics.json from caches
+.venv/bin/python door-01-go-big-tabpfn4/src/plot_results.py               # KC ECharts charts
+.venv/bin/python door-01-go-big-tabpfn4/src/make_readme.py                 # README + platform draft
+.venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q                 # tests (no live API calls)
 ```
 
-`src/record_demo_video.py` fails closed if `results/metrics.json` is not the
-committed live TabPFN-4 run, if headline numbers or narration drift from
-`VIDEO_SCRIPT.md`, or if required tools are missing; it also refuses narration
-above the 240-second hard cap. Output is written to a temporary sibling and
-replaces `results/demo_video.mp4` only after a successful encode and ffprobe
-check. Use `--speed`, `--voice`, `--model-dir`, `--out` and `--work-dir` to
-override defaults. Voice synthesis and the recording pipeline live in the shared
-helpers [`../shared/tts_voice.py`](../shared/tts_voice.py) and
-[`../shared/demo_video.py`](../shared/demo_video.py), used by all seven verified
-doors' `record_demo_video.py` scripts; only the deck HTML and scene narration
-stay door-specific.
+Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST_RESET.md).
 
-To force a fresh live API run, delete `results/live_cache.npz` and
-`results/live_cache_meta.json` before `--live` (estimated 207,033 credits).
+5 of 11 live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the 6 pending fits are not attempted. LSE rows never touch disk.
 
-## Charts
+## Video and platform draft
 
-All charts in this door use the **Krupp Capital Orderflow Terminal** ECharts 5.6+ design — no Matplotlib/Seaborn.
+- Video: [`results/demo_video.mp4`](results/demo_video.mp4) · script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md)
+- Platform short description draft: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)
 
-- **Renderer:** [`../shared/kc_echarts_renderer.py`](../shared/kc_echarts_renderer.py) — call `render_kc_chart(option, *, title, subtitle, takeaway, source, rows, metric, out_png, out_html, legend=None)`. It wraps the option in a KC Terminal Card (top header with `KRUPP CAPITAL · ADVENT OF TABPFN-4`, ECharts canvas, mandatory bottom legend + takeaway + provenance) and exports a 2× Retina PNG (1400×820 px) plus an interactive HTML file (tooltip `rgba(6,12,17,0.95)`).
-- **Binding spec:** [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) — tokens, axis/tooltip styling, color semantics (`#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055` baseline loss/tail risk, `#d4af37` thresholds/cumulative), legend and provenance rules.
-- **Reference:** [`../shared/sample_kc_chart.png`](../shared/sample_kc_chart.png) · [`../shared/sample_kc_chart.html`](../shared/sample_kc_chart.html)
+**Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
+175.9 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.4 MB.
+Scene starts: ≈0:00 title, 0:08 dataset, 0:45 method & credit guard, 1:21 BTC ladder chart, 1:46 calibration reliability, 2:03 bootstrap & ETH & LSE, 2:40 takeaway. Generated reproducibly by
+[`src/record_demo_video.py`](src/record_demo_video.py): narration and deck numbers from
+`results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.15) from
+`../shared/tts_voice.py`, shared KC Terminal deck and ffmpeg pipeline from
+`../shared/demo_video.py`, optional `hex transcribe` check when `hex` is on PATH; no API calls.
 
-Charts committed in `results/` (all 1400×820 px, 2× Retina, deterministic given `results/metrics.json`; titles carry the **live TabPFN-4** label):
+## Failure modes and limitations
 
-| File | Content |
-| --- | --- |
-| `results/scaling_auc_vs_rows.png` / `.html` | Dual-axis PR-AUC (left) & BSS (right) vs context size, live TabPFN-4 cyan vs HistGB baseline red, gold dashed 10k subsample markLine; takeaway also states the recency-weighting result |
-| `results/tail_calibration_reliability.png` / `.html` | Reliability diagram in the high-vol stress slice: live full context cyan vs 10k subsample red vs perfect calibration gold |
-
-## Submission layout
-
-```text
-door-01-go-big-tabpfn4/
-├── README.md              # brief, method, live + offline results, decision rule, limitations
-├── pyproject.toml         # door package metadata (includes tabpfn-client live extra)
-├── src/
-│   ├── __init__.py
-│   ├── benchmark_scaling.py   # CLI + orchestration (--live / --offline-demo); re-exports all helpers
-│   ├── live_client.py         # live tabpfn-client auth/runner, prediction cache, model-arm factories
-│   ├── metrics_stats.py       # metrics, calibration, bootstrap, step-15, selective, recency, latency
-│   ├── dataset_prep.py        # dataset loading, embargo, context sampling, regime proxy
-│   ├── plot_scaling.py        # KC Terminal ECharts from results/metrics.json
-│   └── record_demo_video.py   # reproducible demo video recorder (shared Kokoro voice af_heart speed 1.1, Playwright + ffmpeg)
-├── tests/
-│   ├── conftest.py
-│   └── test_scaling.py    # 24 tests: embargo, metrics, recency, bootstrap, live mock/auth, CLI, charts, video script
-├── data/.gitkeep          # local scratch only — raw data is never committed
-├── results/
-│   ├── metrics.json       # LIVE TabPFN-4 run: per-context metrics, recency, bootstrap, step-15, selective
-│   ├── metrics_offline_demo.json  # offline-demo check (seeded surrogate, not live)
-│   ├── live_cache.npz     # cached live test/validation probabilities (no secrets)
-│   ├── live_cache_meta.json       # per-call fit/predict timing + estimated credits (no secrets)
-│   ├── scaling_auc_vs_rows.png / .html
-│   ├── tail_calibration_reliability.png / .html
-│   ├── demo_video.mp4      # recorded demo video: 178.4 s, 1920×1080, H.264/AAC voice-over
-│   └── .gitkeep
-└── VIDEO_SCRIPT.md        # ~3-minute demo script with exact live numbers
-```
-
-Checklist before opening a pull request:
-
-- [x] Reproducible code in `src/` with fixed seeds and documented runtime
-- [x] Metrics only from the official `split`; validation used only for recency half-life; test evaluated once
-- [x] Baselines (HistGradientBoosting + Logistic Regression) and proper scoring rules (Brier, BSS, log loss, ECE) reported
-- [x] Live TabPFN-4 API run completed (`live_tabpfn_used: true`, 11 calls, 207,033 estimated credits)
-- [x] Session-cluster bootstrap (1,000 reps, 44 sessions), disjoint step=15 check, selective prediction, recency-weighting arm
-- [x] Charts rendered with `render_kc_chart(...)`, saved as `results/*.png` + `results/*.html`, embedded in this README
-- [x] `VIDEO_SCRIPT.md` finalized and consistent with live `results/metrics.json`
-- [x] Demo video recorded from `VIDEO_SCRIPT.md` (`results/demo_video.mp4`: 178.4 s, 1920×1080, H.264/AAC voice-over)
-- [x] Demo video reproducible via `src/record_demo_video.py` from committed live metrics and charts (no credentials/API calls)
-- [x] `python3 shared/security_scan.py --all` prints `OK — 0 findings`
-- [x] No raw caches, credentials, tokens or absolute local paths committed (`.env` ignored)
-
-## Video script
-
-[`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — ~3-minute demo script at natural
-narration pace (hook, dataset, embargo, live scaling chart, tail calibration,
-bootstrap/recency honesty, decision rule) with the exact live numbers from
-`results/metrics.json`.
-
-**Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) — 178.4 s
-(under the 240-second hard cap), 1920×1080, H.264 video + AAC stereo
-voice-over, 9.0 MB. Scene starts: ≈0:00 title, 0:10 dataset, 0:32 method,
-1:05 chart 1, 1:58 chart 2, 2:45 decision rule. The six scenes follow the script voice-over and use only
-the committed live metrics and KC Terminal Card charts. Generated by
-[`src/record_demo_video.py`](src/record_demo_video.py) (shared local neural
-Kokoro voice `af_heart` from [`../shared/tts_voice.py`](../shared/tts_voice.py),
-speed 1.1, shared timeline/encoding helpers from `../shared/demo_video.py`;
-`--speed`, `--voice`, `--model-dir` and `--work-dir` override defaults or keep
-the deck, frames, clips, timeline and transcript for inspection). Narration
-passes through pronunciation normalization before synthesis (e.g. `PR-AUC` →
-`P R A U C`, `ROC-AUC` → `R O C A U C`, `HistGB` → `Hist G B`, `TabPFN` →
-`Tab P F N`, `Brier` → `Bryer`, `recency` → `reesency`), and when `hex` is on
-PATH the generator runs an optional `hex transcribe` check on the final video
-(`--no-hex-check` skips it).
-
-**Status note:** Submission ready and verified in **live TabPFN-4** mode
-(24 tests passing, security scan 0 findings for this door, charts 1400×820 px).
-The offline-demo path remains reproducible in ~7 s and writes
-`results/metrics_offline_demo.json` without clobbering live artifacts.
+- **No trading claim.** 15-minute direction on 1-minute crypto bars is close to a coin flip; BSS near zero is an honest result. The benchmark measures context scaling and calibration discipline, not a deployable edge.
+- **Overlapping labels.** Consecutive 15-bar labels overlap 14/15 bars; the paired UTC-day block bootstrap and the disjoint step=15 subset address the dependence, but regime uncertainty remains over a single chronological test window.
+- **Data licence.** Binance Vision data is CC BY-NC-SA 4.0: non-commercial use only, attribution required, derived artefacts share the same licence, no Binance endorsement or logo. Code in this repository is Apache-2.0.
+- **LSE arm is optional and separate.** It needs the user's own key, is never pooled with Binance results, and no LSE rows are published; results are aggregate only.
+- **Live API dependence.** Live TabPFN-4 and TabPFN-3.5 fits use the hosted Prior Labs API under a credit cap; the committed cache makes the reported numbers reproducible without new API calls.

@@ -24,9 +24,9 @@ from shared import demo_video
 
 VIDEO_SPECS = {
     "door-01-go-big-tabpfn4": {
-        "duration": 178.4,
-        "size_mib": 9.0,
-        "scene_starts": ("0:00", "0:10", "0:32", "1:05", "1:58", "2:45"),
+        "duration": 175.9,
+        "size_mib": 8.4,
+        "scene_starts": ("0:00", "0:08", "0:45", "1:21", "1:46", "2:03", "2:40"),
     },
     "door-03-impress-grandmaster": {
         "duration": 137.7,

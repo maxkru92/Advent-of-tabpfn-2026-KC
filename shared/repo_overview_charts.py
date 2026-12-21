@@ -30,7 +30,7 @@ from shared.kc_echarts_renderer import KC_TOKENS, render_kc_chart  # noqa: E402
 DEFAULT_OUT_DIR = SHARED_DIR / "charts"
 DOOR_KEYS = ("door_01", "door_03", "door_08", "door_10", "door_15")
 DOOR_LABELS = (
-    "01 · Go Big",
+    "01 · Go Big (INTERIM)",
     "03 · Grandmaster",
     "08 · Thinking",
     "10 · Agent",
@@ -99,14 +99,32 @@ def load_cross_door_data() -> Dict[str, Any]:
     d15 = _load_json("door-15-tabpfn-rel/results/metrics.json")
     for name, payload in (("01", d01), ("03", d03), ("08", d08), ("10", d10), ("15", d15)):
         if not payload.get("meta", {}).get("live_tabpfn_used"):
-            raise RuntimeError("Door %s metrics are not marked live_tabpfn_used" % name)
+            cache = payload.get("meta", {}).get("live_cache") or {}
+            interim_ok = name == "01" and int(cache.get("keys_found", 0)) > 0
+            if not interim_ok:
+                raise RuntimeError("Door %s metrics are not marked live_tabpfn_used" % name)
 
-    full_d01 = next(r for r in d01["results"] if r["context"].get("is_full_context"))
-    d01_primary = full_d01["metrics"]["tabpfn4_live"]
-    d01_baseline = max(
-        (full_d01["metrics"]["hist_gradient_boosting"], full_d01["metrics"]["logistic_regression"]),
-        key=_bss,
-    )
+    d01_cache = d01.get("meta", {}).get("live_cache") or {}
+    d01_interim = not d01.get("meta", {}).get("live_tabpfn_used")
+    if "results" in d01:
+        full_d01 = next(r for r in d01["results"] if r["context"].get("is_full_context"))
+        d01_primary = full_d01["metrics"]["tabpfn4_live"]
+        d01_baseline = max(
+            (full_d01["metrics"]["hist_gradient_boosting"], full_d01["metrics"]["logistic_regression"]),
+            key=_bss,
+        )
+    else:
+        # Binance Vision rebuild schema (schema_version 2.x): symbols -> rungs -> arms.
+        btc = d01["symbols"]["BTCUSDT"]
+        full_d01 = next(r for r in btc["rungs"] if r["context"]["label"] == "full")
+        d01_primary = dict(full_d01["arms"]["tabpfn4_v4"]["metrics"])
+        d01_primary["n"] = int(btc["split_counts"]["test"])
+        candidates = [
+            full_d01["arms"][arm]["metrics"]
+            for arm in ("hist_gradient_boosting", "logistic_regression")
+            if arm in full_d01["arms"]
+        ]
+        d01_baseline = max(candidates, key=_bss)
 
     d03_primary = d03["champion_test"]
     d03_baseline = max(
@@ -138,7 +156,15 @@ def load_cross_door_data() -> Dict[str, Any]:
     )
 
     return {
-        "door_01": {"primary": d01_primary, "baseline": d01_baseline, "rows": int(d01_primary["n"])},
+        "door_01": {
+            "primary": d01_primary,
+            "baseline": d01_baseline,
+            "rows": int(d01_primary["n"]),
+            "interim": bool(d01_interim),
+            "cached": int(d01_cache.get("keys_found", 0)),
+            "expected": int(d01_cache.get("keys_expected", 0)),
+            "pending": len(d01_cache.get("pending_keys") or []),
+        },
         "door_03": {"primary": d03_primary, "baseline": d03_baseline, "rows": int(d03_primary["n"])},
         "door_08": {"primary": d08_primary, "baseline": {"bss": 0.0}, "rows": int(d08_primary["n_rows"])},
         "door_10": {"primary": d10_primary, "baseline": d10_baseline, "rows": int(d10_primary["n"])},
@@ -239,7 +265,7 @@ def _scoreboard_option(data: Dict[str, Any]) -> Dict[str, Any]:
         y_interval=0.05,
         series=[
             {
-                "name": "Live primary clean arm",
+                "name": "Primary arm (Door 01: interim cache)" if data["door_01"].get("interim") else "Live primary clean arm",
                 "type": "bar",
                 "data": primary_items,
                 "barMaxWidth": 9,
@@ -272,7 +298,7 @@ def _ranking_option(data: Dict[str, Any]) -> Dict[str, Any]:
         y_interval=0.2,
         series=[
             {
-                "name": "ROC-AUC (primary live arm)",
+                "name": "ROC-AUC (primary arm; Door 01 interim)" if data["door_01"].get("interim") else "ROC-AUC (primary live arm)",
                 "type": "bar",
                 "data": roc_items,
                 "barMaxWidth": 9,
@@ -280,7 +306,7 @@ def _ranking_option(data: Dict[str, Any]) -> Dict[str, Any]:
                 "markLine": _threshold_mark_line(0.5, "ROC RANDOM 0.50"),
             },
             {
-                "name": "PR-AUC (primary live arm)",
+                "name": "PR-AUC (primary arm; Door 01 interim)" if data["door_01"].get("interim") else "PR-AUC (primary live arm)",
                 "type": "bar",
                 "data": pr_items,
                 "barMaxWidth": 9,
@@ -357,30 +383,59 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     leak = evidence["d15_leak"]
     guarded = evidence["d10_guarded"]
     unchecked = evidence["d10_unchecked"]
+    d01 = data["door_01"]
+    d01_interim = bool(d01.get("interim"))
+    d01_note = (
+        "Door 01 INTERIM: %d/%d cached live rungs, %d PENDING" % (d01["cached"], d01["expected"], d01["pending"])
+        if d01_interim
+        else "Door 01 live complete"
+    )
+    primary_legend = "Primary arm (Door 01: interim cache)" if d01_interim else "Live primary clean arm"
+    roc_legend = "ROC-AUC (primary arm; Door 01 interim)" if d01_interim else "ROC-AUC (primary live arm)"
+    pr_legend = "PR-AUC (primary arm; Door 01 interim)" if d01_interim else "PR-AUC (primary live arm)"
+    scoreboard_takeaway = (
+        "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f); Door 01 is interim (cached live full context "
+        "%+.3f, %d fits PENDING), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
+        % (bss["door_03"], bss["door_15"], bss["door_01"], d01["pending"], bss["door_08"], bss["door_10"])
+        if d01_interim
+        else (
+            "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f) and Door 01 sits at parity "
+            "(%+.3f), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
+            % (bss["door_03"], bss["door_15"], bss["door_01"], bss["door_08"], bss["door_10"])
+        )
+    )
+    ranking_takeaway = (
+        "Doors 03 and 15 lead at ROC-AUC %.2f; Door 01 (interim cached live full context, %d fits PENDING) is near "
+        "random at %.2f; Doors 08 and 10 sit at %.2f and %.2f. PR-AUC depends on each door's base rate, so this is "
+        "a snapshot, not a league table."
+        % (
+            (roc["door_03"] + roc["door_15"]) / 2.0,
+            d01["pending"],
+            roc["door_01"],
+            roc["door_08"],
+            roc["door_10"],
+        )
+        if d01_interim
+        else (
+            "Doors 03 and 15 lead at ROC-AUC %.2f, Door 01 sits near random at %.2f, while Doors 08 and 10 "
+            "sit at %.2f and %.2f; PR-AUC depends on each door's base rate, so this is a snapshot, not a league table."
+            % ((roc["door_03"] + roc["door_15"]) / 2.0, roc["door_01"], roc["door_08"], roc["door_10"])
+        )
+    )
 
     charts: Tuple[Tuple[str, Dict[str, Any], Dict[str, Any]], ...] = (
         (
             "repo_live_scoreboard_bss",
             _scoreboard_option(data),
             {
-                "title": "Five live doors · Brier Skill Score scoreboard",
-                "subtitle": "Official test splits · live primary arm vs best clean baseline / climatology",
-                "takeaway": (
-                    "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f) and Door 01 sits at parity "
-                    "(%+.3f), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
-                    % (
-                        bss["door_03"],
-                        bss["door_15"],
-                        bss["door_01"],
-                        bss["door_08"],
-                        bss["door_10"],
-                    )
-                ),
-                "source": "door-01/03/08/10/15 results/metrics.json",
+                "title": "Brier Skill Score scoreboard — 4 live doors + Door 01 interim" if d01_interim else "Five live doors · Brier Skill Score scoreboard",
+                "subtitle": "Official test splits · primary arm vs best clean baseline / climatology · " + d01_note,
+                "takeaway": scoreboard_takeaway,
+                "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,
                 "metric": "Brier Skill Score · test · primary arm vs baseline",
                 "legend": [
-                    {"name": "Live primary clean arm", "color": KC_TOKENS["cyan"], "kind": "bar"},
+                    {"name": primary_legend, "color": KC_TOKENS["cyan"], "kind": "bar"},
                     {"name": "Best clean baseline / climatology", "color": KC_TOKENS["muted"], "kind": "bar"},
                     {"name": "CLIMATOLOGY 0.00", "color": KC_TOKENS["gold"], "kind": "dash"},
                 ],
@@ -390,24 +445,15 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
             "repo_ranking_snapshot",
             _ranking_option(data),
             {
-                "title": "Ranking power across the five live doors",
-                "subtitle": "Official test splits · ROC-AUC & PR-AUC · different targets and base rates",
-                "takeaway": (
-                    "Doors 03 and 15 lead at ROC-AUC %.2f, Door 01 sits near random at %.2f, while Doors 08 and 10 "
-                    "sit at %.2f and %.2f; PR-AUC depends on each door's base rate, so this is a snapshot, not a league table."
-                    % (
-                        (roc["door_03"] + roc["door_15"]) / 2.0,
-                        roc["door_01"],
-                        roc["door_08"],
-                        roc["door_10"],
-                    )
-                ),
-                "source": "door-01/03/08/10/15 results/metrics.json",
+                "title": "Ranking power — 4 live doors + Door 01 interim" if d01_interim else "Ranking power across the five live doors",
+                "subtitle": "Official test splits · ROC-AUC & PR-AUC · different targets and base rates · " + d01_note,
+                "takeaway": ranking_takeaway,
+                "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,
                 "metric": "ROC-AUC · PR-AUC · test · primary arm",
                 "legend": [
-                    {"name": "ROC-AUC (primary live arm)", "color": KC_TOKENS["cyan"], "kind": "bar"},
-                    {"name": "PR-AUC (primary live arm)", "color": KC_TOKENS["blue"], "kind": "bar"},
+                    {"name": roc_legend, "color": KC_TOKENS["cyan"], "kind": "bar"},
+                    {"name": pr_legend, "color": KC_TOKENS["blue"], "kind": "bar"},
                     {"name": "ROC RANDOM 0.50", "color": KC_TOKENS["gold"], "kind": "dash"},
                 ],
             },

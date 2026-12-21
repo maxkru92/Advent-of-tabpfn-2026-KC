@@ -4,64 +4,47 @@
 
 | | |
 | --- | --- |
-| **Door** | 01 — Go Big with TabPFN-4 |
-| **Target length** | 180 seconds at natural narration pace (hard cap 240) |
+| **Door** | 01 — Go Big with TabPFN-4 (Binance Vision rebuild) |
+| **Target length** | ~176 seconds at natural narration pace (target ≤180, shared hard cap 240) |
 | **Format** | Screen recording (16:9, 1080p) + voice-over |
-| **Assets** | `results/scaling_auc_vs_rows.png`, `results/tail_calibration_reliability.png`, interactive `.html` versions, `results/metrics.json`, `results/demo_video.mp4`, `README.md` |
+| **Assets** | `results/btc_ladder_pr_bss.png`, `results/btc_full_reliability.png`, `results/btc_bootstrap_bss.png`, `results/eth_ladder_pr_bss.png`, companion `.html` files, `results/metrics.json`, `results/demo_video.mp4`, `README.md` |
 
-> All numbers below are from `results/metrics.json` in **live TabPFN-4 mode**
-> (`live_tabpfn_used: true`, `tabpfn-client` 0.11.2+ with
-> `model_path="v4_default"` on the official test split). The offline-demo
-> surrogate check is stored separately in `results/metrics_offline_demo.json`
-> and is not used in this script.
+> **INTERIM CUT — cached live rungs only.** All numbers below are generated from `results/metrics.json`
+> with `live_tabpfn_used: false` and cache status `partial` (5/11 keys; PENDING: BTC 500k, BTC 1M, BTC 1M v3.5, ETH 100k, ETH 1M, ETH full).
+> Binance Vision data: CC BY-NC-SA 4.0, non-commercial, attribution Binance Vision, no endorsement.
 >
 > **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
-> 178.4 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 9.0 MB.
-> Scene starts: ≈0:00 title, 0:10 dataset, 0:32 method, 1:05 chart 1,
-> 1:58 chart 2, 2:45 decision rule. Generated reproducibly by
-> [`src/record_demo_video.py`](src/record_demo_video.py) (local neural Kokoro
-> voice `af_heart` from `../shared/tts_voice.py`, speed 1.1, pronunciation
-> normalization before synthesis; shared timeline/encoding helpers in
-> `../shared/demo_video.py`; optional `hex transcribe` check when `hex` is on
-> PATH; no API calls). The voice-over follows the script text and live numbers
-> above at a natural narration pace; scene lengths adapt to the spoken
-> narration (about 10, 22, 33, 53, 47 and 14 seconds) and stay inside the
-> 240-second hard cap.
+> 175.9 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.4 MB.
+> Scene starts: ≈0:00 title, 0:08 dataset, 0:45 method & credit guard, 1:21 BTC ladder chart, 1:46 calibration reliability, 2:03 bootstrap & ETH & LSE, 2:40 takeaway. Generated reproducibly by
+> [`src/record_demo_video.py`](src/record_demo_video.py): narration and deck numbers from
+> `results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.15) from
+> `../shared/tts_voice.py`, shared KC Terminal deck and ffmpeg pipeline from
+> `../shared/demo_video.py`, optional `hex transcribe` check when `hex` is on PATH; no API calls.
 
 ## Scene plan
 
 | Time | Visual | Voice-over |
 | --- | --- | --- |
-| 0:00–0:10 | Title card: Door 01 — Go Big with TabPFN-4 · `Krupp Capital · Advent of TabPFN-4 2026` | "Can TabPFN-4 scale to seventy-five thousand noisy intraday rows without leaking the future? And what breaks when we shrink the context to ten thousand rows?" |
-| 0:10–0:32 | Dataset card: `door01_go_big.parquet` — 107,969 ES RTH bars, 20 point-in-time features, chronological split 74,969 / 16,200 / 16,800. Callout: embargo drops the last train session (390 rows) → 74,579 eligible train rows; test evaluated once (16,800 rows; 44 NY sessions) | "Door 01 has 107,969 ES intraday states with twenty point-in-time features. We drop the final train session — 390 rows — before validation, leaving 74,579 eligible train rows and a clean 16,800-row test split across 44 sessions." |
-| 0:32–1:05 | Method card: live TabPFN-4 API (`model_path=v4_default`, 11 calls, 207,033 estimated credits), contexts 2k, 5k, 10k, 25k, 50k, full; recency-weighted arm with half-life chosen on validation; session-cluster bootstrap 1,000 reps; disjoint step=15 check; selective prediction; high-vol stress proxy = top quartile of train-standardized VIX, 60m realized vol and range; 5,608 test rows (33.4%) in the tail slice | "We grow the in-context window from two thousand to all 74,579 eligible rows with live TabPFN-4, cached for reproducibility. On top we test exponential recency weights with half-life picked on validation, a thousand-replicate session-cluster bootstrap, a disjoint every-fifteenth-bar check, and selective prediction. The high-volatility stress slice is the top quartile of a train-only VIX, realized-vol and range composite — 5,608 test rows." |
-| 1:05–1:58 | Chart 1 `results/scaling_auc_vs_rows.png` (cyan live TabPFN-4 PR-AUC and dashed BSS, red HistGB, gold 10k markLine) | "The full-context live TabPFN-4 reaches PR-AUC 0.501, Brier 0.2501, Brier Skill Score plus 0.0000 and ECE 0.024, up from PR-AUC 0.496, Brier 0.2544, BSS minus 0.017 and ECE 0.058 at the classic 10k subsample. ROC-AUC rises from 0.506 to 0.529 and beats HistGradientBoosting at 0.504 and Logistic Regression at 0.505. The paired session bootstrap shows the Brier and BSS gains over 10k have confidence intervals excluding zero, while the PR-AUC delta interval is wide." |
-| 1:58–2:45 | Chart 2 `results/tail_calibration_reliability.png` (cyan full context close to the gold diagonal, red 10k subsample far off) + honesty callouts | "In the high-volatility tail, full context improves ECE from 0.094 to 0.046 and Brier from 0.257 to 0.253, but the ranking gain is modest — PR-AUC 0.471 to 0.475 — and HistGB actually ranks that slice higher at 0.497 PR-AUC with worse calibration. The validation-selected 90-session recency arm gives ECE 0.0425 but its test deltas versus unweighted full are null within confidence intervals. Selective prediction is also not a free lunch: accuracy goes from 52.1 percent to 53.0 percent at 54 percent coverage, then flattens." |
-| 2:45–2:58 | Decision rule card: "Serve unweighted full context (74,579) · reject recency weighting under Brier gate · no selective filter · no trading claim (BSS = 0)" + repo URL `github.com/maxkru92/Advent-of-tabpfn-2026-KC` + `OK — 0 findings` | "Our decision rule: serve the full embargoed context, keep recency weighting out under the Brier gate, skip the confidence filter, and make no trading claim. Code, live metrics, cached predictions and charts are in the public repo." |
+| 0:00–0:08 | Title card: Door 01 — Go Big with TabPFN-4 · Binance Vision rebuild · cached live TabPFN-4 (interim) or live TabPFN-4 | "Door 01: Go Big with TabPFN-4 on Binance Vision one-minute bars. Can it scale without leaking the future?" |
+| 0:08–0:45 | Dataset card: Binance Vision Spot BTCUSDT + ETHUSDT 1m klines, 35 monthly zips per symbol, SHA-256 verified, microsecond timestamps handled, 24 PIT features, chronological 70/15/15 + embargo | "Binance Vision Spot klines for BTCUSDT and ETHUSDT, twenty twenty-four to twenty twenty-six: thirty-five monthly zips per symbol, SHA-256 verified. Each symbol gives 1,533,435 analysed one-minute rows. Twenty-four point-in-time features cover returns, volatility, range, volume and taker flow. The label is one if the close fifteen bars ahead is higher. Chronological split seventy, fifteen, fifteen; fifteen-bar embargo at both boundaries. Binance data is CC BY-NC-SA four point zero, non-commercial, no endorsement." |
+| 0:45–1:21 | Method card: context ladder 10k..full BTC and 100k..full ETH; cached live TabPFN-4 v4_default n_estimators=4; TabPFN-3.5 at 1M if offered; HistGB / LogReg / climatology baselines complete; preflight quotes, balance, cap, daily limit, retries; pending list | "Bitcoin runs from ten thousand to full context; Ethereum from one hundred thousand to full; the most recent rows, no shuffle. Primary arm: cached live TabPFN-4, vee four default, four estimators; HistGradientBoosting, Logistic Regression and climatology are complete baselines. The credit guard quotes, caps at 16,000,000, enforces a 5,000,000 daily limit, reserves, reconciles and aborts loudly. 6 fits stay PENDING: BTC 500k, BTC 1M, BTC 1M v3.5, ETH 100k, ETH 1M, ETH full." |
+| 1:21–1:46 | Chart results/btc_ladder_pr_bss.png (cyan cached live TabPFN-4 PR-AUC and dashed BSS, red HistGB, blue LogReg) + side card: accuracy, fit/predict runtime, credits, hardware | "On the Bitcoin test split of 230,021 rows, cached live TabPFN-4 full context reaches accuracy 0.5206, PR-AUC 0.5226 and BSS +0.0033, against PR-AUC 0.5178 and BSS -0.0177 at ten thousand. Runtime, credits and hardware are on screen." |
+| 1:46–2:03 | Chart results/btc_full_reliability.png (ECE10 decile reliability bins, full-context arms) | "At full context, TabPFN-4 ECE is 0.0096; HistGradientBoosting 0.0091; Logistic Regression 0.0108. Brier and BSS decide, so ranking without calibration does not win." |
+| 2:03–2:40 | Charts results/btc_bootstrap_bss.png and results/eth_ladder_pr_bss.png + LSE optional note | "A thousand-replicate UTC-day bootstrap over 160 days gives a full-minus-ten-thousand BSS delta of +0.0210, interval +0.0171 to +0.0248. Ethereum cached live TabPFN-4 is pending; HistGradientBoosting reaches PR-AUC 0.5266 and BSS +0.0038 on 1,533,435 rows. The optional LSE arm stays separate, never pooled, credited to London Strategic Edge." |
+| 2:40–2:56 | Takeaway card + repository URL + OK — 0 findings + archived ES result note | "Takeaway: scale context with point-in-time discipline, report calibration next to ranking, and treat near-zero skill honestly. Cached rerun makes zero new API calls. Code Apache two; data CC BY-NC-SA four. Not a trading claim." |
 
 ## On-screen rules
 
-- Label every chart and table as **live TabPFN-4** (`live_tabpfn_used: true`,
-  `model_path="v4_default"`); never quote offline-demo surrogate numbers as
-  live results.
+- Label every result screen as **live TabPFN-4** when `live_tabpfn_used: true`; when `live_tabpfn_used: false`, label it **cached live TabPFN-4** and **LIVE CACHE / PENDING**.
 - Show only official `test`-split numbers; label the metric and split on screen.
-- Charts shown must be the committed KC Terminal Card PNG
-  (`results/scaling_auc_vs_rows.png`, `results/tail_calibration_reliability.png`)
-  or the interactive HTML versions (both titles carry the live TabPFN-4 label).
-- Always show one baseline (HistGradientBoosting or Logistic Regression) and
-  one calibration metric (ECE or Brier) next to ranking metrics.
-- Mention the honest caveats: full-context BSS is +0.000016; HistGB has higher
-  high-vol PR-AUC (0.4967 vs 0.4755); recency weighting and selective
-  prediction do not pass on test; test has 44 sessions and wide cluster
-  bootstrap intervals.
-- Never show credentials, raw cache paths, absolute local paths or environment files.
+- Always show a baseline (HistGradientBoosting or Logistic Regression) and a calibration metric (ECE10 or Brier) next to ranking metrics.
+- Disclose: Binance Vision CC BY-NC-SA 4.0 non-commercial with no endorsement; LSE optional arm separate, never pooled, credit Data: London Strategic Edge; old ES result archived; no trading claim.
+- Never show credentials, `.env` contents, raw cache paths, absolute local paths or environment files.
 
 ## Checklist
 
-- [x] Within 240-second hard cap (178.4 s at natural narration pace), 1920×1080, readable chart labels
-- [x] Dataset and embargo facts match `README.md` and `results/metrics.json`
-- [x] All numbers match live `results/metrics.json`
-- [x] Live TabPFN-4 mode stated on screen and in voice-over
-- [x] Baseline, calibration metric and both `results/*.png` charts shown
-- [x] Reproducible generator in repo: `src/record_demo_video.py` checks live metrics, renders the six-scene deck with Playwright, synthesizes voice through the shared helper `../shared/tts_voice.py` (local neural Kokoro TTS, `kokoro-onnx`, voice `af_heart`, speed 1.1, pronunciation normalization), encodes with ffmpeg through `../shared/demo_video.py`, and runs the optional `hex transcribe` check when `hex` is on PATH
-- [x] `python3 shared/security_scan.py --all` → `OK — 0 findings` before publishing
+- [x] Within the 180-second target (175.9 s), 1920×1080, readable chart labels
+- [x] Dataset, licence and embargo facts match `README.md` and `results/metrics.json`
+- [x] All numbers generated from `results/metrics.json` (interim partial cache with PENDING markers)
+- [x] Baseline, calibration metric and KC Terminal charts shown
+- [x] Reproducible generator `src/record_demo_video.py` (Kokoro voice + shared `demo_video` pipeline, no API calls)
