@@ -9,12 +9,12 @@
 | **Deadline** | 2026-12-29 (29 December 2026) |
 | **Dataset** | [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) |
 | **Task** | Binary classification across nine in-context market windows |
-| **Primary metrics** | ROC-AUC, PR-AUC, Brier score, Brier Skill Score, log loss (pooled + per horizon) |
+| **Primary metrics** | ROC-AUC, PR-AUC, Brier score, Brier Skill Score, log loss (pooled + per horizon). **ECE is not reported** for this door (no ECE field in `results/metrics.json`) |
 
 > **Live mode note:** All headline numbers in this README and in `results/metrics.json` are
 > genuine **Live TabPFN-4 API** results (`tabpfn-client 0.11.6`, `model_path="v4_default"`,
 > `meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`) produced with the
-> `--live` runner on the official chronological splits. They are **not** surrogate
+> `--live` runner on the repository-defined chronological 70/15/15 splits (per context; no organiser-provided split). They are **not** surrogate
 > numbers. Measured wall-clock timings and API quota usage are stored separately in
 > `results/timing.json`; `results/metrics.json` contains no wall-clock fields, and the
 > Pareto chart takes its x-values from `results/timing.json`, so both charts are
@@ -41,13 +41,21 @@ the routine ticks? The benchmark bundles nine MDQO point-in-time context windows
 
 ## Dataset
 
+> **Brief gap, stated plainly:** the brief asks for two or three datasets. This entry
+> uses **one** internal dataset sliced into nine correlated contexts (ES/SPX/SPY × three
+> horizons; the three symbols share the same `row_order` time steps per horizon — 216
+> test clusters of three correlated rows), not two or three independent datasets.
+> Provenance is an internal local-cache export (`MANIFEST.json`: `mode="local_cache"`,
+> internal intraday futures & options cache), not a public dataset.
+
 | Property | Value |
 | --- | --- |
 | Rows | 4,344 across 9 contexts (500 / 458 / 490 per symbol) |
 | Features | 26 numeric (PIT feature contract) |
 | Size | 0.106 MB (Parquet, zstd) |
 | Positive rate | 0.510 (train 0.546 · validation 0.569 · test 0.284) |
-| Splits | train 3,042 · validation 654 · test 648 (chronological 70/15/15 within each context) |
+| Splits | train 3,042 · validation 654 · test 648 (repository-defined chronological 70/15/15 within each context) |
+| Provenance | Internal local-cache export (`local_cache`), not public; one dataset, nine correlated slices |
 | Horizons | `0dte` (noisy intraday) · `short_swing` (medium vol; raw `swing_short`) · `swing` (calm trend) |
 | Meta columns | `context`, `symbol`, `horizon`, `row_order` |
 
@@ -147,7 +155,10 @@ Negative Δ Brier = Thinking ON helps (lower Brier). On test, Thinking ON wins i
   validation for any horizon, so the validation-derived gate disables Thinking ON
   everywhere.
 - **Routing:** 0/654 validation rows (0.0%) and 0/648 test rows (0.0%) are routed to ON;
-  the hybrid equals Thinking OFF on every metric.
+  the hybrid equals Thinking OFF on every metric. The gate is therefore degenerate on
+  this snapshot: formally validation-derived, but with zero routing effect — **no
+  routing benefit is demonstrated**. Prevalence drift behind it: train 0.5457 ·
+  validation 0.5688 · test 0.2840.
 - **Honest negative result:** the pre-registered 0.90 gain-capture target is **not met**
   (capture ratio `null`; pooled ON Brier is worse than OFF on validation and test). The
   test-side gains in `0dte`/`short_swing` and loss in `swing` are reported as drift and
@@ -180,7 +191,7 @@ validation and test while lowering validation ROC-AUC.
 
 ### Wall-clock timings and API usage (`results/timing.json` only)
 
-| Variant | Fit (s) | Predict val (s) | Predict test (s) | Total (s) | Wall ms per test tick | Test Brier |
+| Variant | Fit (s) | Predict val (s) | Predict test (s) | Total (s) | Amortised wall ms per test row | Test Brier |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Thinking OFF | 1.58 | 0.48 | 0.44 | 2.50 | 3.85 | 0.3228 |
 | Thinking ON (`micro`, selected) | 68.46 | 4.24 | 4.76 | 77.45 | 119.52 | 0.3796 |
@@ -189,14 +200,17 @@ validation and test while lowering validation ROC-AUC.
 
 - Thinking ON costs **43.3×** the OFF fit time and **31.0×** the total wall-clock compute
   measured here; its gain is negative on validation and pooled test.
-- The Pareto x-axis is the measured wall-clock compute proxy from `timing.json`
-  (`(fit + validation predict + test predict) / 648 × 1000` ms; hybrid adds the routed ON
-  test-predict share, which is zero here). Both OFF/hybrid (3.85 ms) and ON (119.52 ms)
-  sit below the gold 200 ms budget line on this amortised proxy, but the ON fit alone took
-  68.46 s of API time.
+- The Pareto x-axis is an **amortised compute proxy**, not single-tick latency:
+  `(fit + validation predict + test predict) / 648 × 1000` ms from `timing.json`
+  (hybrid adds the routed ON test-predict share, which is zero here). OFF/hybrid
+  3.85 ms and ON 119.52 ms sit below the gold 200 ms line **only on this amortised
+  proxy**; the 200 ms budget is not a measured per-tick latency, and the ON fit alone
+  took 68.46 s of API time. No single-row latency was measured.
 - API usage recorded in `timing.json`: the run finished at 633,476 of 5,000,000 monthly
   credits (`api_usage.after`; the pre-run snapshot was not captured because the client
-  authenticates lazily, so `api_usage.before` is `null`).
+  authenticates lazily, so `api_usage.before` is `null`). **Per-arm API cost was not
+  recorded** — there is no OFF/ON/effort credit split, so the brief's cost-per-arm
+  reporting is met only for runtime, not for credits. ECE is likewise not reported.
 
 ### Offline-demo path (separate, clearly labelled)
 
@@ -204,15 +218,19 @@ validation and test while lowering validation ROC-AUC.
 credentials and writes [`results/metrics_offline_demo.json`](results/metrics_offline_demo.json)
 when live `results/metrics.json` exists (live metrics and charts are left untouched).
 Offline test Brier: OFF 0.3157, ON 0.2854, Hybrid 0.3180 — **offline-demo surrogates,
-not live TabPFN-4 API results**.
+not live TabPFN-4 API results**. Note the **direction inverts offline**: the surrogate
+gate enables `short_swing` and routes 33.8% of test rows to ON because offline ON beats
+OFF, the opposite of the live result (0% routed). Offline numbers must not be read as
+evidence about live Thinking.
 
 ### Charts
 
 ![Door 08 — Thinking OFF vs ON Pareto frontier (live TabPFN-4 API)](results/pareto_thinking_tradeoff.png)
 
 Interactive: [`results/pareto_thinking_tradeoff.html`](results/pareto_thinking_tradeoff.html)
-— live Brier Skill Score vs mean wall-clock ms per test tick (log scale; x-values from
-`results/timing.json`), with the gold 200 ms live budget line. Because the validation-derived
+— live Brier Skill Score vs amortised wall-clock ms per test row (log scale; x-values
+from `results/timing.json`; amortised proxy, not single-tick latency), with the gold
+200 ms budget line on that proxy. Because the validation-derived
 gate enables no horizon, the Hybrid marker overlays Thinking OFF at 3.85 ms / BSS −0.187.
 
 ![Door 08 — Brier improvement by horizon (live TabPFN-4 API)](results/regime_thinking_delta.png)
@@ -285,7 +303,19 @@ Deployment rule in words:
   model path (`v4_default`) at run time; repeated live runs may differ slightly and consume
   API quota. Tests mock the live client and make no real API calls.
 - **Offline demo is a separate surrogate benchmark.** Its numbers (`metrics_offline_demo.json`)
-  are not live TabPFN-4 results and are never mixed with the live tables above.
+  are not live TabPFN-4 results and are never mixed with the live tables above; its gate
+  direction inverts the live result (33.8% routed offline vs 0% live).
+- **One dataset, not two or three.** Nine correlated slices of one internal local-cache
+  dataset (symbols share time steps per horizon); the brief's 2–3-dataset requirement
+  is not met and no cross-dataset generality is claimed.
+- **Thinking ON evidence limit.** `live_tabpfn_used: true` is self-reported in
+  `metrics.json`; no API call logs or server confirmation of the thinking/effort
+  parameters are committed. The adapter passes the flags only if the client signature
+  accepts them (`tabpfn-client 0.11.6` does; micro/mini validation Brier 0.298348 vs
+  0.298516 shows the effort parameter changed results, but that is indirect evidence).
+- **Gate degeneracy, ECE and cost gaps.** The validation gate routes 0/648 rows, so no
+  routing benefit is demonstrated; ECE is not reported; per-arm API credits were not
+  recorded (only the post-run total, 633,476 used, `before: null`).
 
 ## Setup
 
