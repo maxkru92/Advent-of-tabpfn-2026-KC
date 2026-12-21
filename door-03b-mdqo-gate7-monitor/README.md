@@ -4,7 +4,7 @@
 
 | | |
 | --- | --- |
-| **Status** | Ready · Verified — second Track B "In the Wild" submission for Door 03 (live TabPFN-4 run on official splits, offline-demo path preserved) |
+| **Status** | Ready · Verified — second Track B "In the Wild" submission for Door 03 (live TabPFN-4 run on repository-defined splits, offline-demo path preserved) |
 | **Opens** | Open now (scaffold published) |
 | **Deadline** | 2026-12-24 (24 December 2026) |
 | **Dataset** | [`shared/datasets/door15_rel_vol_regime.parquet`](../shared/datasets/door15_rel_vol_regime.parquet) (primary) · [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) (supporting fail-closed PIT/native-NaN contract check) |
@@ -20,7 +20,7 @@ regime state-machine (P1..P6) with dynamic `size_cap` control. The module is
 standalone: it validates its inputs with a fail-closed data gate before every run,
 computes live TabPFN-4 (`v4_default`) probabilities and normalized binary entropy
 `U`, applies Gate 7, runs the priority regime state-machine, and simulates four
-control modes on the official chronological test split (one fit on train, then a
+control modes on the repository-defined chronological test split (one fit on train, then a
 sequential state-machine pass over the test bars; no rolling refits).
 
 **Track B / Autofit interface:** this is the allowed own TabPFN-4 pipeline
@@ -28,11 +28,11 @@ sequential state-machine pass over the test bars; no rolling refits).
 CLI-triggered with `src/run_desk_monitor.py --live` and
 `src/plot_mdqo_gate7.py`; no Claude Code session or manual IDE step is needed.
 The auditable run report is `results/metrics.json` together with
-`results/live_cache.npz` and `results/timing.json`.
+`results/live_cache.npz` and `results/timing.json` (no separate session-report file). **Reuse disclosure:** this second entry reuses the same raw TabPFN-4 probabilities as Door 03 round R1 (identical split/model: ROC-AUC 0.6773, PR-AUC 0.4195, Brier 0.1679, BSS +0.0773) behind the Gate-7 veto; it is not an independent model run. No Prior Labs Autofit, Autofit steering or weakness PR/issue is involved.
 
 **Execution mode honesty:** the committed numbers below are **live TabPFN-4
 results** produced by the hosted `tabpfn-client` API (`tabpfn-client 0.11.6`,
-`model_path="v4_default"`, `random_state=42`) on the official splits
+`model_path="v4_default"`, `random_state=42`) on the repository-defined chronological 70/15/15 splits
 (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`). Authentication
 is loaded from the gitignored repo-root `.env` (`TABPFN_TOKEN` or
 `TABPFN_API_KEY`) via `python-dotenv` and passed with `set_access_token`; no
@@ -42,7 +42,7 @@ training split and one combined validation/test predict call. The
 (`meta.execution_mode = "offline_demo"`, `meta.engine_tabpfn = "tabpfn4_offline_surrogate"`)
 for fast offline checks (< 15 s); it always writes its outputs to
 `results/metrics_offline_demo.json`, `results/timing_offline_demo.json` and
-`results/live_cache_offline_demo.npz`, so it never overwrites the live artifacts.
+`results/live_cache_offline_demo.npz`, so it never overwrites the live artifacts. Offline numbers differ from live (offline full-test ROC-AUC 0.6391, PR-AUC 0.3883, Brier 0.1801, BSS +0.0105 vs live 0.6773 / 0.4195 / 0.1679 / +0.0773). API time/credits for the live run were not recorded; `timing.json` holds only local mode timings (total 2.89 ms).
 `--live` fails closed with exit code 2 when no real backend or credential is
 available; the data gate fails closed with exit code 3 and writes no results.
 
@@ -60,15 +60,16 @@ architectural reference. No broker client (no tastytrade, no LSE client), no
 | Features | 21 numeric PIT features (ES OHLCV + VIX / VIX9D / VIX3M term structure) |
 | Target | `target = 1` if realized volatility of the next 4 hourly log returns > 1.25 × trailing 24-bar RV |
 | Positive rate | 0.254 overall (train 0.254 · validation 0.269 · test 0.239) |
+| Provenance | Internal local-cache export (`local_cache` in `shared/datasets/MANIFEST.json`) — **not a public dataset**; repository-defined chronological 70/15/15 split, not an organiser/official split |
 | Time range | 2024-04-26 → 2026-09-18 (UTC) |
-| Official split | train 2,915 · validation 625 · test 624 (chronological by timestamp) |
+| Split (repository-defined) | train 2,915 · validation 625 · test 624 (chronological by timestamp) |
 | Natural missingness | `vix_chg_24h` ≈ 21.9% NaN; small gaps in `ret_24h`, `rv_72h`, `volume_z_120`, `vix_chg_1h`, `vix_z_120` |
 
 ### Supporting — Door 08 PIT context benchmark (`door08_tabpfn4_thinking.parquet`)
 
 Used as a **fail-closed contract check** (not as prediction features):
 
-1. **Schema and split contract:** 4,344 rows, 26 numeric features, official
+1. **Schema and split contract:** 4,344 rows, 26 numeric features, repository-defined
    chronological split 3,042 / 654 / 648, 9 contexts with contiguous `row_order`
    and chronological split blocks per context.
 2. **Native-NaN contract:** twelve option-surface features are 100 % missing
@@ -115,7 +116,7 @@ Provenance, schemas and checksums for both datasets live in
     (`|volume_z_120| ≥ 2.5`).
   - **P6 REGIME_GAMMA_CORRIDOR (100%)** — default dealer-gamma corridor.
 - **Layer D — Desk monitor simulation.** Compares four control modes on the
-  official 624-row test split. One fit on train, one combined validation/test
+  repository-defined 624-row test split. One fit on train, one combined validation/test
   predict, then a sequential state-machine pass over the test bars (no rolling
   refits). Selected-row metrics use only traded bars
   (`effective_cap > 0`), where
@@ -133,14 +134,14 @@ Provenance, schemas and checksums for both datasets live in
 | --- | --- | --- |
 | 1 | **Unfiltered Raw Signals (No Gate 7)** | 100% exposure; no TabPFN veto, no regime cap |
 | 2 | **Point-Estimate Filter Only (P ≥ 0.58, no U)** | `P_win ≥ 0.58` only; ignores entropy `U` and regime caps |
-| 3 | **GBDT Meta-Labeling Gate (HistGradientBoosting)** | direct median-imputed HistGradientBoosting classifier on the same binary target (benchmark gate; mode label retained); `P ≥ 0.58` |
+| 3 | **GBDT direct-classifier gate (HistGradientBoosting; legacy mode label "Meta-Labeling" in artifacts)** | direct median-imputed HistGradientBoosting classifier on the same binary target (benchmark gate; mode label retained); `P ≥ 0.58` |
 | 4 | **MDQO Gate-7 TabPFN-4 Live (P ≥ 0.58 & U ≤ 0.25 + P1..P6)** | Gate-7 PASS and regime cap; effective cap `= min(regime, Gate-7)` |
 
 The GBDT arm keeps the required mode label but is a direct classifier benchmark
 gate, not a two-stage meta-label model.
 
 **Data gate (fail-closed, before every run):** exact schema and dtypes, binary
-target without NaN, official split labels and counts, monotonic unique UTC
+target without NaN, repository-defined split labels and counts, monotonic unique UTC
 timestamps within the declared as-of bound, chronological split blocks,
 NaN-drift ≤ 0.015 absolute vs `shared/datasets/MANIFEST.json`, Door 08
 `row_order` chronology and native-NaN contract. Any violation exits with code 3
@@ -203,20 +204,20 @@ python3 shared/security_scan.py --all
 ## Results — LIVE hosted TabPFN-4 run
 
 Execution mode: `live` · `live_tabpfn_used: true` · `tabpfn-client 0.11.6` ·
-`model_path="v4_default"` · seed 42 · official chronological split
+`model_path="v4_default"` · seed 42 · repository-defined chronological 70/15/15 split
 2,915 / 625 / 624 · one hosted fit + one combined validation/test predict call.
 BSS and selected-row metrics use the training prevalence climatology
 (0.253842); test prevalence is 0.238782 (149 / 624 positives). Unfiltered,
 Point-Estimate and MDQO Gate-7 share the same raw TabPFN-4 probabilities and
 therefore the same full-test ranking metrics; GBDT uses its own model.
 
-### Full-test model metrics and gate activity (official test split, n = 624)
+### Full-test model metrics and gate activity (repository-defined chronological test split, n = 624)
 
 | Control Mode | Full-test ROC-AUC | Full-test PR-AUC | Full-test Brier | Full-test BSS | Full-test Log-Loss | Full-test ECE | Pass Rate | Trade Rate | Avg Cap | Max DD |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Unfiltered Raw Signals (No Gate 7)** | 0.6773 | 0.4195 | 0.1679 | +0.0773 | 0.5130 | 0.0389 | 100.0% | 100.0% | 100.0% | −2.63% |
 | **Point-Estimate Filter Only (P ≥ 0.58, no U)** | 0.6773 | 0.4195 | 0.1679 | +0.0773 | 0.5130 | 0.0389 | 1.28% | 1.28% | 1.28% | −0.11% |
-| **GBDT Meta-Labeling Gate (HistGradientBoosting)** | 0.6405 | 0.3931 | 0.1798 | +0.0123 | 0.5725 | 0.0901 | 4.49% | 4.49% | 4.49% | −0.88% |
+| **GBDT direct-classifier gate (HistGradientBoosting; legacy mode label "Meta-Labeling" in artifacts)** | 0.6405 | 0.3931 | 0.1798 | +0.0123 | 0.5725 | 0.0901 | 4.49% | 4.49% | 4.49% | −0.88% |
 | **MDQO Gate-7 TabPFN-4 Live (P ≥ 0.58 & U ≤ 0.25 + P1..P6)** | 0.6773 | 0.4195 | 0.1679 | +0.0773 | 0.5130 | 0.0389 | 0.00% | 0.00% | 0.00% | 0.00% |
 
 ### Selected-row metrics (traded bars, effective cap > 0)
@@ -225,7 +226,7 @@ therefore the same full-test ranking metrics; GBDT uses its own model.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Unfiltered Raw Signals (No Gate 7)** | 624 | 149 | 23.9% | 0.1679 | +0.0773 | 0.5130 | 0.0389 |
 | **Point-Estimate Filter Only (P ≥ 0.58, no U)** | 8 | 7 | 87.5% | 0.1351 | +0.7271 | 0.4460 | 0.1949 |
-| **GBDT Meta-Labeling Gate (HistGradientBoosting)** | 28 | 18 | 64.3% | 0.2262 | +0.4061 | 0.6396 | 0.1411 |
+| **GBDT direct-classifier gate (HistGradientBoosting; legacy mode label "Meta-Labeling" in artifacts)** | 28 | 18 | 64.3% | 0.2262 | +0.4061 | 0.6396 | 0.1411 |
 | **MDQO Gate-7 TabPFN-4 Live (P ≥ 0.58 & U ≤ 0.25 + P1..P6)** | 0 | 0 | — | — | — | — | — |
 
 ### Regime state distribution (MDQO Gate-7, test split, n = 624)
@@ -244,7 +245,7 @@ Key findings:
 - **Live TabPFN-4 raw ranking:** full-test ROC-AUC **0.6773**, PR-AUC **0.4195**,
   Brier **0.1679**, BSS **+0.0773**, Log-Loss **0.5130**, ECE **0.0389**. The
   GBDT baseline is weaker on every full-test metric (BSS **+0.0123**).
-- **Strict Gate-7 vetoes all 624 test bars.** 8 bars satisfy `P_win ≥ 0.58`
+- **Strict Gate-7 vetoes all 624 test bars — a mathematically forced null, not evidence about execution quality:** `U ≤ 0.25` requires `P ≥ 0.9583` while observed max `P = 0.8454`, so 0/624 could ever pass on this split. 8 bars satisfy `P_win ≥ 0.58`
   (maximum `P_win = 0.8454`), and 13 bars satisfy `U ≤ 0.25` only on the
   low-probability side (`P_win ≤ 0.0402`). No bar satisfies both conditions:
   `U ≤ 0.25` on the positive side requires `P_win ≥ 0.9583`, which the live model
@@ -312,7 +313,7 @@ Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
 ## Decision rule
 
 1. **Data gate (fail-closed, before every run):** schema, dtypes, binary target,
-   official split labels and counts, monotonic unique UTC timestamps, PIT as-of
+   repository-defined split labels and counts, monotonic unique UTC timestamps, PIT as-of
    bound, chronological split blocks, NaN drift ≤ 0.015 vs `MANIFEST.json`, and
    Door 08 `row_order` / native-NaN contract. Any violation exits with code 3 and
    writes no results.
@@ -349,7 +350,7 @@ Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
   87.5% win-rate); selected ECE is 0.1949 and confidence intervals are wide.
   The GBDT baseline passes 28 bars (64.3% win-rate) with selected ECE 0.1411.
   The GBDT arm is a direct classifier benchmark gate, not a two-stage meta-label
-  model. Neither is statistically decisive, and both ignore epistemic uncertainty.
+  model. Neither is statistically decisive, and neither provides an independent epistemic-uncertainty signal: `U` is a deterministic transform of `P` (normalized binary entropy), adding no information beyond the probability itself.
 - **Proxy regime features.** P4 uses `rv_4h < rv_24h` and P5 uses
   `|volume_z_120| ≥ 2.5`; real dealer-gamma, order-flow imbalance and
   singularity-residual feeds are not present in the shared dataset. P3 and P5
@@ -373,7 +374,7 @@ Outcome: **1400×820 px** 2× Retina PNG + standalone HTML.
 - **Data-gate tolerance.** NaN drift tolerance is 0.015 absolute against the
   fixed `MANIFEST.json`; a legitimate dataset refresh with different missingness
   fails closed until the manifest is refreshed.
-- **Research output.** All numbers are research results on the official shared
+- **Research output.** All numbers are research results on the repository-defined shared-
   dataset split, not investment advice.
 
 ## Submission layout
@@ -415,7 +416,7 @@ door-03b-mdqo-gate7-monitor/
 - [x] Layer A: TabPFN-4 live adapter with `set_access_token`, one fit + combined val/test predict, content-addressed cache
 - [x] Layer B: Gate-7 fail-closed veto (`P ≥ 0.58` AND `U ≤ 0.25`, normalized binary entropy) with `NO_TRADE` on invalid input
 - [x] Layer C: P1..P6 regime state-machine with Schmitt-trigger hysteresis, deterministic priority and 0% / 50% / 100% caps
-- [x] Layer D: Desk Monitor simulation — 4 control modes on official test split (624 rows), selected vs full-test metrics
+- [x] Layer D: Desk Monitor simulation — 4 control modes on repository-defined chronological test split (624 rows), selected vs full-test metrics
 - [x] Layer E: deterministic strict-JSON metrics, separate timing JSON, flat non-pickled NPZ telemetry cache
 - [x] Brier, BSS, ROC-AUC, PR-AUC, Log-Loss, ECE, Pass Rate, Trade Rate, Selective Win-Rate, Max DD reported
 - [x] Live TabPFN-4 run completed (`tabpfn-client 0.11.6`, `model_path="v4_default"`, `live_tabpfn_used: true`)
@@ -450,5 +451,5 @@ the generator runs an optional `hex transcribe` check (`--no-hex-check` skips
 it).
 
 **Status note:** Track B submission is complete and verified in **live TabPFN-4**
-mode on the official splits; the offline-demo path remains available and is
+mode on the repository-defined chronological 70/15/15 splits; the offline-demo path remains available and is
 preserved as separate labeled artifacts.

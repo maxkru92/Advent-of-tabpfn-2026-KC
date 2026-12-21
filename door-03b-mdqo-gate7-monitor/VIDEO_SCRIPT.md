@@ -26,19 +26,19 @@
 
 | Time | Visual | Voice-over |
 | --- | --- | --- |
-| 0:00–0:13 | Title card: Door 03b — MDQO Gate-7 Derivatives Desk Monitor · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03b Track B: a clean risk-control engine — fail-closed data gate, MDQO Gate-7 veto with epistemic entropy, and a six-state regime machine with dynamic position sizing." |
+| 0:00–0:13 | Title card: Door 03b — MDQO Gate-7 Derivatives Desk Monitor · Track B "In the Wild" · `Krupp Capital · Advent of TabPFN-4 2026` | "Door 03b Track B: a clean risk-control engine — fail-closed data gate, MDQO Gate-7 veto with normalized binary entropy of P (deterministic transform, no extra epistemic signal); own pipeline, not Prior Labs Autofit, and a six-state regime machine with dynamic position sizing." |
 | 0:13–0:35 | Dataset card: Door 15 primary (4,164 hourly ES rows, 21 PIT features, split 2,915 / 625 / 624) + Door 08 supporting contract + Layer A–E diagram | "We model next-four-hour volatility expansion on 4,164 hourly ES observations and use Door 08 as a fail-closed PIT contract check. Five deterministic layers: live TabPFN-4 adapter, Gate-7 veto, P1-to-P6 regime state-machine, desk monitor simulation, and strict metrics serialization." |
 | 0:35–1:08 | Terminal: `python3 door-03b-mdqo-gate7-monitor/src/run_desk_monitor.py --live`; show data gate PASSED and the four modes. Call out: "live hosted TabPFN-4 API, one fit plus one combined predict call." | "Every run passes schema, NaN-drift, split-count and PIT timestamp checks before any model call. Layer A gets live `v4_default` probabilities. Layer B computes normalized binary entropy U and passes only if P_win is at least 0.58 AND U is at most 0.25. Layer C runs P1 through P6 with priority P1 over P2 over P3 over P4 over P5 over P6, Schmitt hysteresis, and 0, 50 or 100 percent size caps." |
 | 1:08–1:53 | Chart 1: `gate7_veto_and_uncertainty.png` (green PASS / red VETO stacked bars, cyan full-test BSS line) + metrics table | "Live raw TabPFN-4 scores ROC-AUC 0.677, PR-AUC 0.419, Brier 0.168 and BSS plus 0.077 against train climatology. The GBDT direct-classifier baseline scores BSS plus 0.012. Point-Estimate passes only 8 of 624 bars — 1.3 percent — with 7 of 8 positive, but that sample is tiny. Strict Gate-7 vetoes all 624 bars: the model's maximum probability is 0.845, while U at or below 0.25 requires P above 0.958 on the positive side." |
 | 1:53–2:28 | Chart 2: `regime_state_size_cap.png` (cyan P_win, red dashed entropy U, violet regime cap, gold effective cap, shaded P1..P6 zones) | "Chart 2 shows the regime telemetry: P2 macro alarm covers 584 bars, 93.6 percent, with a 50 percent regime cap; P4 accel-neg covers 30 bars at 0 percent; P6 corridor covers 10 bars at 100 percent. Effective size cap is 0 percent on every bar because Gate-7 veto overrides the regime cap. Latest test bar: P_win 0.433, U 0.987, VETO, P2 macro alarm, effective cap 0 percent — no trade." |
-| 2:28–2:47 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: zero trades is the intended fail-closed result under this strict entropy ceiling, not a claim that the threshold should be relaxed on test data. Regime P4 and P5 are simple proxies, no broker or execution code is included, and the security scan reports zero findings." |
+| 2:28–2:47 | Limitations slide + repo URL + `OK — 0 findings` | "Honest limits: zero trades is mathematically forced here — U at or below 0.25 needs P at least 0.958, max observed P is 0.845, so 0 of 624 could pass; that proves nothing about execution quality and is not a claim the threshold should be relaxed on test data. Regime P4 and P5 are simple proxies, no broker or execution code is included, and the security scan reports zero findings." |
 
 ## Numbers used (from `results/metrics.json`)
 
 - Execution mode: `live`; `live_tabpfn_used: true`; `tabpfn-client 0.11.6`,
   `model_path="v4_default"`, seed 42; one hosted fit on train + one combined
   validation/test predict call.
-- Official test split: 624 rows, 149 positives (23.878%). Train prevalence
+- Repository-defined chronological test split: 624 rows, 149 positives (23.878%). Train prevalence
   climatology: 0.253842.
 - Full-test TabPFN-4 (Unfiltered, Point-Estimate, MDQO): ROC-AUC 0.6773 ·
   PR-AUC 0.4195 · Brier 0.1679 · BSS +0.0773 · Log-Loss 0.5130 · ECE 0.0389.
@@ -48,7 +48,7 @@
 - Point-Estimate: 8 / 624 passed (1.28%) · 7 positives · win-rate 87.5% ·
   selected Brier 0.1351 · selected BSS +0.7271 · selected ECE 0.1949 · Max DD
   -0.11% · avg cap 1.28%.
-- GBDT Meta: 28 / 624 passed (4.49%) · 18 positives · win-rate 64.3% · selected
+- GBDT direct-classifier gate (legacy "Meta" label): 28 / 624 passed (4.49%) · 18 positives · win-rate 64.3% · selected
   Brier 0.2262 · selected BSS +0.4061 · selected ECE 0.1411 · Max DD -0.88% ·
   avg cap 4.49%.
 - MDQO Gate-7: 0 / 624 passed (0.00%) · 624 VETO · 0 trades · selected metrics
@@ -72,7 +72,7 @@
 - Label the committed charts and numbers as **Live TabPFN-4** (hosted
   `tabpfn-client`, `model_path="v4_default"`) — do not call them offline
   surrogate results. The offline-demo check is a separate labelled artifact.
-- Show only official `test`-split numbers for final metrics; mark selected-row
+- Show only repository-defined `test`-split numbers for final metrics; mark selected-row
   metrics clearly as traded bars (`effective_cap > 0`).
 - Show the committed KC Terminal Card PNG/HTML
   (`results/gate7_veto_and_uncertainty.*` and `results/regime_state_size_cap.*`).
