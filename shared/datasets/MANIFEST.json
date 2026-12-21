@@ -147,7 +147,7 @@
         ],
         "transformations": "RTH rows (minute_et 570-959) with complete forward label; log returns per session; rolling volatility, volume z-score, SMA gaps, VIX level/changes, ES-SPX basis; chronological split by session date."
       },
-      "notes": "Real local cache export. Label uses the close 15 bars ahead within the same session; the last 15 bars of each session have no label and are dropped.",
+      "notes": "Real local cache export (internal cache, not a public dataset). Label uses the close 15 bars ahead per session date, computed before the RTH filter; rows in the last 15 RTH minutes therefore carry post-RTH labels and are NOT dropped (2,910 train / 630 validation / 660 test rows). Metrics include those rows.",
       "parquet": {
         "compression": "zstd",
         "bytes": 13792996,

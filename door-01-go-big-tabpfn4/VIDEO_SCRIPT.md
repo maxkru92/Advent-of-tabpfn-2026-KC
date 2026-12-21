@@ -11,7 +11,10 @@
 
 > All numbers below are from `results/metrics.json` in **live TabPFN-4 mode**
 > (`live_tabpfn_used: true`, `tabpfn-client` 0.11.2+ with
-> `model_path="v4_default"` on the official test split). The offline-demo
+> `model_path="v4_default"` on the held-out chronological test split,
+> repo-defined 70/15/15 session split; dataset is an internal cache export,
+> 107,969 rows, max context 74,579 — Track 3 context-scaling study, not a
+> 10M-row run; live API fit + predict totalled 71.131 s over 11 calls). The offline-demo
 > surrogate check is stored separately in `results/metrics_offline_demo.json`
 > and is not used in this script.
 >
@@ -37,14 +40,14 @@
 | 0:32–1:05 | Method card: live TabPFN-4 API (`model_path=v4_default`, 11 calls, 207,033 estimated credits), contexts 2k, 5k, 10k, 25k, 50k, full; recency-weighted arm with half-life chosen on validation; session-cluster bootstrap 1,000 reps; disjoint step=15 check; selective prediction; high-vol stress proxy = top quartile of train-standardized VIX, 60m realized vol and range; 5,608 test rows (33.4%) in the tail slice | "We grow the in-context window from two thousand to all 74,579 eligible rows with live TabPFN-4, cached for reproducibility. On top we test exponential recency weights with half-life picked on validation, a thousand-replicate session-cluster bootstrap, a disjoint every-fifteenth-bar check, and selective prediction. The high-volatility stress slice is the top quartile of a train-only VIX, realized-vol and range composite — 5,608 test rows." |
 | 1:05–1:58 | Chart 1 `results/scaling_auc_vs_rows.png` (cyan live TabPFN-4 PR-AUC and dashed BSS, red HistGB, gold 10k markLine) | "The full-context live TabPFN-4 reaches PR-AUC 0.501, Brier 0.2501, Brier Skill Score plus 0.0000 and ECE 0.024, up from PR-AUC 0.496, Brier 0.2544, BSS minus 0.017 and ECE 0.058 at the classic 10k subsample. ROC-AUC rises from 0.506 to 0.529 and beats HistGradientBoosting at 0.504 and Logistic Regression at 0.505. The paired session bootstrap shows the Brier and BSS gains over 10k have confidence intervals excluding zero, while the PR-AUC delta interval is wide." |
 | 1:58–2:45 | Chart 2 `results/tail_calibration_reliability.png` (cyan full context close to the gold diagonal, red 10k subsample far off) + honesty callouts | "In the high-volatility tail, full context improves ECE from 0.094 to 0.046 and Brier from 0.257 to 0.253, but the ranking gain is modest — PR-AUC 0.471 to 0.475 — and HistGB actually ranks that slice higher at 0.497 PR-AUC with worse calibration. The validation-selected 90-session recency arm gives ECE 0.0425 but its test deltas versus unweighted full are null within confidence intervals. Selective prediction is also not a free lunch: accuracy goes from 52.1 percent to 53.0 percent at 54 percent coverage, then flattens." |
-| 2:45–2:58 | Decision rule card: "Serve unweighted full context (74,579) · reject recency weighting under Brier gate · no selective filter · no trading claim (BSS = 0)" + repo URL `github.com/maxkru92/Advent-of-tabpfn-2026-KC` + `OK — 0 findings` | "Our decision rule: serve the full embargoed context, keep recency weighting out under the Brier gate, skip the confidence filter, and make no trading claim. Code, live metrics, cached predictions and charts are in the public repo." |
+| 2:45–2:58 | Decision rule card: "Serve unweighted full context (74,579) · reject recency weighting under Brier gate · no selective filter · no trading claim (BSS = 0)" + repo URL `github.com/maxkru92/Advent-of-tabpfn-2026-KC` + `OK — 0 findings` | "Our decision rule: serve the full embargoed context, keep recency weighting out under the Brier gate, skip the confidence filter, and make no trading claim. Code, live metrics, cached predictions and charts are in the repo." |
 
 ## On-screen rules
 
 - Label every chart and table as **live TabPFN-4** (`live_tabpfn_used: true`,
   `model_path="v4_default"`); never quote offline-demo surrogate numbers as
   live results.
-- Show only official `test`-split numbers; label the metric and split on screen.
+- Show only held-out `test`-split numbers; label the metric and split on screen.
 - Charts shown must be the committed KC Terminal Card PNG
   (`results/scaling_auc_vs_rows.png`, `results/tail_calibration_reliability.png`)
   or the interactive HTML versions (both titles carry the live TabPFN-4 label).

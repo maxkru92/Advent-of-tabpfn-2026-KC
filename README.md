@@ -112,15 +112,17 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 
 **Question:** Does TabPFN-4 improve as its in-context window grows on a large, noisy financial table — without leaking future information?
 
+**Track 3 — "Get the most out of it" (context-scaling study).** Brief gaps, stated plainly: 107,969-row internal cache export (not a public dataset, below the brief's "few hundred thousand rows"), max context 74,579 rows (0.75% of 10M, never >= 100k), no TabPFN-3.5 baseline.
+
 **Status:** Ready · Verified (Live TabPFN-4) · **Deadline:** 2026-12-22 · [`Door README`](door-01-go-big-tabpfn4/README.md) · [`metrics.json`](door-01-go-big-tabpfn4/results/metrics.json) · [`live_cache_meta.json`](door-01-go-big-tabpfn4/results/live_cache_meta.json) · [`demo_video.mp4`](door-01-go-big-tabpfn4/results/demo_video.mp4) · [`record_demo_video.py`](door-01-go-big-tabpfn4/src/record_demo_video.py)
 
 | Property | Value |
 | --- | --- |
 | Dataset | [`shared/datasets/door01_go_big.parquet`](shared/datasets/door01_go_big.parquet) — 107,969 rows · 20 PIT numeric features · 13.154 MB |
-| Task | Binary classification — ES close 15 bars ahead is higher, within the same RTH session |
+| Task | Binary classification — ES close 15 bars ahead is higher (Track 3 "Get the most out of it"; last-15-RTH-minute rows carry post-RTH labels, 660 test rows) |
 | Splits | Chronological by session: train 74,969 · validation 16,200 · test 16,800 (44 sessions, 2026-10-06 → 2026-12-04) |
 | Positive rate | 0.497 overall · test 0.487 |
-| Live setup | Hosted `tabpfn-client`, `TabPFNClassifier(model_path="v4_default", random_state=20261216)`; 11 API calls, 207,033 estimated credits, 77.3 s end-to-end |
+| Live setup | Hosted `tabpfn-client`, `TabPFNClassifier(model_path="v4_default", random_state=20261216)`; 11 API calls, 207,033 estimated credits, 71.131 s documented API fit + predict time |
 
 ### What we built
 
@@ -131,7 +133,7 @@ The chart also refuses to hide two awkward truths: in **Door 03** the simple R0 
 - **Selective prediction** with thresholds `τ ∈ {0, 0.02, 0.05, 0.08, 0.10, 0.15, 0.20, 0.25, 0.30}`.
 - Baselines: HistGradientBoosting and Logistic Regression on train-fitted preprocessing; TabPFN-4 uses native NaN handling on all 20 raw features.
 
-### Results — official test split (16,800 rows)
+### Results — held-out chronological test split (repo-defined 70/15/15 session split, 16,800 rows)
 
 | Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |

@@ -5,6 +5,7 @@
 | | |
 | --- | --- |
 | **Status** | Ready · Verified — live TabPFN-4 API run complete (`live_tabpfn_used: true`); offline-demo path retained |
+| **Track** | Track 3 — "Get the most out of it" (context-scaling study) |
 | **Opens** | Open now |
 | **Deadline** | 2026-12-22 (22 December 2026) |
 | **Dataset** | [`shared/datasets/door01_go_big.parquet`](../shared/datasets/door01_go_big.parquet) |
@@ -12,6 +13,14 @@
 | **Primary metrics** | ROC-AUC, PR-AUC, Brier, Brier Skill Score, Log-Loss, ECE, inference latency |
 
 ## Objective
+
+**Track 3 — "Get the most out of it":** how accuracy, calibration and runtime
+change as the TabPFN-4 in-context window grows. Honest brief-gap note: the
+dataset is 107,969 rows from an internal cache export (not a public dataset,
+and below the brief's "at least a few hundred thousand rows"), the largest
+context actually run is 74,579 rows (0.75% of the 10M-row context, never
+>= 100k), and there is no TabPFN-3.5 baseline arm. This is a context-scaling
+study within the data available, not a 10M-row demonstration.
 
 Push TabPFN-4 on a large, noisy, realistic financial table: 107,969 rows of
 point-in-time ES intraday market states with 20 features and a strict
@@ -39,8 +48,12 @@ Feature groups (strictly backward-looking at time `t`):
 - **Cross-asset context:** `vix_level`, `vix_chg_15m`, `vix_chg_60m`, `spx_basis_pct`
 - **Clock:** `minute_et`, `dow`
 
-**Target:** `target = 1` if the ES close 15 bars ahead within the same RTH
-session is greater than the current close, else `0`.
+**Target:** `target = 1` if the ES close 15 bars ahead is greater than the
+current close, else `0`. Label caveat: the 15-bar forward close is computed
+per session date before the RTH filter is applied, so rows in the last
+15 RTH minutes carry post-RTH labels (2,910 train / 630 validation / 660 test
+rows, 3.93% of test) instead of being dropped. All reported metrics include
+those rows; no clean-RTH rerun was done before the deadline.
 
 Missing values are preserved as `NaN` (no imputation for TabPFN-4; the logistic
 baseline uses a fit-on-train-only median imputer). Provenance, missingness and
@@ -61,10 +74,14 @@ checksums are documented in [`shared/datasets/MANIFEST.json`](../shared/datasets
   `results/live_cache.npz` / `results/live_cache_meta.json`, so a rerun from the
   committed cache makes **0 new API calls** (delete the two cache files to
   force a fresh live API run). This live run used **11 calls, 207,033 estimated
-  credits** (cap 250,000) and took **77.3 s** including local baselines and
-  post-processing.
+  credits** (cap 250,000). Documented API time is **71.131 s** (sum of
+  fit + predict seconds over the 11 calls in `results/live_cache_meta.json`);
+  local baselines and post-processing are not included in that figure.
+  Note: `--live` requires a credential even when reusing the committed
+  cache (the client is built before the cache is read); a fresh run without
+  cache costs an estimated 207,033 credits.
 - **`--offline-demo` (default CLI mode, seeded, ~7–8 s; committed results use `--live`):** CPU-only benchmark on the
-  real official splits with an explicitly labelled sklearn
+  real repo-defined splits with an explicitly labelled sklearn
   `HistGradientBoostingClassifier` surrogate for the TabPFN-4 arm plus the
   same HistGB and Logistic Regression baselines. If a live `results/metrics.json`
   already exists, the offline check writes `results/metrics_offline_demo.json`
@@ -72,9 +89,12 @@ checksums are documented in [`shared/datasets/MANIFEST.json`](../shared/datasets
 
 **Embargoed context scaling:**
 
-1. The official `split` column is used unchanged: train = 74,969 rows,
-   validation = 16,200 (untouched), test = 16,800 evaluated once. No test-set
-   tuning; model hyperparameters are fixed.
+1. The repo-defined chronological 70/15/15 session `split` column is used
+   unchanged: train = 74,969 rows, validation = 16,200, test = 16,800.
+   Validation was used for exactly one selection: the recency half-life
+   (4 live calls — unweighted plus half-lives 10/30/90 sessions, chosen by
+   validation Brier). Test was evaluated once and never used for selection;
+   model hyperparameters are otherwise fixed.
 2. **Temporal embargo:** the final train session before validation
    (2026-08-06, 390 rows) and any train row within 15 minutes (= the 15-bar
    label horizon) before the first validation timestamp are removed →
@@ -118,13 +138,14 @@ checksums are documented in [`shared/datasets/MANIFEST.json`](../shared/datasets
 
 > **Live TabPFN-4 mode** (`execution_mode: "live"`, `meta.live_tabpfn_used:
 > true`, `tabpfn_arm_id: "tabpfn4_live"`, backend
-> `tabpfn_client:v4_default`). All numbers below come from the official test
+> `tabpfn_client:v4_default`). All numbers below come from the held-out
+> chronological test
 > split (16,800 rows) and are stored in [`results/metrics.json`](results/metrics.json).
 > Offline-demo surrogate numbers are kept separately in
 > [`results/metrics_offline_demo.json`](results/metrics_offline_demo.json) for
 > mode verification and are not mixed with live results.
 
-### Full embargoed context (74,579 eligible train rows) — official test split
+### Full embargoed context (74,579 eligible train rows) — held-out chronological test split (repo-defined 70/15/15 session split)
 
 | Arm | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE | Latency (ms) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -253,6 +274,29 @@ ECE 0.45).
 
 [Interactive HTML: tail_calibration_reliability.html](results/tail_calibration_reliability.html)
 
+### Runtime & hardware (live API, per context)
+
+Single measured call per context (cold context upload, includes network);
+predict is one full-test batch of 16,800 rows, so the ms figure is batch
+wall-clock, not per-row serving latency. Source:
+`results/live_cache_meta.json` / `metrics.json` `live_api.calls`.
+
+| Context | Rows | Fit (s) | Predict (s) | Full-test batch predict (ms) | Est. credits |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2k | 2,000 | 0.982 | 1.801 | 1,801 | 12,000 |
+| 5k | 5,000 | 0.958 | 1.842 | 1,842 | 12,000 |
+| 10k | 10,000 | 2.127 | 2.284 | 2,284 | 12,000 |
+| 25k | 25,000 | 2.535 | 2.581 | 2,581 | 12,000 |
+| 50k | 50,000 | 3.559 | 4.782 | 4,782 | 15,825 |
+| full | 74,579 | 3.966 | 4.738 | 4,738 | 24,020 |
+
+Plus 5 recency calls (4 validation + 1 test): 11 API calls total,
+207,033 estimated credits, 71.131 s documented API fit + predict time.
+Hardware: TabPFN-4 ran on the hosted API (`tabpfn-client`,
+`model_path=v4_default`); provider hardware is not disclosed. Local
+baselines (HistGradientBoosting, Logistic Regression) ran on a local CPU;
+exact CPU/RAM/OS were not recorded in the artifacts.
+
 ## Decision rule
 
 - **Serve the full embargoed context (74,579 rows) with unweighted live
@@ -304,12 +348,16 @@ ECE 0.45).
   `results/live_cache.npz`; delete cache files to force a fresh live API run.
 - **Offline surrogate is not live TabPFN-4:** `results/metrics_offline_demo.json`
   is retained only for mode checking and must not be quoted as live numbers.
+  `--offline-demo` needs no token but yields different numbers (full-context
+  ROC-AUC 0.517087 offline vs 0.529406 live); `--live` needs a credential
+  even with the committed cache, and a fresh cache-free run costs an
+  estimated 207,033 credits.
 - **No test-set tuning:** hyperparameters fixed; validation used only for
   recency half-life selection; test evaluated once.
 
 ## Protocol
 
-1. Use only the official `split` column. Never train or tune on `validation` + `test` together.
+1. Use only the repo-defined `split` column. Never train or tune on `validation` + `test` together.
 2. No look-ahead: features at row `t` use data at or before `t` only. Do not add future bars, labels or derived leakage.
 3. Handle missing values with TabPFN-4's native NaN support or a fit-on-train-only pipeline.
 4. Report ROC-AUC, PR-AUC, log loss, Brier, Brier Skill Score, ECE and reliability; include naive and strong baselines on the same split.
@@ -426,7 +474,7 @@ door-01-go-big-tabpfn4/
 Checklist before opening a pull request:
 
 - [x] Reproducible code in `src/` with fixed seeds and documented runtime
-- [x] Metrics only from the official `split`; validation used only for recency half-life; test evaluated once
+- [x] Metrics only from the repo-defined `split`; validation used only for recency half-life; test evaluated once
 - [x] Baselines (HistGradientBoosting + Logistic Regression) and proper scoring rules (Brier, BSS, log loss, ECE) reported
 - [x] Live TabPFN-4 API run completed (`live_tabpfn_used: true`, 11 calls, 207,033 estimated credits)
 - [x] Session-cluster bootstrap (1,000 reps, 44 sessions), disjoint step=15 check, selective prediction, recency-weighting arm
