@@ -418,3 +418,9 @@ shared KC Terminal deck + Playwright + ffmpeg pipeline from
 
 **Status note:** Submission ready and verified with live hosted TabPFN-4 and
 TabPFN-Rel runs; offline-demo remains available as a deterministic fallback.
+
+## Demo video on YouTube
+
+**Watch:** [Door 15 — TabPFN REL](https://youtu.be/qXpB7HlclkQ) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

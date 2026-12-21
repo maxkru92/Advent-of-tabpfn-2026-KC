@@ -431,3 +431,9 @@ normalization; shared timeline/encoding helpers from `../shared/demo_video.py`;
 optional `hex transcribe` check when `hex` is on PATH, `--no-hex-check` skips
 it; `--speed`, `--voice`, `--model-dir` and `--work-dir` override defaults or
 keep the deck, frames, clips, timeline and transcript for inspection).
+
+## Demo video on YouTube
+
+**Watch:** [Door 08 — TabPFN-4 Thinking](https://youtu.be/mO7JtNkIuOE) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

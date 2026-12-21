@@ -239,3 +239,9 @@ timeline and transcript for inspection. No API calls or credentials are needed.
 - `tests/test_door17.py` covers the fail-closed data gate, episode-disjoint splits, leakage isolation, simulation contracts (MuJoCo Ant-v5 + planar fallback), the long-format single-call torque adapter, fail-closed credentials, instrumented live call counters (including a mutation test that drives every proof field from the counter snapshot), the live single-instance lock and credit preflight, offline-demo artifact isolation, the leaky trap exclusion, committed live metrics/cache/timing consistency, deterministic KC charts, the GIF, the live-run provenance and the documentation.
 - `python3 shared/security_scan.py --all` returns `OK — 0 findings`; no token, credential, absolute path or raw cache is committed.
 - Code and results are licensed under **Apache-2.0**.
+
+## Demo video on YouTube
+
+**Watch:** [Door 17 — Give Tabby Limbs](https://youtu.be/wWVe2jZKE48) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

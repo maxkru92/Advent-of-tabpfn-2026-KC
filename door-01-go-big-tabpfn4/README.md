@@ -464,3 +464,9 @@ PATH the generator runs an optional `hex transcribe` check on the final video
 (24 tests passing, security scan 0 findings for this door, charts 1400×820 px).
 The offline-demo path remains reproducible in ~7 s and writes
 `results/metrics_offline_demo.json` without clobbering live artifacts.
+
+## Demo video on YouTube
+
+**Watch:** [Door 01 — Go Big with TabPFN-4](https://youtu.be/5ZQ0v_eOAts) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

@@ -426,3 +426,9 @@ parsed directly from `VIDEO_SCRIPT.md` and passes through pronunciation
 normalization before synthesis; when `hex` is on PATH the generator runs an
 optional `hex transcribe` check on the final video (`--no-hex-check` skips it).
 Status: 32 tests passing, security scan 0 findings.
+
+## Demo video on YouTube
+
+**Watch:** [Door 10 — Best Predictive Agent](https://youtu.be/RHJsKKNXGSo) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.
