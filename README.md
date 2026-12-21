@@ -4,7 +4,7 @@
 
 **Three strongest live results**
 
-1. **Door 17 — Give Tabby Limbs (flagship):** Live TabPFN-4 few-shot adaptation cuts test action MSE **21.3×** (0.071446 → 0.003354), and the calibrated 0.5 s fall warning scores **Brier 0.0313 / BSS +0.3632 / ROC-AUC 0.8644** on 1,181 held-out rows. The clean closed-loop winner is **Ridge baseline** (62.75 reward, 80.1 survival steps), ahead of TabPFN-4 few-shot (59.26); the leaky `z_future_5` TRAP is excluded. In the live-cache GIF, the unadapted MLP falls at step 34 while TabPFN-4 few-shot + gate survives 100 steps.
+1. **Door 17 — Give Tabby Limbs (flagship):** Live TabPFN-4 few-shot adaptation cuts test action MSE **21.3×** (0.071446 → 0.003354), and the calibrated 0.5 s fall warning scores **Brier 0.0313 / BSS +0.3632 / ROC-AUC 0.8644** on 1,181 held-out rows. The clean closed-loop winner is **Ridge baseline** (62.75 reward, 80.1 survival steps), ahead of TabPFN-4 few-shot (59.26); the leaky `z_future_5` TRAP is excluded. In the live-cache GIF (single selected replay episode `test_gust_3100`, 0 gate triggers, max P_fall 0.054) the unadapted MLP falls at step 34 while TabPFN-4 few-shot + gate survives 100 steps — not the average: 16-episode means are few-shot 75.2 steps / 43.8% falls vs MLP 79.6 / 50.0%.
 2. **Door 03b — MDQO Gate-7 Derivatives Desk Monitor:** The strict Gate-7 veto (`P_win ≥ 0.58` and `U ≤ 0.25`) passes **0/624** test bars, so the fail-closed desk monitor takes **zero trades**; raw TabPFN-4 test scores are **ROC-AUC 0.6773, Brier 0.1679, BSS +0.0773**. Point-Estimate (8/624, 87.5% win rate) and GBDT (28/624, 64.3%) show why the uncertainty veto matters.
 3. **Door 03 — Impress the Grandmaster:** The validation-selected Caruana greedy ensemble reaches **test ROC-AUC 0.6815, PR-AUC 0.4295, Brier 0.1668, BSS +0.0832**; the simple R0 logistic baseline has slightly higher test BSS (**+0.0876**), reported openly.
 
@@ -593,7 +593,7 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 
 **Decision rule:** highest mean episode reward among clean arms (`is_leaky_control == false`); tie-break by lower fall rate %, then lower action MSE. **Winner: Ridge baseline (dry + k=200 ice)** at mean episode reward **62.75**, mean survival **80.1** steps, fall rate **31.2%** and action MSE **0.033051**. The leaky TRAP reaches 77.18 reward / 97.2 steps but is flagged `is_leaky_control: true` and excluded.
 
-**Calibrated 0.5 s fall warning (1,181 test rows, 60 positives):** Brier **0.0313**, BSS **+0.3632** (raw classifier 0.0601 / -0.2220), ROC-AUC **0.8644**, PR-AUC **0.4737**, ECE-10 **0.0149**; climatology Brier 0.0492 at train prevalence 0.0198. The 0.55 threshold fired on 1 of 16 episodes (1 gate trigger total, max calibrated P_fall 0.651); 23 held-out test rows exceed 0.55 and receive the recovery-crouch action in the action-MSE evaluation.
+**Calibrated 0.5 s fall warning (1,181 test rows, 60 positives):** Brier **0.0313**, BSS **+0.3632** (raw classifier 0.0601 / -0.2220), ROC-AUC **0.8644**, PR-AUC **0.4737**, ECE-10 **0.0149**; climatology Brier 0.0492 at train prevalence 0.0198. Calibration was fitted on 988 validation rows / 30 positives; raw warning Brier 0.0601 / BSS -0.2220 / ROC-AUC 0.8737 / ECE-10 0.0710, so calibration produces the positive BSS. The 0.55 threshold fired on 1 of 16 episodes (1 gate trigger total, max calibrated P_fall 0.651) with no closed-loop gain (gated 59.17 vs ungated 59.26 reward); 23 held-out test rows exceed 0.55 and receive the recovery-crouch action in the action-MSE evaluation.
 
 **Charts — surface adaptation and fall-warning calibration + cache latency:**
 
@@ -607,14 +607,14 @@ All arms use the official chronological split: train on 2,915 rows, score once o
 
 ![Door 17 — unadapted slip on ice vs TabPFN-4 few-shot with live P_fall gauge](door-17-give-tabby-limbs/results/tabby_quadruped_control.gif)
 
-*Replay from the committed live cache: episode `test_gust_3100` (icy_gust_perturbation); unadapted MLP 34 steps (falls) vs TabPFN-4 few-shot + gate 100 steps (stays up); 100 frames × 70 ms = 7.0 s, 960×600 px, 6.24 MB.*
+*Replay of cached actions from the committed live cache, single selected episode `test_gust_3100` (icy_gust_perturbation, 0 gate triggers, max P_fall 0.054): unadapted MLP 34 steps (falls) vs TabPFN-4 few-shot + gate 100 steps (stays up). 16-episode means: few-shot 75.2 steps / 43.8% falls, MLP 79.6 / 50.0%, Ridge reward 62.75 wins vs few-shot 59.26. 100 frames × 70 ms = 7.0 s, 960×600 px, 6.24 MB.*
 
 ### What surprised us and what stays open
 
 - **Few-shot adaptation cuts torque error without gradient training.** Test action MSE falls from **0.071446** (zero-shot, 400 dry rows) to **0.003354** (few-shot, 400 dry + 200 ice rows).
 - **The gate threshold is strict.** Warning quality is strong offline (Brier 0.031, BSS +0.363, ECE-10 0.015), but `P_fall >= 0.55` fired once in the closed loop (max calibrated P_fall 0.651); the threshold was not tuned on test.
 - **The leaky future sensor is a measurable illusion.** Adding `z_future_5` lifts Ridge reward by +14.42 and changes fall rate by -25.0 pp, but it is excluded by `eligible_for_decision: false`.
-- **Simulated, small, single-run.** MuJoCo Ant-v5 with 16 icy test episodes (1,181 rows, 60 warning positives) and single-run timings; warm cached step (1365 ms mean) includes network round-trip and 1.15 s request pacing, so it is not 20 Hz real-time serving. Cold few-shot fit: 2.79 s (total all three fits: 19.35 s).
+- **Simulated, small, single-run.** Self-generated MuJoCo Ant-v5 data (scripted scenario-aware PD/gait expert; k=200 icy rows within a 600-sensor-row / 4,800-long-row context), 16 icy test episodes (1,181 rows, 60 warning positives), single-run timings; warm cached step mean 1,365 ms / median 1,156 ms / max 12,103 ms includes network round-trip and 1.15 s pacing — ~27× the 50 ms budget, not 20 Hz real-time serving, sim waits on the batched API call. Actual credits spent not recorded (2,576,000 = preflight estimate); offline surrogate numbers differ (few-shot reward 63.47 offline vs 59.26 live). Cold few-shot fit: 2.79 s (total all three fits: 19.35 s).
 
 **Reproduce:**
 
