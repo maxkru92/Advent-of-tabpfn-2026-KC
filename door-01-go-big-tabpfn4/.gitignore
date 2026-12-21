@@ -1,0 +1,6 @@
+data/*.parquet
+*.parquet
+data/raw_binance/
+data/lse/
+results/lse/
+results/live_cache*.npz

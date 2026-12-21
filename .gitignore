@@ -61,3 +61,10 @@ door-17-give-tabby-limbs/results/.live_run.lock
 .idea/
 .vscode/
 *.swp
+
+# Door01 rebuild data (judges download themselves)
+data/*.parquet
+data/raw_binance/
+results/live_cache*.npz
+data/lse*
+results/lse*

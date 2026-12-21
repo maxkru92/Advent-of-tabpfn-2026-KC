@@ -1,0 +1,305 @@
+{
+  "dataset": "Binance Vision Spot ETHUSDT 1m klines 2024-01..2026-11",
+  "licence": "CC BY-NC-SA 4.0 (Binance public data terms); attribution: Binance Vision",
+  "public": true,
+  "key_required": false,
+  "files": [
+    {
+      "file": "ETHUSDT-1m-2024-01.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-01.zip",
+      "sha256": "2fb2c9b77365183f77e185de3578de2f3be5fefe433d7c0564f033f968d5e23c",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-02.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-02.zip",
+      "sha256": "ede3c9d4d47a5e9fdbc2e37b7086d97d4bcceec54316dd345fe0a1f8e648c443",
+      "checksum_verified": true,
+      "rows": 41760
+    },
+    {
+      "file": "ETHUSDT-1m-2024-03.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-03.zip",
+      "sha256": "b63d885ef49b4e0f2a654ab02c5dcb502fb8abeb7300f3ebff4a33aadd3d4a82",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-04.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-04.zip",
+      "sha256": "9c6ef16ea4e0593ac4547d2f6c64c272d8f39806871473c4877885af47a67b88",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2024-05.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-05.zip",
+      "sha256": "4e09e26b7a2b352d24c25f6fc6cdd531d167d460a48226e4a8080413e0bb5e66",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-06.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-06.zip",
+      "sha256": "27040862f050687c6da296108dfcfb29e0500e0f9c8dd73669146e9e68a128c0",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2024-07.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-07.zip",
+      "sha256": "bda530d17235096c0e619edff1bef56154923b980d7a73406ea66114966ba0d2",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-08.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-08.zip",
+      "sha256": "de64ff8c0e9bd0ff9ca7fc4015948fac94087c7293915a2a7f7bb47780e98e60",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-09.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-09.zip",
+      "sha256": "cb2ef3750b2608a871dcc6db479382e33b7d341f89ea17ed58b9fd44db88a793",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2024-10.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-10.zip",
+      "sha256": "99b11df1d79a2408d639cf512f1cfc6a4df4687de9146bd6271f9489ba15a8ba",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2024-11.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-11.zip",
+      "sha256": "2c3e15ae6458707b07d2d8b51ad6634756153bc65f9bbb44d5ddb7ecdbccd0c6",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2024-12.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2024-12.zip",
+      "sha256": "76e33a1db36f036c1e5866de2ebc54ab825522c801e1f9c487a85be781af4716",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-01.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-01.zip",
+      "sha256": "04ab6131e9f8ad979676b72115a8cfaf7e4f827b06f44cdf80c840d95016766d",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-02.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-02.zip",
+      "sha256": "5ec2fb4e87e29241745ee7e9449fb86f4f44bad96508a80a1af0e308d73c6f5a",
+      "checksum_verified": true,
+      "rows": 40320
+    },
+    {
+      "file": "ETHUSDT-1m-2025-03.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-03.zip",
+      "sha256": "609346fc0dc8f8f1cf283c5cb373d1bb25f26f1716fc67c3883d2176ce9cf40b",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-04.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-04.zip",
+      "sha256": "32505b36565f7c446a3946dc6ea2f511e71d0f72c13cca2b09bb83307f198f8e",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2025-05.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-05.zip",
+      "sha256": "743268912388656e3c53d21e6e4b6c2b155c1b1f67c7bcbdae5e14cc3d9c633c",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-06.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-06.zip",
+      "sha256": "eb7641c42f642697524ce45f64c92bcc33a751b6ade791f91f70e3ec52880a70",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2025-07.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-07.zip",
+      "sha256": "b95c721b528260d865585f0723d287c836f2f22bb681ac45e0c56eaaf0047bd9",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-08.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-08.zip",
+      "sha256": "aaebc0e2baa7d7dcfcf6eb3eeb681b55a2e746dad86e758be0af7fca4391c480",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-09.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-09.zip",
+      "sha256": "2912831352b3e194ac38f7a66a373ea78f138dfd4fe5a3ac25acb80c5ccaa0ec",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2025-10.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-10.zip",
+      "sha256": "a384d1bea37e4f59f7cae491a6f3f2dffe262259a4a0bc9324310a9aef16a843",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2025-11.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-11.zip",
+      "sha256": "30b80de8cbbd68edf2b2bf76154f60e6edb0f8365e08e6d5afc63657e26e0f7c",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2025-12.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2025-12.zip",
+      "sha256": "57b653e4ff3558fae8d2e6da616c40e6cfad4002f131584f82ae7a80bd228293",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-01.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-01.zip",
+      "sha256": "cadd060ab73bd03fee94708b78738144da76d007fc2170d8ad2cec678de7a654",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-02.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-02.zip",
+      "sha256": "1ddb64d08739a40b7f66a37bccf5ca5fec58339c7f01e83311086116f41b445f",
+      "checksum_verified": true,
+      "rows": 40320
+    },
+    {
+      "file": "ETHUSDT-1m-2026-03.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-03.zip",
+      "sha256": "5747c9f1f76be7afbf9513d50ea65ff6e979fa9684c75a775b6974e64c751844",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-04.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-04.zip",
+      "sha256": "8a2f0a2907764827ca3c52416bd9357c5d6213f3816fadbd0515bf504ea75ffd",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2026-05.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-05.zip",
+      "sha256": "bc0e625d18c0fa5378cecd0119aa20721b8830c24c3a55094f4c4c966ff8f710",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-06.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-06.zip",
+      "sha256": "770fdf44aac01dbe136e5b37a10501e57069af4048e76fbb3a3a2de2e9662934",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2026-07.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-07.zip",
+      "sha256": "1ad273218d6c33fd62515198276f00c0656ae002c0d1d9ab10cca0f5d0f7adc2",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-08.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-08.zip",
+      "sha256": "f2f2fe8da85467fb8ec8185e07f16f3af9f4ebcb266633ba494e76ac73c40c0c",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-09.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-09.zip",
+      "sha256": "827b46043bdc877d542edf8ff178dc0411cfa166a56fa73f2f850ad06c951b50",
+      "checksum_verified": true,
+      "rows": 43200
+    },
+    {
+      "file": "ETHUSDT-1m-2026-10.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-10.zip",
+      "sha256": "bcbfb8f896ba57167f297e6529ce5bb73761500e3affcd47b9045bb0d5d6c833",
+      "checksum_verified": true,
+      "rows": 44640
+    },
+    {
+      "file": "ETHUSDT-1m-2026-11.zip",
+      "url": "https://data.binance.vision/data/spot/monthly/klines/ETHUSDT/1m/ETHUSDT-1m-2026-11.zip",
+      "sha256": "3289e7714d09646ee1e7febc5c2c68fe72e16aa1d2cd9a1e17771978ac31d427",
+      "checksum_verified": true,
+      "rows": 43200
+    }
+  ],
+  "raw_rows": 1533600,
+  "feature_rows": 1533345,
+  "gaps_over_60s": 0,
+  "features": [
+    "ret_1m",
+    "ret_5m",
+    "ret_15m",
+    "ret_60m",
+    "ret_240m",
+    "rv_5m",
+    "rv_15m",
+    "rv_60m",
+    "rv_240m",
+    "range_5m",
+    "range_15m",
+    "range_60m",
+    "close_loc",
+    "log_volume",
+    "log_quote_volume",
+    "log_trades",
+    "volume_z_60",
+    "taker_buy_base_ratio",
+    "taker_imbalance_1m",
+    "taker_imbalance_15m",
+    "tod_sin",
+    "tod_cos",
+    "dow_sin",
+    "dow_cos"
+  ],
+  "target": "y=1[close(t+15)>close(t)]",
+  "split": {
+    "policy": "chronological 70/15/15, 15-bar embargo both boundaries",
+    "sizes": {
+      "train": 1073326,
+      "validation": 229987,
+      "test": 230002
+    }
+  },
+  "period": {
+    "start": "2024-01-01 04:00:00+00:00",
+    "end": "2026-11-30 23:44:00+00:00"
+  },
+  "prevalence": {
+    "test": 0.49552177807149506,
+    "train": 0.5045400931310711,
+    "validation": 0.49522799114732574
+  },
+  "prevalence_by_year": {
+    "2024": 0.5044684889901291,
+    "2025": 0.5041609589041096,
+    "2026": 0.4962664919996257
+  }
+}
