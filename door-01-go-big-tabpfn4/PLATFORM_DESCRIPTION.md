@@ -2,7 +2,7 @@
 
 **Krupp Capital · Advent of TabPFN-4 2026**
 
-**Repo folder:** [door-01-go-big-tabpfn4](https://github.com/maxkru92/Advent-of-tabpfn-2026-KC/tree/main/door-01-go-big-tabpfn4) · **Demo video:** [VIDEO LINK PLACEHOLDER — insert hosted demo video URL]
+**Repo folder:** [door-01-go-big-tabpfn4](https://github.com/maxkru92/Advent-of-tabpfn-2026-KC/tree/main/door-01-go-big-tabpfn4) · **Demo video:** [https://youtu.be/obVS72r2ugo](https://youtu.be/obVS72r2ugo)
 
 How far does a tabular foundation model scale on a million noisy 1-minute crypto bars — without leaking the future? Door 01 rebuilds the context-scaling benchmark on public Binance Vision Spot BTCUSDT and ETHUSDT klines (2024-01 → 2026-11, CC BY-NC-SA 4.0). Each symbol has 1,533,465 rows after warm-up/tail removal and before embargo and 1,533,435 post-embargo analysed rows (1,533,600 raw monthly rows, SHA-256 verified, 0 missing minutes; splits train 1,073,410, validation 230,004, test 230,021) with 24 point-in-time features and the label y = 1[close(t+15) > close(t)].
 
