@@ -390,6 +390,7 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     unchecked = evidence["d10_unchecked"]
     d01 = data["door_01"]
     d01_interim = bool(d01.get("interim"))
+    pending_unit = "fit" if int(d01["pending"]) == 1 else "fits"
     d01_note = (
         "Door 01 INTERIM: %d/%d cached live rungs, %d PENDING, %d charged-no-cache"
         % (d01["cached"], d01["expected"], d01["pending"], d01.get("charged_no_cache", 0))
@@ -401,8 +402,8 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     pr_legend = "PR-AUC (primary arm; Door 01 interim)" if d01_interim else "PR-AUC (primary live arm)"
     scoreboard_takeaway = (
         "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f); Door 01 is interim (cached live full context "
-        "%+.3f, %d fits PENDING, %d charged-no-cache), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
-        % (bss["door_03"], bss["door_15"], bss["door_01"], d01["pending"], int(d01.get("charged_no_cache", 0)), bss["door_08"], bss["door_10"])
+        "%+.3f, %d %s PENDING, %d charged-no-cache), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
+        % (bss["door_03"], bss["door_15"], bss["door_01"], d01["pending"], pending_unit, int(d01.get("charged_no_cache", 0)), bss["door_08"], bss["door_10"])
         if d01_interim
         else (
             "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f) and Door 01 sits at parity "
@@ -411,12 +412,13 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
         )
     )
     ranking_takeaway = (
-        "Doors 03 and 15 lead at ROC-AUC %.2f; Door 01 (interim cached live full context, %d fits PENDING) is near "
+        "Doors 03 and 15 lead at ROC-AUC %.2f; Door 01 (interim cached live full context, %d %s PENDING) is near "
         "random at %.2f; Doors 08 and 10 sit at %.2f and %.2f. PR-AUC depends on each door's base rate, so this is "
         "a snapshot, not a league table."
         % (
             (roc["door_03"] + roc["door_15"]) / 2.0,
             d01["pending"],
+            pending_unit,
             roc["door_01"],
             roc["door_08"],
             roc["door_10"],
@@ -434,8 +436,8 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
             "repo_live_scoreboard_bss",
             _scoreboard_option(data),
             {
-                "title": "Brier Skill Score scoreboard — 4 live doors + Door 01 interim" if d01_interim else "Five live doors · Brier Skill Score scoreboard",
-                "subtitle": "Repo-defined chronological test splits · primary arm vs best clean baseline / climatology · " + d01_note,
+                "title": "Brier Skill Score — 4 live doors + Door 01 interim" if d01_interim else "Five live doors · Brier Skill Score scoreboard",
+                "subtitle": "Test splits: Door 01 repo-defined chronological; Doors 03/08/10/15 official/held-out · primary arm vs best clean baseline / climatology · " + d01_note,
                 "takeaway": scoreboard_takeaway,
                 "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,
@@ -452,7 +454,7 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
             _ranking_option(data),
             {
                 "title": "Ranking power — 4 live doors + Door 01 interim" if d01_interim else "Ranking power across the five live doors",
-                "subtitle": "Repo-defined chronological test splits · ROC-AUC & PR-AUC · different targets and base rates · " + d01_note,
+                "subtitle": "Test splits: Door 01 repo-defined chronological; Doors 03/08/10/15 official/held-out · ROC-AUC & PR-AUC · different targets and base rates · " + d01_note,
                 "takeaway": ranking_takeaway,
                 "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,

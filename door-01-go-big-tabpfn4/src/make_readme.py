@@ -484,23 +484,23 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
             )
             for e in charged_entries
         )
-    scope_suffix = " · baselines-only: %s" % skipped_short if skipped_live else ""
+    scope_suffix = " · BASELINES ONLY: %s" % skipped_short if skipped_live else ""
     if charged_entries:
         scope_suffix += " · charged-no-cache: %d" % len(charged_entries)
     if live:
         status_text = "Ready · Live TabPFN-4 verified for declared scope (%d/%d keys)%s" % (keys_found, keys_expected, scope_suffix)
     elif cache_status == "partial":
-        status_text = "INTERIM · live cache partial (%d/%d) · PENDING: %s%s" % (keys_found, keys_expected, pending_short, scope_suffix)
+        status_text = "INTERIM · live cache partial (%d/%d) · PENDING: %s%s · live_tabpfn_used=false" % (keys_found, keys_expected, pending_short, scope_suffix)
     else:
         status_text = "Live run pending preflight approval · baselines complete%s" % scope_suffix
     if cache_status == "partial":
         cache_text = (
-            "%d of %d rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls "
+            "%d of %d rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new TabPFN API calls "
             "because the %d pending fit(s) are not attempted, not because all probabilities are cached"
             % (keys_found, keys_expected, len(pending_keys))
         )
     else:
-        cache_text = "all live predictions cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls"
+        cache_text = "all live predictions cached in `results/live_cache.npz`; a cache-only rerun makes 0 new TabPFN API calls"
     live_setup = (
         "Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; "
         "%s (cache status: %s, %d/%d keys).%s" % (cache_text, cache_status, keys_found, keys_expected, charged_clause)
@@ -658,7 +658,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
     lines.append("")
     lines.append("```bash")
     lines.append("cd door-01-go-big-tabpfn4")
-    lines.append("./run.sh                      # one-command rerun from caches (0 new API calls)")
+    lines.append("./run.sh                      # one-command rerun from committed live caches (0 new TabPFN API calls; fresh clone downloads public Binance data once)")
     lines.append("./run.sh --refresh            # force re-download + feature rebuild")
     lines.append("")
     lines.append("# Step by step (from the repository root):")
@@ -668,7 +668,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
     lines.append(".venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --live       # guarded, cached live fits")
     lines.append(".venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --assemble   # rebuild metrics.json from caches")
     lines.append(".venv/bin/python door-01-go-big-tabpfn4/src/plot_results.py               # KC ECharts charts")
-    lines.append(".venv/bin/python door-01-go-big-tabpfn4/src/make_readme.py                 # README + platform draft")
+    lines.append(".venv/bin/python door-01-go-big-tabpfn4/src/make_readme.py                 # README + platform description")
     lines.append(".venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q                 # tests (no live API calls)")
     lines.append("```")
     lines.append("")
@@ -676,18 +676,18 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
         lines.append("Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST_RESET.md).")
     lines.append("")
     if cache_status == "partial":
-        lines.append("%d of %d live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the %d pending fit(s) are not attempted. LSE rows never touch disk." % (keys_found, keys_expected, len(pending_keys)))
+        lines.append("%d of %d live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new TabPFN API calls because the %d pending fit(s) are not attempted. On a fresh clone, `./run.sh` first downloads the public Binance Vision zips once to rebuild the gitignored feature parquet. LSE rows never touch disk." % (keys_found, keys_expected, len(pending_keys)))
     else:
-        lines.append("Live predictions are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a rerun from the committed cache makes 0 new API calls. LSE rows never touch disk.")
+        lines.append("Live predictions are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a rerun from the committed cache makes 0 new TabPFN API calls. LSE rows never touch disk.")
     lines.append("")
-    lines.append("## Video and platform draft")
+    lines.append("## Video and platform description")
     lines.append("")
     video_exists = (DOOR_DIR / "results" / "demo_video.mp4").is_file()
     if video_exists:
         lines.append("- Video: [`results/demo_video.mp4`](results/demo_video.mp4) · script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md)")
     else:
         lines.append("- Script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md); the video is recorded from the committed live metrics after the live run.")
-    lines.append("- Platform short description draft: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)")
+    lines.append("- Platform short description: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)")
     recorded = _recorded_demo_block(script_path)
     if recorded and video_exists:
         lines.append("")
@@ -738,17 +738,17 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
     if live:
         mode = "live TabPFN-4 (`v4_default`, `n_estimators=4`)"
         baseline_sentence = "HistGradientBoosting, Logistic Regression and climatology baselines are complete on every rung."
-        cache_sentence = "All live rung probabilities are cached in `results/live_cache.npz`, so a cache-only rerun makes 0 new API calls."
+        cache_sentence = "All live rung probabilities are cached in `results/live_cache.npz`, so a cache-only rerun makes 0 new TabPFN API calls."
         third_sentence = " TabPFN-3.5 at 1M is offered by `list_available_models`."
     elif cache_status == "partial":
-        mode = "cached live TabPFN-4 (`v4_default`, `n_estimators=4`) on %d of %d planned live fits; **PENDING live fits (%d):** %s" % (
+        mode = "cached live TabPFN-4 (`v4_default`, `n_estimators=4`) on %d of %d planned live fits (`live_tabpfn_used = false`; cached predictions read from `results/live_cache.npz`); **PENDING live fits (%d):** %s" % (
             keys_found,
             keys_expected,
             pending_count,
             pending_short,
         )
         baseline_sentence = "The HistGradientBoosting, Logistic Regression and climatology baselines are complete on every rung and are not pending."
-        cache_sentence = "Only %d of %d rung probability sets are cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the %d pending fit(s) are not attempted, not because all probabilities are cached." % (
+        cache_sentence = "Only %d of %d rung probability sets are cached in `results/live_cache.npz`; a cache-only rerun makes 0 new TabPFN API calls because the %d pending fit(s) are not attempted, not because all probabilities are cached." % (
             keys_found,
             keys_expected,
             pending_count,
@@ -756,7 +756,7 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
     else:
         mode = "offline baselines while the live run is pending"
         baseline_sentence = "HistGradientBoosting, Logistic Regression and climatology baselines are complete on every rung."
-        cache_sentence = "A cache-only rerun makes 0 new API calls because pending fits are not attempted."
+        cache_sentence = "A cache-only rerun makes 0 new TabPFN API calls because pending fits are not attempted."
     primary_name = "cached live TabPFN-4" if (not live and cache_status == "partial") else "live TabPFN-4"
     eth_v4_full = _find_arm(eth_full, V4_ARM)
     if eth_v4_full:
@@ -773,13 +773,15 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
             _int(eth.get("rows_total")),
         )
     lines = [
-        "# Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild) — short description draft",
+        "# Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild) — short description",
         "",
         "**Krupp Capital · Advent of TabPFN-4 2026**",
         "",
+        "**Repo folder:** [door-01-go-big-tabpfn4](https://github.com/maxkru92/Advent-of-tabpfn-2026-KC/tree/main/door-01-go-big-tabpfn4) · **Demo video:** [VIDEO LINK PLACEHOLDER — insert hosted demo video URL]",
+        "",
         "How far does a tabular foundation model scale on a million noisy 1-minute crypto bars — without leaking the future? Door 01 rebuilds the context-scaling benchmark on public Binance Vision Spot BTCUSDT and ETHUSDT klines (2024-01 → 2026-11, CC BY-NC-SA 4.0). Each symbol has %s rows after warm-up/tail removal and before embargo and %s post-embargo analysed rows (%s raw monthly rows, SHA-256 verified, %s missing minutes; splits train %s, validation %s, test %s) with 24 point-in-time features and the label y = 1[close(t+15) > close(t)]." % (_int(btc_pre_embargo), _int(btc.get("rows_total")), _int(data_btc.get("rows_deduped")), _int(data_btc.get("missing_minutes")), _int((btc.get("split_counts") or {}).get("train")), _int((btc.get("split_counts") or {}).get("validation")), _int((btc.get("split_counts") or {}).get("test"))),
         "",
-        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries.%s A local TabPFN-3.5 1M attempt was proven infeasible: MPS hit its ~19.7 GiB cap while building even one estimator's cache, and CPU `fit_with_cache` did not finish after ~29 minutes (RSS ~18.9 GB, heavy swap); no local probabilities exist. The BTCUSDT v3.5 250k API salvage was charged 234,141 credits without a cache (HTTP 429 on retry) and is excluded from all metrics; BTCUSDT v3.5 1M stays PENDING." % (mode, baseline_sentence, third_sentence, (" Declared baselines-only live arms: %s." % skipped_short) if skipped_short else "", (" Charged but not cached: " + "; ".join("%s used %s credits, status %s, error %s" % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("status", ""), e.get("error", "unknown")) for e in _charged_no_cache_entries(payload)) + "; daily spend %s of %s credits on %s UTC." % (_int((payload.get("live_ledger") or {}).get("spent_today")), _int((payload.get("live_ledger") or {}).get("daily_limit")), (payload.get("live_ledger") or {}).get("daily_date", "n/a"))) if _charged_no_cache_entries(payload) else ""),
+        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries.%s A local TabPFN-3.5 1M attempt was proven infeasible: MPS hit its ~19.7 GiB cap while building even one estimator's cache, and CPU `fit_with_cache` did not finish after ~29 minutes (RSS ~18.9 GB, heavy swap); no local probabilities exist. BTCUSDT v3.5 1M stays PENDING." % (mode, baseline_sentence, third_sentence, (" Declared **BASELINES ONLY:** %s." % skipped_short) if skipped_short else "", (" Charged but not cached: " + "; ".join("%s%s used %s credits, status %s, error %s" % (str(e.get("key", "")).replace("|", "/"), " (outside declared 8-key scope)" if str(e.get("key", "")) == "BTCUSDT|v3.5|250k" else "", _int(e.get("actual_used")), e.get("status", ""), e.get("error", "unknown")) for e in _charged_no_cache_entries(payload)) + "; daily spend %s of %s credits on %s UTC." % (_int((payload.get("live_ledger") or {}).get("spent_today")), _int((payload.get("live_ledger") or {}).get("daily_limit")), (payload.get("live_ledger") or {}).get("daily_date", "n/a"))) if _charged_no_cache_entries(payload) else ""),
         "",
         "On the repo-defined chronological BTCUSDT test split (%s rows), %s full context reaches PR-AUC %s and BSS %s, versus PR-AUC %s and BSS %s at 10k rows; HistGradientBoosting full context reaches PR-AUC %s and BSS %s. The paired 1,000-replicate UTC-day block bootstrap gives a full-minus-10k BSS delta of %s (95%% CI %s to %s). %s A disjoint step=15 subset checks non-overlapping labels. %s" % (_int((btc.get("split_counts") or {}).get("test")), primary_name, _num(btc_full_m.get("pr_auc")), _num(btc_full_m.get("bss"), signed=True), _num(btc_first_m.get("pr_auc")), _num(btc_first_m.get("bss"), signed=True), _num(btc_hgb.get("pr_auc")), _num(btc_hgb.get("bss"), signed=True), _num(bss_ci.get("delta"), signed=True), _num(bss_ci.get("ci_low"), signed=True), _num(bss_ci.get("ci_high"), signed=True), eth_sentence, cache_sentence),
         "",

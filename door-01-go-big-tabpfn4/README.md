@@ -1,6 +1,6 @@
 # Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild)
 
-> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (7/8) · PENDING: BTC 1M (v3.5) · baselines-only: BTC 500k, BTC 1M, ETH 1M · charged-no-cache: 2** · Deadline: **2026-12-22 23:59 CET**
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (7/8) · PENDING: BTC 1M (v3.5) · BASELINES ONLY: BTC 500k, BTC 1M, ETH 1M · charged-no-cache: 2 · live_tabpfn_used=false** · Deadline: **2026-12-22 23:59 CET**
 
 | Property | Value |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Task | Binary classification: `y = 1[close(t+15) > close(t)]` on the symbol's continuous 1-minute grid |
 | Features | 24 point-in-time features (ret/rv/range windows, close_loc, log volume/quote/trades, volume_z_60, taker ratios/imbalance, tod/dow sin/cos); no retail indicators (no RSI/SMA) |
 | Splits | Chronological 70/15/15 per symbol: train 1,073,410 · validation 230,004 · test 230,021; 15-bar embargo at both boundaries; 120-bar warm-up purge; 15-bar tail purge |
-| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 7 of 8 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted, not because all probabilities are cached (cache status: partial, 7/8 keys). Charged but not cached: BTCUSDT/v3.5/1M (1,492,413 credits, ProcessKilledBeforeCacheWrite); BTCUSDT/v3.5/250k (234,141 credits, DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry) |
+| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 7 of 8 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new TabPFN API calls because the 1 pending fit(s) are not attempted, not because all probabilities are cached (cache status: partial, 7/8 keys). Charged but not cached: BTCUSDT/v3.5/1M (1,492,413 credits, ProcessKilledBeforeCacheWrite); BTCUSDT/v3.5/250k (234,141 credits, DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry) |
 | BTCUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | ETHUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | Hardware | Apple M3 Max · 14 cores · 36.0 GB RAM · Python 3.12.12 |
@@ -260,7 +260,7 @@ The guard aborts loudly before any live fit when the full-context quote exceeds 
 
 ```bash
 cd door-01-go-big-tabpfn4
-./run.sh                      # one-command rerun from caches (0 new API calls)
+./run.sh                      # one-command rerun from committed live caches (0 new TabPFN API calls; fresh clone downloads public Binance data once)
 ./run.sh --refresh            # force re-download + feature rebuild
 
 # Step by step (from the repository root):
@@ -270,18 +270,18 @@ cd door-01-go-big-tabpfn4
 .venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --live       # guarded, cached live fits
 .venv/bin/python door-01-go-big-tabpfn4/src/build_metrics.py --assemble   # rebuild metrics.json from caches
 .venv/bin/python door-01-go-big-tabpfn4/src/plot_results.py               # KC ECharts charts
-.venv/bin/python door-01-go-big-tabpfn4/src/make_readme.py                 # README + platform draft
+.venv/bin/python door-01-go-big-tabpfn4/src/make_readme.py                 # README + platform description
 .venv/bin/python -m pytest door-01-go-big-tabpfn4/tests -q                 # tests (no live API calls)
 ```
 
 Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST_RESET.md).
 
-7 of 8 live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted. LSE rows never touch disk.
+7 of 8 live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new TabPFN API calls because the 1 pending fit(s) are not attempted. On a fresh clone, `./run.sh` first downloads the public Binance Vision zips once to rebuild the gitignored feature parquet. LSE rows never touch disk.
 
-## Video and platform draft
+## Video and platform description
 
 - Video: [`results/demo_video.mp4`](results/demo_video.mp4) · script: [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md)
-- Platform short description draft: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)
+- Platform short description: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)
 
 **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
 174.2 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.5 MB.
