@@ -298,3 +298,9 @@ Scene starts: ≈0:00 title, 0:07 dataset, 0:43 method & credit guard, 1:24 BTC 
 - **Data licence.** Binance Vision data is CC BY-NC-SA 4.0: non-commercial use only, attribution required, derived artefacts share the same licence, no Binance endorsement or logo. Code in this repository is Apache-2.0.
 - **LSE arm is optional and separate.** It needs the user's own key, is never pooled with Binance results, and no LSE rows are published; results are aggregate only.
 - **Live API dependence.** Live TabPFN-4 and TabPFN-3.5 fits use the hosted Prior Labs API under a credit cap; the committed cache makes the reported numbers reproducible without new API calls.
+
+## Demo video on YouTube
+
+**Watch:** [Door 01 — Go Big with TabPFN-4: 1.5M Binance 1m Bars](https://youtu.be/obVS72r2ugo) · [Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video (174.17 s) is recorded from `VIDEO_SCRIPT.md` and the committed cached-live results in `results/`; the same recording is committed as `results/demo_video.mp4`.
