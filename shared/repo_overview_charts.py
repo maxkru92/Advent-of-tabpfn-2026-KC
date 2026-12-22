@@ -164,6 +164,11 @@ def load_cross_door_data() -> Dict[str, Any]:
             "cached": int(d01_cache.get("keys_found", 0)),
             "expected": int(d01_cache.get("keys_expected", 0)),
             "pending": len(d01_cache.get("pending_keys") or []),
+            "charged_no_cache": sum(
+                1
+                for e in ((d01.get("live_ledger") or {}).get("entries") or [])
+                if str(e.get("status") or "") not in ("ok", "failed") and int(e.get("actual_used") or 0) > 0
+            ),
         },
         "door_03": {"primary": d03_primary, "baseline": d03_baseline, "rows": int(d03_primary["n"])},
         "door_08": {"primary": d08_primary, "baseline": {"bss": 0.0}, "rows": int(d08_primary["n_rows"])},
@@ -386,7 +391,8 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     d01 = data["door_01"]
     d01_interim = bool(d01.get("interim"))
     d01_note = (
-        "Door 01 INTERIM: %d/%d cached live rungs, %d PENDING" % (d01["cached"], d01["expected"], d01["pending"])
+        "Door 01 INTERIM: %d/%d cached live rungs, %d PENDING, %d charged-no-cache"
+        % (d01["cached"], d01["expected"], d01["pending"], d01.get("charged_no_cache", 0))
         if d01_interim
         else "Door 01 live complete"
     )
@@ -395,8 +401,8 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
     pr_legend = "PR-AUC (primary arm; Door 01 interim)" if d01_interim else "PR-AUC (primary live arm)"
     scoreboard_takeaway = (
         "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f); Door 01 is interim (cached live full context "
-        "%+.3f, %d fits PENDING), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
-        % (bss["door_03"], bss["door_15"], bss["door_01"], d01["pending"], bss["door_08"], bss["door_10"])
+        "%+.3f, %d fits PENDING, %d charged-no-cache), while Door 08 (%+.3f) and Door 10 (%+.3f) fall below their climatology baselines."
+        % (bss["door_03"], bss["door_15"], bss["door_01"], d01["pending"], int(d01.get("charged_no_cache", 0)), bss["door_08"], bss["door_10"])
         if d01_interim
         else (
             "Door 03 and Door 15 show positive skill (BSS %+.3f / %+.3f) and Door 01 sits at parity "
@@ -429,7 +435,7 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
             _scoreboard_option(data),
             {
                 "title": "Brier Skill Score scoreboard — 4 live doors + Door 01 interim" if d01_interim else "Five live doors · Brier Skill Score scoreboard",
-                "subtitle": "Official test splits · primary arm vs best clean baseline / climatology · " + d01_note,
+                "subtitle": "Repo-defined chronological test splits · primary arm vs best clean baseline / climatology · " + d01_note,
                 "takeaway": scoreboard_takeaway,
                 "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,
@@ -446,7 +452,7 @@ def render_all(out_dir: Optional[Path] = None) -> List[Dict[str, Any]]:
             _ranking_option(data),
             {
                 "title": "Ranking power — 4 live doors + Door 01 interim" if d01_interim else "Ranking power across the five live doors",
-                "subtitle": "Official test splits · ROC-AUC & PR-AUC · different targets and base rates · " + d01_note,
+                "subtitle": "Repo-defined chronological test splits · ROC-AUC & PR-AUC · different targets and base rates · " + d01_note,
                 "takeaway": ranking_takeaway,
                 "source": "door-01/03/08/10/15 results/metrics.json · " + d01_note,
                 "rows": total_rows,

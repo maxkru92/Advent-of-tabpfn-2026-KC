@@ -91,7 +91,7 @@
         "ETHUSDT__v4_default__n4__1M"
       ],
       "scope_mode": "path_b_prime",
-      "scope_reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.",
+      "scope_reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826), ETHUSDT v4 100k (227,410) and BTCUSDT v3.5 1M (1,492,413) were quoted; ETH full and 100k are cached; BTCUSDT v3.5 1M was charged 1,492,413 credits but the host process was killed before the cache write (status charged_no_cache, ProcessKilledBeforeCacheWrite), so no live probabilities exist and the global 1M local-weights route was tested and proven infeasible (MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache with one estimator did not finish after ~29 min). A separate guarded API v3.5 250k salvage attempt (quote 234,141 credits, within the remaining 295,351 daily credits; not part of the declared 8-key scope) was also charged 234,141 credits but the detached process exited before writing a cache and a direct retry hit HTTP 429 daily limit (trace ID dff687810455460eb12e6314aee0f26a; status charged_no_cache, error DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry); it has no cache and is excluded from every metric. Daily tokens used 4,938,790 of 5,000,000 on 2026-12-22 UTC (remaining 61,210; resets 2026-12-23 00:00 UTC, after the deadline), monthly used 16,484,219 of 25,000,000. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.",
       "credits_actual_used": 7184189,
       "retries": 0,
       "rerun_api_calls": 0
@@ -2605,7 +2605,7 @@
       "n_test": 230021,
       "estimated_cost": 1064132,
       "status": "BASELINES_ONLY",
-      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826), ETHUSDT v4 100k (227,410) and BTCUSDT v3.5 1M (1,492,413) were quoted; ETH full and 100k are cached; BTCUSDT v3.5 1M was charged 1,492,413 credits but the host process was killed before the cache write (status charged_no_cache, ProcessKilledBeforeCacheWrite), so no live probabilities exist and the global 1M local-weights route was tested and proven infeasible (MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache with one estimator did not finish after ~29 min). A separate guarded API v3.5 250k salvage attempt (quote 234,141 credits, within the remaining 295,351 daily credits; not part of the declared 8-key scope) was also charged 234,141 credits but the detached process exited before writing a cache and a direct retry hit HTTP 429 daily limit (trace ID dff687810455460eb12e6314aee0f26a; status charged_no_cache, error DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry); it has no cache and is excluded from every metric. Daily tokens used 4,938,790 of 5,000,000 on 2026-12-22 UTC (remaining 61,210; resets 2026-12-23 00:00 UTC, after the deadline), monthly used 16,484,219 of 25,000,000. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
     },
     {
       "key": "BTCUSDT__v4_default__n4__1M",
@@ -2618,7 +2618,7 @@
       "n_test": 230021,
       "estimated_cost": 2984826,
       "status": "BASELINES_ONLY",
-      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826), ETHUSDT v4 100k (227,410) and BTCUSDT v3.5 1M (1,492,413) were quoted; ETH full and 100k are cached; BTCUSDT v3.5 1M was charged 1,492,413 credits but the host process was killed before the cache write (status charged_no_cache, ProcessKilledBeforeCacheWrite), so no live probabilities exist and the global 1M local-weights route was tested and proven infeasible (MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache with one estimator did not finish after ~29 min). A separate guarded API v3.5 250k salvage attempt (quote 234,141 credits, within the remaining 295,351 daily credits; not part of the declared 8-key scope) was also charged 234,141 credits but the detached process exited before writing a cache and a direct retry hit HTTP 429 daily limit (trace ID dff687810455460eb12e6314aee0f26a; status charged_no_cache, error DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry); it has no cache and is excluded from every metric. Daily tokens used 4,938,790 of 5,000,000 on 2026-12-22 UTC (remaining 61,210; resets 2026-12-23 00:00 UTC, after the deadline), monthly used 16,484,219 of 25,000,000. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
     },
     {
       "key": "ETHUSDT__v4_default__n4__1M",
@@ -2631,7 +2631,7 @@
       "n_test": 230021,
       "estimated_cost": 2984826,
       "status": "BASELINES_ONLY",
-      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826), ETHUSDT v4 100k (227,410) and BTCUSDT v3.5 1M (1,492,413) were quoted; ETH full and 100k are cached; BTCUSDT v3.5 1M was charged 1,492,413 credits but the host process was killed before the cache write (status charged_no_cache, ProcessKilledBeforeCacheWrite), so no live probabilities exist and the global 1M local-weights route was tested and proven infeasible (MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache with one estimator did not finish after ~29 min). A separate guarded API v3.5 250k salvage attempt (quote 234,141 credits, within the remaining 295,351 daily credits; not part of the declared 8-key scope) was also charged 234,141 credits but the detached process exited before writing a cache and a direct retry hit HTTP 429 daily limit (trace ID dff687810455460eb12e6314aee0f26a; status charged_no_cache, error DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry); it has no cache and is excluded from every metric. Daily tokens used 4,938,790 of 5,000,000 on 2026-12-22 UTC (remaining 61,210; resets 2026-12-23 00:00 UTC, after the deadline), monthly used 16,484,219 of 25,000,000. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
     }
   ],
   "live_ledger": {
@@ -2639,8 +2639,8 @@
     "safe_cap": 16000000,
     "daily_limit": 5000000,
     "daily_date": "2026-12-22",
-    "spent_today": 4704649,
-    "spent": 8676602,
+    "spent_today": 4938790,
+    "spent": 8910743,
     "reserved": 0,
     "entries": [
       {
@@ -2715,6 +2715,15 @@
         "status": "charged_no_cache",
         "over_quote": false,
         "error": "ProcessKilledBeforeCacheWrite"
+      },
+      {
+        "key": "BTCUSDT|v3.5|250k",
+        "estimated_cost": 234141,
+        "actual_used": 234141,
+        "retries": 0,
+        "status": "charged_no_cache",
+        "over_quote": false,
+        "error": "DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry"
       }
     ]
   },

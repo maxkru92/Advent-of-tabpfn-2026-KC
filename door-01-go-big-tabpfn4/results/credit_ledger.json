@@ -3,8 +3,8 @@
   "safe_cap": 16000000,
   "daily_limit": 5000000,
   "daily_date": "2026-12-22",
-  "spent_today": 4704649,
-  "spent": 8676602,
+  "spent_today": 4938790,
+  "spent": 8910743,
   "reserved": 0,
   "entries": [
     {
@@ -79,6 +79,15 @@
       "status": "charged_no_cache",
       "over_quote": false,
       "error": "ProcessKilledBeforeCacheWrite"
+    },
+    {
+      "key": "BTCUSDT|v3.5|250k",
+      "estimated_cost": 234141,
+      "actual_used": 234141,
+      "retries": 0,
+      "status": "charged_no_cache",
+      "over_quote": false,
+      "error": "DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry"
     }
   ]
 }

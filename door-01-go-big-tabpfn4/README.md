@@ -1,6 +1,6 @@
 # Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild)
 
-> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (7/8) · PENDING: BTC 1M (v3.5) · baselines-only: BTC 500k, BTC 1M, ETH 1M** · Deadline: **2026-12-22 23:59 CET**
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (7/8) · PENDING: BTC 1M (v3.5) · baselines-only: BTC 500k, BTC 1M, ETH 1M · charged-no-cache: 2** · Deadline: **2026-12-22 23:59 CET**
 
 | Property | Value |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Task | Binary classification: `y = 1[close(t+15) > close(t)]` on the symbol's continuous 1-minute grid |
 | Features | 24 point-in-time features (ret/rv/range windows, close_loc, log volume/quote/trades, volume_z_60, taker ratios/imbalance, tod/dow sin/cos); no retail indicators (no RSI/SMA) |
 | Splits | Chronological 70/15/15 per symbol: train 1,073,410 · validation 230,004 · test 230,021; 15-bar embargo at both boundaries; 120-bar warm-up purge; 15-bar tail purge |
-| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 7 of 8 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted, not because all probabilities are cached (cache status: partial, 7/8 keys) |
+| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 7 of 8 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted, not because all probabilities are cached (cache status: partial, 7/8 keys). Charged but not cached: BTCUSDT/v3.5/1M (1,492,413 credits, ProcessKilledBeforeCacheWrite); BTCUSDT/v3.5/250k (234,141 credits, DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry) |
 | BTCUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | ETHUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | Hardware | Apple M3 Max · 14 cores · 36.0 GB RAM · Python 3.12.12 |
@@ -32,7 +32,7 @@
 
 ## Results — BTCUSDT
 
-### TabPFN-4 context ladder (official test split, 230,021 rows)
+### TabPFN-4 context ladder (repo-defined chronological test split, 230,021 rows)
 
 | Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -165,7 +165,10 @@ Paired UTC-day block bootstrap: 1000 replicates over 160 UTC-day blocks (230,021
 
 Total estimated cost of pending live fits: 1,492,413 credits.
 
-> **Charged but not cached:** `BTCUSDT/v3.5/1M` used 1,492,413 credits (status `charged_no_cache`, error `ProcessKilledBeforeCacheWrite`). No prediction cache exists for this fit. Daily spend on 2026-12-22 UTC is 4,704,649 of 5,000,000 credits; the daily reset is after the deadline, so the fit stays **PENDING**.
+> **Charged but not cached:** `BTCUSDT/v3.5/1M` used 1,492,413 credits (status `charged_no_cache`, error `ProcessKilledBeforeCacheWrite`). No prediction cache exists for this fit. It is a declared PENDING live fit; the daily reset is after the deadline, so it stays **PENDING**. Daily spend on 2026-12-22 UTC is 4,938,790 of 5,000,000 credits.
+> **Charged but not cached:** `BTCUSDT/v3.5/250k` used 234,141 credits (status `charged_no_cache`, error `DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry`). No prediction cache exists for this fit. It is an undeclared salvage attempt outside the declared 8-key live scope, has no cache, and is excluded from every metric; the daily reset is after the deadline, so it cannot be retried. Daily spend on 2026-12-22 UTC is 4,938,790 of 5,000,000 credits.
+
+> **Local 1M attempt:** A local TabPFN-3.5 1M attempt (base weights, checkpoint SHA-256 `ece4d67eadfea42eb0e610df5189bea60cb7f31073d81e9c7a019b76eacf0be3`, `MAX_NUMBER_OF_SAMPLES=1,000,000`) was proven infeasible on this machine: MPS hit its ~19.7 GiB cap while building even one estimator's 1M cache, and CPU `fit_with_cache` with one estimator did not finish after ~29 minutes (RSS ~18.9 GB, heavy swap). No local 1M probabilities exist; BTCUSDT v3.5 1M stays **PENDING**.
 
 ## Declared baselines-only live arms
 
@@ -175,7 +178,7 @@ Total estimated cost of pending live fits: 1,492,413 credits.
 | BTCUSDT__v4_default__n4__1M | BTCUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **BASELINES ONLY** |
 | ETHUSDT__v4_default__n4__1M | ETHUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **BASELINES ONLY** |
 
-Reason: Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.
+Reason: Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826), ETHUSDT v4 100k (227,410) and BTCUSDT v3.5 1M (1,492,413) were quoted; ETH full and 100k are cached; BTCUSDT v3.5 1M was charged 1,492,413 credits but the host process was killed before the cache write (status charged_no_cache, ProcessKilledBeforeCacheWrite), so no live probabilities exist and the global 1M local-weights route was tested and proven infeasible (MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache with one estimator did not finish after ~29 min). A separate guarded API v3.5 250k salvage attempt (quote 234,141 credits, within the remaining 295,351 daily credits; not part of the declared 8-key scope) was also charged 234,141 credits but the detached process exited before writing a cache and a direct retry hit HTTP 429 daily limit (trace ID dff687810455460eb12e6314aee0f26a; status charged_no_cache, error DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry); it has no cache and is excluded from every metric. Daily tokens used 4,938,790 of 5,000,000 on 2026-12-22 UTC (remaining 61,210; resets 2026-12-23 00:00 UTC, after the deadline), monthly used 16,484,219 of 25,000,000. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.
 
 ## Live credit ledger
 
@@ -190,8 +193,9 @@ Reason: Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase).
 | `ETHUSDT/v4/full` | 2,984,826 | 2,984,826 | 0 | ok |
 | `ETHUSDT/v4/100k` | 227,410 | 227,410 | 0 | ok |
 | `BTCUSDT/v3.5/1M` | 1,492,413 | 1,492,413 | 0 | charged_no_cache |
+| `BTCUSDT/v3.5/250k` | 234,141 | 234,141 | 0 | charged_no_cache |
 
-Ledger totals: spent 8,676,602 credits, reserved 0 credits, cap 16,000,000, daily limit 5,000,000 (2026-12-22 UTC), spent today 4,704,649 credits.
+Ledger totals: spent 8,910,743 credits, reserved 0 credits, cap 16,000,000, daily limit 5,000,000 (2026-12-22 UTC), spent today 4,938,790 credits.
 
 ## Preflight, balance and credit guard
 
@@ -280,10 +284,10 @@ Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST
 - Platform short description draft: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)
 
 **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
-174.8 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.4 MB.
-Scene starts: ≈0:00 title, 0:08 dataset, 0:45 method & credit guard, 1:21 BTC ladder chart, 1:46 calibration reliability, 2:03 bootstrap & ETH & LSE, 2:39 takeaway. Generated reproducibly by
+174.2 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.5 MB.
+Scene starts: ≈0:00 title, 0:07 dataset, 0:43 method & credit guard, 1:24 BTC ladder chart, 1:48 calibration reliability, 2:05 bootstrap & ETH & LSE, 2:39 takeaway. Generated reproducibly by
 [`src/record_demo_video.py`](src/record_demo_video.py): narration and deck numbers from
-`results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.15) from
+`results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.2) from
 `../shared/tts_voice.py`, shared KC Terminal deck and ffmpeg pipeline from
 `../shared/demo_video.py`, optional `hex transcribe` check when `hex` is on PATH; no API calls.
 

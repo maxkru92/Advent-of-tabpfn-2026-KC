@@ -295,21 +295,47 @@ def _charged_no_cache_entries(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
     return out
 
 
+def _local_attempt_note() -> str:
+    return (
+        "A local TabPFN-3.5 1M attempt (base weights, checkpoint SHA-256 "
+        "`ece4d67eadfea42eb0e610df5189bea60cb7f31073d81e9c7a019b76eacf0be3`, "
+        "`MAX_NUMBER_OF_SAMPLES=1,000,000`) was proven infeasible on this machine: MPS hit its "
+        "~19.7 GiB cap while building even one estimator's 1M cache, and CPU `fit_with_cache` with one "
+        "estimator did not finish after ~29 minutes (RSS ~18.9 GB, heavy swap). No local 1M "
+        "probabilities exist; BTCUSDT v3.5 1M stays **PENDING**."
+    )
+
+
 def _charged_no_cache_note(payload: Dict[str, Any]) -> List[str]:
     entries = _charged_no_cache_entries(payload)
     if not entries:
         return []
     ledger = payload.get("live_ledger") or {}
+    pending_shorts = {
+        _short_pending(k)
+        for k in ((payload.get("meta", {}).get("live_cache") or {}).get("pending_keys") or [])
+    }
     lines = []
     for entry in entries:
+        key = str(entry.get("key", ""))
+        key_short = _short_pending(key)
+        if key_short in pending_shorts:
+            tail = "It is a declared PENDING live fit; the daily reset is after the deadline, so it stays **PENDING**."
+        else:
+            tail = (
+                "It is an undeclared salvage attempt outside the declared 8-key live scope, "
+                "has no cache, and is excluded from every metric; the daily reset is after the deadline, "
+                "so it cannot be retried."
+            )
         lines.append(
             "> **Charged but not cached:** `%s` used %s credits (status `%s`, error `%s`). "
-            "No prediction cache exists for this fit. Daily spend on %s UTC is %s of %s credits; the daily reset is after the deadline, so the fit stays **PENDING**."
+            "No prediction cache exists for this fit. %s Daily spend on %s UTC is %s of %s credits."
             % (
-                str(entry.get("key", "")).replace("|", "/"),
+                key.replace("|", "/"),
                 _int(entry.get("actual_used")),
                 entry.get("status", ""),
                 entry.get("error", "unknown"),
+                tail,
                 ledger.get("daily_date") or "n/a",
                 _int(ledger.get("spent_today")),
                 _int(ledger.get("daily_limit")),
@@ -348,6 +374,10 @@ def _pending_fits_table(payload: Dict[str, Any]) -> List[str]:
     if note:
         lines.append("")
         lines.extend(note)
+    pending_keys = list(((payload.get("meta", {}).get("live_cache") or {}).get("pending_keys") or []))
+    if any("v3.5" in str(k) and "1M" in str(k) for k in pending_keys):
+        lines.append("")
+        lines.append("> **Local 1M attempt:** " + _local_attempt_note())
     return lines
 
 
@@ -443,7 +473,20 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
     pending_short = ", ".join(_short_pending(k) for k in pending_keys)
     skipped_live = payload.get("skipped_live_fits") or []
     skipped_short = ", ".join(_short_pending(s.get("preflight_key", "")) for s in skipped_live)
+    charged_entries = _charged_no_cache_entries(payload)
+    charged_clause = ""
+    if charged_entries:
+        charged_clause = " Charged but not cached: %s" % "; ".join(
+            "%s (%s credits, %s)" % (
+                str(e.get("key", "")).replace("|", "/"),
+                _int(e.get("actual_used")),
+                e.get("error", "unknown"),
+            )
+            for e in charged_entries
+        )
     scope_suffix = " · baselines-only: %s" % skipped_short if skipped_live else ""
+    if charged_entries:
+        scope_suffix += " · charged-no-cache: %d" % len(charged_entries)
     if live:
         status_text = "Ready · Live TabPFN-4 verified for declared scope (%d/%d keys)%s" % (keys_found, keys_expected, scope_suffix)
     elif cache_status == "partial":
@@ -460,7 +503,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
         cache_text = "all live predictions cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls"
     live_setup = (
         "Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; "
-        "%s (cache status: %s, %d/%d keys)" % (cache_text, cache_status, keys_found, keys_expected)
+        "%s (cache status: %s, %d/%d keys).%s" % (cache_text, cache_status, keys_found, keys_expected, charged_clause)
     )
     btc_pre_embargo = _rows_before_embargo("BTCUSDT", btc.get("rows_total"))
     eth_pre_embargo = _rows_before_embargo("ETHUSDT", eth.get("rows_total"))
@@ -503,7 +546,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
     lines.append("")
     lines.append("## Results — BTCUSDT")
     lines.append("")
-    lines.append("### TabPFN-4 context ladder (official test split, %s rows)" % _int((btc.get("split_counts") or {}).get("test")))
+    lines.append("### TabPFN-4 context ladder (repo-defined chronological test split, %s rows)" % _int((btc.get("split_counts") or {}).get("test")))
     lines.append("")
     lines.extend(_ladder_table(btc, primary_arm, skipped_labels=_skipped_labels(payload, "BTCUSDT", primary_arm)))
     lines.append("")
@@ -736,9 +779,9 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
         "",
         "How far does a tabular foundation model scale on a million noisy 1-minute crypto bars — without leaking the future? Door 01 rebuilds the context-scaling benchmark on public Binance Vision Spot BTCUSDT and ETHUSDT klines (2024-01 → 2026-11, CC BY-NC-SA 4.0). Each symbol has %s rows after warm-up/tail removal and before embargo and %s post-embargo analysed rows (%s raw monthly rows, SHA-256 verified, %s missing minutes; splits train %s, validation %s, test %s) with 24 point-in-time features and the label y = 1[close(t+15) > close(t)]." % (_int(btc_pre_embargo), _int(btc.get("rows_total")), _int(data_btc.get("rows_deduped")), _int(data_btc.get("missing_minutes")), _int((btc.get("split_counts") or {}).get("train")), _int((btc.get("split_counts") or {}).get("validation")), _int((btc.get("split_counts") or {}).get("test"))),
         "",
-        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries.%s" % (mode, baseline_sentence, third_sentence, (" Declared baselines-only live arms: %s." % skipped_short) if skipped_short else "", (" Charged but not cached: " + "; ".join("%s used %s credits, status %s, error %s" % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("status", ""), e.get("error", "unknown")) for e in _charged_no_cache_entries(payload)) + "; daily spend %s of %s credits on %s UTC." % (_int((payload.get("live_ledger") or {}).get("spent_today")), _int((payload.get("live_ledger") or {}).get("daily_limit")), (payload.get("live_ledger") or {}).get("daily_date", "n/a"))) if _charged_no_cache_entries(payload) else ""),
+        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries.%s A local TabPFN-3.5 1M attempt was proven infeasible: MPS hit its ~19.7 GiB cap while building even one estimator's cache, and CPU `fit_with_cache` did not finish after ~29 minutes (RSS ~18.9 GB, heavy swap); no local probabilities exist. The BTCUSDT v3.5 250k API salvage was charged 234,141 credits without a cache (HTTP 429 on retry) and is excluded from all metrics; BTCUSDT v3.5 1M stays PENDING." % (mode, baseline_sentence, third_sentence, (" Declared baselines-only live arms: %s." % skipped_short) if skipped_short else "", (" Charged but not cached: " + "; ".join("%s used %s credits, status %s, error %s" % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("status", ""), e.get("error", "unknown")) for e in _charged_no_cache_entries(payload)) + "; daily spend %s of %s credits on %s UTC." % (_int((payload.get("live_ledger") or {}).get("spent_today")), _int((payload.get("live_ledger") or {}).get("daily_limit")), (payload.get("live_ledger") or {}).get("daily_date", "n/a"))) if _charged_no_cache_entries(payload) else ""),
         "",
-        "On the official BTCUSDT test split (%s rows), %s full context reaches PR-AUC %s and BSS %s, versus PR-AUC %s and BSS %s at 10k rows; HistGradientBoosting full context reaches PR-AUC %s and BSS %s. The paired 1,000-replicate UTC-day block bootstrap gives a full-minus-10k BSS delta of %s (95%% CI %s to %s). %s A disjoint step=15 subset checks non-overlapping labels. %s" % (_int((btc.get("split_counts") or {}).get("test")), primary_name, _num(btc_full_m.get("pr_auc")), _num(btc_full_m.get("bss"), signed=True), _num(btc_first_m.get("pr_auc")), _num(btc_first_m.get("bss"), signed=True), _num(btc_hgb.get("pr_auc")), _num(btc_hgb.get("bss"), signed=True), _num(bss_ci.get("delta"), signed=True), _num(bss_ci.get("ci_low"), signed=True), _num(bss_ci.get("ci_high"), signed=True), eth_sentence, cache_sentence),
+        "On the repo-defined chronological BTCUSDT test split (%s rows), %s full context reaches PR-AUC %s and BSS %s, versus PR-AUC %s and BSS %s at 10k rows; HistGradientBoosting full context reaches PR-AUC %s and BSS %s. The paired 1,000-replicate UTC-day block bootstrap gives a full-minus-10k BSS delta of %s (95%% CI %s to %s). %s A disjoint step=15 subset checks non-overlapping labels. %s" % (_int((btc.get("split_counts") or {}).get("test")), primary_name, _num(btc_full_m.get("pr_auc")), _num(btc_full_m.get("bss"), signed=True), _num(btc_first_m.get("pr_auc")), _num(btc_first_m.get("bss"), signed=True), _num(btc_hgb.get("pr_auc")), _num(btc_hgb.get("bss"), signed=True), _num(bss_ci.get("delta"), signed=True), _num(bss_ci.get("ci_low"), signed=True), _num(bss_ci.get("ci_high"), signed=True), eth_sentence, cache_sentence),
         "",
         "An optional LSE arm (ES/SPY, RTH label rule, code-only fetch with the user's own key) is kept separate, never pooled and never published row-level; credit: Data: London Strategic Edge. Old ES-based Door 01 results, charts, code and docs are archived under `archive/es-2026-12/`; the old parquet remains at `shared/datasets/door01_go_big.parquet`. Code is Apache-2.0; Binance Vision data and derived artefacts are CC BY-NC-SA 4.0, non-commercial, with no Binance endorsement. This is a calibration and scaling benchmark, not a trading claim.",
         "",

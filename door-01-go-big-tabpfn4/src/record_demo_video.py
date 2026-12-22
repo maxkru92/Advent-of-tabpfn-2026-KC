@@ -227,15 +227,17 @@ def build_scenes(payload: Dict[str, Any]) -> List[Dict[str, str]]:
             "label": "method & credit guard",
             "visual": (
                 "Method card: context ladder 10k..full BTC and 100k..full ETH; %s TabPFN-4 v4_default n_estimators=4; "
-                "TabPFN-3.5 at 1M if offered; HistGB / LogReg / climatology baselines complete; preflight quotes, "
-                "balance, cap, daily limit, retries; pending list" % live_word
+                "TabPFN-3.5 at 1M if offered (local 1M attempt infeasible: MPS OOM at ~19.7 GiB cap, CPU unfinished after ~29 min; "
+                "API v3.5 250k salvage charged without cache, HTTP 429 on retry; excluded from results); "
+                "HistGB / LogReg / climatology baselines complete; preflight quotes, balance, cap, daily limit, retries; pending list" % live_word
             ),
             "narration": (
                 "Bitcoin runs from ten thousand to full context; Ethereum from one hundred thousand to full; "
                 "the most recent rows, no shuffle. Primary arm: %s TabPFN-4, vee four default, four estimators; "
                 "HistGradientBoosting, Logistic Regression and climatology are complete baselines. The credit "
                 "guard quotes, caps at %s, enforces a %s daily limit, reserves, reconciles and aborts "
-                "loudly.%s"
+                "loudly. Local vee three point five one-M was infeasible and a two-fifty-K A-P-I salvage "
+                "was charged without a cache; neither enters the results.%s"
                 % (
                     live_word,
                     _int(preflight.get("safe_cap")),
@@ -310,6 +312,12 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
     data = payload.get("data") or {}
     data_btc = (data.get("symbols") or {}).get("BTCUSDT", {})
     preflight = payload.get("preflight") or {}
+    ledger = payload.get("live_ledger") or {}
+    charged = [
+        e
+        for e in (ledger.get("entries") or [])
+        if str(e.get("status") or "") not in ("ok", "failed") and int(e.get("actual_used") or 0) > 0
+    ]
     scope = _scope_text(payload)
     live_text = scope["live_text"]
     live_label = "live TabPFN-4" if scope["complete"] else "cached live TabPFN-4"
@@ -417,12 +425,27 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
         )
         + '<div class="note card" style="margin-top:18px"><strong>Guard behaviour:</strong> abort loudly when a full-context quote or remaining plan '
         "exceeds the cap/available balance, or when a quote exceeds the daily budget; never silently truncate rows or change n_estimators. "
-        "Ledger: %s credits committed before this run, %s preflight remaining-plan quote, daily limit %s (%s UTC).</div>"
+        "Ledger: spent %s credits, spent today %s of %s (%s UTC), reserved %s; preflight remaining-plan quote was %s.</div>"
         % (
-            _int(preflight.get("committed_credits", 0)),
+            _int(ledger.get("spent", 0)),
+            _int(ledger.get("spent_today", 0)),
+            _int(ledger.get("daily_limit", 0)),
+            ledger.get("daily_date", "n/a"),
+            _int(ledger.get("reserved", 0)),
             _int(preflight.get("remaining_plan_quoted")),
-            _int(preflight.get("daily_limit", 0)),
-            (payload.get("live_ledger") or {}).get("daily_date", "n/a"),
+        )
+        + (
+            '<div class="note card" style="margin-top:12px"><strong>Charged but not cached:</strong> %s. '
+            "Local TabPFN-3.5 1M attempt infeasible: MPS OOM at the ~19.7 GiB cap; CPU fit_with_cache unfinished after ~29 min; "
+            "no local probabilities. The 250k salvage is outside the declared 8-key scope and excluded from all metrics; "
+            "BTC 1M v3.5 stays PENDING.</div>"
+            % "; ".join(
+                "%s (%s credits, %s)"
+                % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("error", "unknown"))
+                for e in charged
+            )
+            if charged
+            else ""
         )
     )
     s3 = demo_video.scene_section(3, total, right="Door 01 · Method & credit guard", heading="Method · context ladder + credit guard", subheading="Hosted TabPFN-4 / TabPFN-3.5 · baselines on every rung · capped credits", body_html=s3_body, pill_html=demo_video.pill(pending_pill_text), footer_center="PREFLIGHT QUOTED · RESERVED · RECONCILED · RETRIES COUNTED", live_text=live_text)
@@ -472,7 +495,7 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
             _num(lr_full.get("bss"), signed=True),
         )
     )
-    s4 = demo_video.scene_section(4, total, right="Door 01 · BTCUSDT ladder", heading="Results · BTCUSDT context ladder", subheading="Official chronological test split · %s rows · %s vs baselines" % (_int(btc["split_counts"]["test"]), live_label), body_html=s4_body, pill_html=demo_video.pill(pending_pill_text if not scope["complete"] else "● LIVE TABPFN-4"), footer_center="PR-AUC · BSS · ECE10 · OFFICIAL TEST SPLIT", live_text=live_text)
+    s4 = demo_video.scene_section(4, total, right="Door 01 · BTCUSDT ladder", heading="Results · BTCUSDT context ladder",         subheading="Repo-defined chronological test split · %s rows · %s vs baselines" % (_int(btc["split_counts"]["test"]), live_label), body_html=s4_body, pill_html=demo_video.pill(pending_pill_text if not scope["complete"] else "● LIVE TABPFN-4"), footer_center="PR-AUC · BSS · ECE10 · CHRONOLOGICAL TEST SPLIT", live_text=live_text)
 
     # Scene 5 — reliability
     rel_cards = []
@@ -531,6 +554,11 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
         closing_extra += " PENDING live fits: %s." % ", ".join(scope["pending"])
     if scope["skipped"]:
         closing_extra += " Declared baselines-only: %s." % ", ".join(scope["skipped"])
+    if charged:
+        closing_extra += " Charged but not cached: %s." % "; ".join(
+            "%s (%s credits, excluded from metrics)" % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")))
+            for e in charged
+        )
     s7_body = (
         demo_video.info_cards(
             [
@@ -542,7 +570,7 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
         )
         + "<div style=\"height:14px\"></div>"
         + demo_video.closing_block(
-            "%s · Binance Vision Spot 1m klines CC BY-NC-SA 4.0 · official test split %s rows · not a trading claim%s"
+            "%s · Binance Vision Spot 1m klines CC BY-NC-SA 4.0 · repo-defined chronological test split %s rows · not a trading claim%s"
             % (live_label_title, _int(btc["split_counts"]["test"]), closing_extra)
         )
     )
@@ -551,7 +579,7 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
     return demo_video.deck_html("Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild) demo video", [s1, s2, s3, s4, s5, s6, s7])
 
 
-def write_script(script_path: Path, payload: Dict[str, Any], scenes: Sequence[Dict[str, str]], timeline: Dict[str, Any], video_info: Dict[str, Any]) -> None:
+def write_script(script_path: Path, payload: Dict[str, Any], scenes: Sequence[Dict[str, str]], timeline: Dict[str, Any], video_info: Dict[str, Any], speed: float = 1.15) -> None:
     starts = [float(v) for v in timeline["scene_starts"]]
     total = float(timeline["total_duration"])
     duration = round(float(video_info["duration"]), 1)
@@ -579,13 +607,38 @@ def write_script(script_path: Path, payload: Dict[str, Any], scenes: Sequence[Di
         lines.append("> with `live_tabpfn_used: false` and cache status `partial` (%d/%d keys; PENDING: %s)." % (scope["found"], scope["expected"], ", ".join(scope["pending"]) or "none"))
     if scope["skipped"]:
         lines.append("> Declared baselines-only live arms: %s." % ", ".join(scope["skipped"]))
+    ledger = payload.get("live_ledger") or {}
+    charged = [
+        e
+        for e in (ledger.get("entries") or [])
+        if str(e.get("status") or "") not in ("ok", "failed") and int(e.get("actual_used") or 0) > 0
+    ]
+    if charged:
+        lines.append(
+            "> Charged but not cached: %s; daily spend %s of %s credits on %s UTC."
+            % (
+                "; ".join(
+                    "%s (%s credits, %s)"
+                    % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("error", "unknown"))
+                    for e in charged
+                ),
+                _int(ledger.get("spent_today")),
+                _int(ledger.get("daily_limit")),
+                ledger.get("daily_date") or "n/a",
+            )
+        )
+    pending_keys = [(payload.get("meta", {}).get("live_cache") or {}).get("pending_keys") or []]
+    if any("v3.5" in str(k) and "1M" in str(k) for k in (pending_keys[0] if pending_keys else [])):
+        lines.append(
+            "> Local TabPFN-3.5 1M attempt infeasible: MPS OOM at the ~19.7 GiB cap; CPU `fit_with_cache` unfinished after ~29 min; no local probabilities exist."
+        )
     lines.append("> Binance Vision data: CC BY-NC-SA 4.0, non-commercial, attribution Binance Vision, no endorsement.")
     lines.append(">")
     lines.append("> **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —")
     lines.append("> %s s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, %s MB." % (duration, size_mb))
     lines.append("> Scene starts: ≈%s. Generated reproducibly by" % scene_starts_text)
     lines.append("> [`src/record_demo_video.py`](src/record_demo_video.py): narration and deck numbers from")
-    lines.append("> `results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.15) from")
+    lines.append("> `results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed %g) from" % speed)
     lines.append("> `../shared/tts_voice.py`, shared KC Terminal deck and ffmpeg pipeline from")
     lines.append("> `../shared/demo_video.py`, optional `hex transcribe` check when `hex` is on PATH; no API calls.")
     lines.append("")
@@ -603,7 +656,7 @@ def write_script(script_path: Path, payload: Dict[str, Any], scenes: Sequence[Di
     lines.append("## On-screen rules")
     lines.append("")
     lines.append("- Label every result screen as **live TabPFN-4** when `live_tabpfn_used: true`; when `live_tabpfn_used: false`, label it **cached live TabPFN-4** and **LIVE CACHE / PENDING**.")
-    lines.append("- Show only official `test`-split numbers; label the metric and split on screen.")
+    lines.append("- Show only repo-defined chronological `test`-split numbers; label the metric and split on screen.")
     lines.append("- Always show a baseline (HistGradientBoosting or Logistic Regression) and a calibration metric (ECE10 or Brier) next to ranking metrics.")
     lines.append("- Disclose: Binance Vision CC BY-NC-SA 4.0 non-commercial with no endorsement; LSE optional arm separate, never pooled, credit Data: London Strategic Edge; old ES result archived; no trading claim.")
     lines.append("- Never show credentials, `.env` contents, raw cache paths, absolute local paths or environment files.")
@@ -648,7 +701,7 @@ def record_video(
         hex_check=hex_check,
         expected_terms=HEX_EXPECTED_TERMS,
     )
-    write_script(Path(script_path), payload, scenes, result["timeline"], result["video"])
+    write_script(Path(script_path), payload, scenes, result["timeline"], result["video"], speed=speed)
     try:
         readme = make_readme.build_readme(payload, Path(script_path))
         (DOOR_DIR / "README.md").write_text(readme, encoding="utf-8")
