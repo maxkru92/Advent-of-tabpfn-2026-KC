@@ -1,0 +1,6 @@
+{
+  "status": "skipped_no_key",
+  "reason": "LSE_API_KEY (or LSE_KEY) not set; optional arm skipped. No LSE data is committed or published.",
+  "credit": "Data: London Strategic Edge",
+  "symbols": {}
+}

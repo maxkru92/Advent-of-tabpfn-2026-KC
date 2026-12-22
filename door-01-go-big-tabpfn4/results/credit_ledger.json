@@ -1,0 +1,93 @@
+{
+  "cap": 16000000,
+  "safe_cap": 16000000,
+  "daily_limit": 5000000,
+  "daily_date": "2026-12-22",
+  "spent_today": 4938790,
+  "spent": 8910743,
+  "reserved": 0,
+  "entries": [
+    {
+      "key": "BTCUSDT|v4|full",
+      "estimated_cost": 2984826,
+      "actual_used": 2984826,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v4|10k",
+      "estimated_cost": 124877,
+      "actual_used": 124877,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v4|50k",
+      "estimated_cost": 166559,
+      "actual_used": 166559,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v4|100k",
+      "estimated_cost": 227410,
+      "actual_used": 227410,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v4|250k",
+      "estimated_cost": 468281,
+      "actual_used": 468281,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v4|500k",
+      "estimated_cost": 1064132,
+      "actual_used": 0,
+      "retries": 2,
+      "status": "failed",
+      "error": "RuntimeError"
+    },
+    {
+      "key": "ETHUSDT|v4|full",
+      "estimated_cost": 2984826,
+      "actual_used": 2984826,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "ETHUSDT|v4|100k",
+      "estimated_cost": 227410,
+      "actual_used": 227410,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v3.5|1M",
+      "estimated_cost": 1492413,
+      "actual_used": 1492413,
+      "retries": 0,
+      "status": "charged_no_cache",
+      "over_quote": false,
+      "error": "ProcessKilledBeforeCacheWrite"
+    },
+    {
+      "key": "BTCUSDT|v3.5|250k",
+      "estimated_cost": 234141,
+      "actual_used": 234141,
+      "retries": 0,
+      "status": "charged_no_cache",
+      "over_quote": false,
+      "error": "DetachedProcessExitedBeforeCacheWrite;HTTP429OnRetry"
+    }
+  ]
+}

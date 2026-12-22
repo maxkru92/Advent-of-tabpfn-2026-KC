@@ -1,4 +1,4 @@
-"""Pytest helpers for Door 01 — path-independent, collision-safe module loading."""
+"""Pytest helpers for the Door 01 Binance Vision rebuild."""
 from __future__ import annotations
 
 import importlib.util
@@ -9,8 +9,9 @@ from typing import Any
 import pytest
 
 DOOR_DIR = Path(__file__).resolve().parents[1]
+SRC_DIR = DOOR_DIR / "src"
 REPO_ROOT = DOOR_DIR.parent
-for _path in (str(REPO_ROOT), str(DOOR_DIR)):
+for _path in (str(REPO_ROOT), str(SRC_DIR)):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
@@ -27,15 +28,40 @@ def load_door_module(module_name: str, relative_path: str) -> Any:
 
 
 @pytest.fixture(scope="session")
-def benchmark_module() -> Any:
-    return load_door_module("door01_benchmark_scaling", "src/benchmark_scaling.py")
+def config_module() -> Any:
+    return load_door_module("door01_config", "src/config.py")
 
 
 @pytest.fixture(scope="session")
-def plot_module() -> Any:
-    return load_door_module("door01_plot_scaling", "src/plot_scaling.py")
+def binance_module() -> Any:
+    return load_door_module("door01_binance_data", "src/binance_data.py")
 
 
 @pytest.fixture(scope="session")
-def video_module() -> Any:
-    return load_door_module("door01_record_demo_video", "src/record_demo_video.py")
+def features_module() -> Any:
+    return load_door_module("door01_features", "src/features.py")
+
+
+@pytest.fixture(scope="session")
+def metrics_module() -> Any:
+    return load_door_module("door01_metrics", "src/metrics.py")
+
+
+@pytest.fixture(scope="session")
+def guard_module() -> Any:
+    return load_door_module("door01_credit_guard", "src/credit_guard.py")
+
+
+@pytest.fixture(scope="session")
+def baselines_module() -> Any:
+    return load_door_module("door01_baselines", "src/baselines.py")
+
+
+@pytest.fixture(scope="session")
+def lse_module() -> Any:
+    return load_door_module("door01_lse", "src/lse.py")
+
+
+@pytest.fixture(scope="session")
+def pipeline_module() -> Any:
+    return load_door_module("door01_pipeline", "src/pipeline.py")

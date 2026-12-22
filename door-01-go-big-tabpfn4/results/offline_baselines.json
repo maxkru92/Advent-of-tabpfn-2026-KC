@@ -1,0 +1,1082 @@
+{
+  "arms": {
+    "climatology": {
+      "display_name": "Climatology baseline",
+      "engine": "constant context positive rate",
+      "hyperparameters": {}
+    },
+    "hist_gradient_boosting": {
+      "display_name": "HistGradientBoosting baseline",
+      "engine": "sklearn.ensemble.HistGradientBoostingClassifier",
+      "hyperparameters": {
+        "max_iter": 80,
+        "max_leaf_nodes": 31,
+        "learning_rate": 0.1,
+        "l2_regularization": 1.0,
+        "max_bins": 64,
+        "early_stopping": false,
+        "random_state": 20261221
+      }
+    },
+    "logistic_regression": {
+      "display_name": "Logistic Regression baseline",
+      "engine": "sklearn.pipeline(SimpleImputer(median), StandardScaler, LogisticRegression)",
+      "hyperparameters": {
+        "max_iter": 200,
+        "C": 1.0,
+        "solver": "lbfgs",
+        "random_state": 20261221
+      }
+    }
+  },
+  "symbols": {
+    "BTCUSDT": {
+      "rungs": {
+        "10k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.522,
+              "accuracy": 0.493007,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250792,
+              "brier_reference": 0.250792,
+              "bss": 0.0,
+              "log_loss": 0.694732,
+              "ece": 0.028993,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2.2e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.522,
+              "accuracy": 0.489077,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250965,
+              "brier_reference": 0.250965,
+              "bss": 0.0,
+              "log_loss": 0.695078,
+              "ece": 0.032923,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.522,
+              "accuracy": 0.516357,
+              "roc_auc": 0.523296,
+              "pr_auc": 0.512018,
+              "brier": 0.282106,
+              "brier_reference": 0.250792,
+              "bss": -0.124863,
+              "log_loss": 0.780129,
+              "ece": 0.14729,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.097769,
+              "predict_seconds": 0.078125
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.522,
+              "accuracy": 0.509879,
+              "roc_auc": 0.518409,
+              "pr_auc": 0.503971,
+              "brier": 0.283621,
+              "brier_reference": 0.250965,
+              "bss": -0.130122,
+              "log_loss": 0.78353,
+              "ece": 0.150494,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.522,
+              "accuracy": 0.510045,
+              "roc_auc": 0.520488,
+              "pr_auc": 0.509802,
+              "brier": 0.261134,
+              "brier_reference": 0.250792,
+              "bss": -0.041239,
+              "log_loss": 0.723298,
+              "ece": 0.075964,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.026748,
+              "predict_seconds": 0.030648
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.522,
+              "accuracy": 0.504076,
+              "roc_auc": 0.513194,
+              "pr_auc": 0.500564,
+              "brier": 0.262504,
+              "brier_reference": 0.250965,
+              "bss": -0.045982,
+              "log_loss": 0.726463,
+              "ece": 0.079916,
+              "ece_bins": 10
+            }
+          }
+        },
+        "50k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50866,
+              "accuracy": 0.493007,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250196,
+              "brier_reference": 0.250196,
+              "bss": 0.0,
+              "log_loss": 0.693539,
+              "ece": 0.015653,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2.3e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50866,
+              "accuracy": 0.489077,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250264,
+              "brier_reference": 0.250264,
+              "bss": 0.0,
+              "log_loss": 0.693676,
+              "ece": 0.019583,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50866,
+              "accuracy": 0.513431,
+              "roc_auc": 0.520904,
+              "pr_auc": 0.508566,
+              "brier": 0.258494,
+              "brier_reference": 0.250196,
+              "bss": -0.033164,
+              "log_loss": 0.712236,
+              "ece": 0.073835,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.126203,
+              "predict_seconds": 0.058699
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50866,
+              "accuracy": 0.513857,
+              "roc_auc": 0.519264,
+              "pr_auc": 0.501302,
+              "brier": 0.259007,
+              "brier_reference": 0.250264,
+              "bss": -0.034934,
+              "log_loss": 0.713371,
+              "ece": 0.072843,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50866,
+              "accuracy": 0.512958,
+              "roc_auc": 0.520219,
+              "pr_auc": 0.507888,
+              "brier": 0.250775,
+              "brier_reference": 0.250196,
+              "bss": -0.002315,
+              "log_loss": 0.694809,
+              "ece": 0.023104,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.116406,
+              "predict_seconds": 0.026886
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50866,
+              "accuracy": 0.510336,
+              "roc_auc": 0.516816,
+              "pr_auc": 0.499163,
+              "brier": 0.251154,
+              "brier_reference": 0.250264,
+              "bss": -0.003555,
+              "log_loss": 0.695592,
+              "ece": 0.026008,
+              "ece_bins": 10
+            }
+          }
+        },
+        "100k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50288,
+              "accuracy": 0.493007,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250049,
+              "brier_reference": 0.250049,
+              "bss": 0.0,
+              "log_loss": 0.693244,
+              "ece": 0.009873,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2.4e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50288,
+              "accuracy": 0.489077,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250071,
+              "brier_reference": 0.250071,
+              "bss": 0.0,
+              "log_loss": 0.69329,
+              "ece": 0.013803,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50288,
+              "accuracy": 0.515244,
+              "roc_auc": 0.521752,
+              "pr_auc": 0.510538,
+              "brier": 0.253044,
+              "brier_reference": 0.250049,
+              "bss": -0.011979,
+              "log_loss": 0.699648,
+              "ece": 0.044047,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.147344,
+              "predict_seconds": 0.054326
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50288,
+              "accuracy": 0.518813,
+              "roc_auc": 0.521291,
+              "pr_auc": 0.502881,
+              "brier": 0.253422,
+              "brier_reference": 0.250071,
+              "bss": -0.013398,
+              "log_loss": 0.700478,
+              "ece": 0.044315,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.50288,
+              "accuracy": 0.510884,
+              "roc_auc": 0.515747,
+              "pr_auc": 0.506047,
+              "brier": 0.250059,
+              "brier_reference": 0.250049,
+              "bss": -4.2e-05,
+              "log_loss": 0.693268,
+              "ece": 0.014037,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.232493,
+              "predict_seconds": 0.026789
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.50288,
+              "accuracy": 0.509162,
+              "roc_auc": 0.515796,
+              "pr_auc": 0.500499,
+              "brier": 0.250126,
+              "brier_reference": 0.250071,
+              "bss": -0.000218,
+              "log_loss": 0.693405,
+              "ece": 0.01759,
+              "ece_bins": 10
+            }
+          }
+        },
+        "250k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.498204,
+              "accuracy": 0.506993,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.249978,
+              "brier_reference": 0.249978,
+              "bss": 0.0,
+              "log_loss": 0.693103,
+              "ece": 0.005197,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 3.5e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.498204,
+              "accuracy": 0.510923,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.249964,
+              "brier_reference": 0.249964,
+              "bss": 0.0,
+              "log_loss": 0.693075,
+              "ece": 0.009127,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.498204,
+              "accuracy": 0.517979,
+              "roc_auc": 0.525318,
+              "pr_auc": 0.515601,
+              "brier": 0.25023,
+              "brier_reference": 0.249978,
+              "bss": -0.001007,
+              "log_loss": 0.693671,
+              "ece": 0.021092,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.396631,
+              "predict_seconds": 0.053705
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.498204,
+              "accuracy": 0.516009,
+              "roc_auc": 0.523855,
+              "pr_auc": 0.514425,
+              "brier": 0.250235,
+              "brier_reference": 0.249964,
+              "bss": -0.001083,
+              "log_loss": 0.693681,
+              "ece": 0.025776,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.498204,
+              "accuracy": 0.513101,
+              "roc_auc": 0.518635,
+              "pr_auc": 0.509281,
+              "brier": 0.249823,
+              "brier_reference": 0.249978,
+              "bss": 0.000619,
+              "log_loss": 0.692795,
+              "ece": 0.011031,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.619645,
+              "predict_seconds": 0.027475
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.498204,
+              "accuracy": 0.512423,
+              "roc_auc": 0.517235,
+              "pr_auc": 0.502006,
+              "brier": 0.249946,
+              "brier_reference": 0.249964,
+              "bss": 7.2e-05,
+              "log_loss": 0.693045,
+              "ece": 0.017507,
+              "ece_bins": 10
+            }
+          }
+        },
+        "500k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.499306,
+              "accuracy": 0.506993,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.249991,
+              "brier_reference": 0.249991,
+              "bss": 0.0,
+              "log_loss": 0.693129,
+              "ece": 0.006299,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.499306,
+              "accuracy": 0.510923,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.249985,
+              "brier_reference": 0.249985,
+              "bss": 0.0,
+              "log_loss": 0.693118,
+              "ece": 0.010229,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.499306,
+              "accuracy": 0.5184,
+              "roc_auc": 0.524651,
+              "pr_auc": 0.515017,
+              "brier": 0.249765,
+              "brier_reference": 0.249991,
+              "bss": 0.000903,
+              "log_loss": 0.692691,
+              "ece": 0.012631,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.676302,
+              "predict_seconds": 0.057283
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.499306,
+              "accuracy": 0.51627,
+              "roc_auc": 0.524143,
+              "pr_auc": 0.51451,
+              "brier": 0.24968,
+              "brier_reference": 0.249985,
+              "bss": 0.00122,
+              "log_loss": 0.692514,
+              "ece": 0.016934,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.499306,
+              "accuracy": 0.51397,
+              "roc_auc": 0.520247,
+              "pr_auc": 0.510641,
+              "brier": 0.249722,
+              "brier_reference": 0.249991,
+              "bss": 0.001076,
+              "log_loss": 0.692592,
+              "ece": 0.008568,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.359862,
+              "predict_seconds": 0.027509
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.499306,
+              "accuracy": 0.511901,
+              "roc_auc": 0.517504,
+              "pr_auc": 0.502314,
+              "brier": 0.249848,
+              "brier_reference": 0.249985,
+              "bss": 0.00055,
+              "log_loss": 0.692846,
+              "ece": 0.015071,
+              "ece_bins": 10
+            }
+          }
+        },
+        "1M": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501536,
+              "accuracy": 0.493007,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250024,
+              "brier_reference": 0.250024,
+              "bss": 0.0,
+              "log_loss": 0.693195,
+              "ece": 0.008529,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2.3e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501536,
+              "accuracy": 0.489077,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250036,
+              "brier_reference": 0.250036,
+              "bss": 0.0,
+              "log_loss": 0.693219,
+              "ece": 0.012459,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501536,
+              "accuracy": 0.522557,
+              "roc_auc": 0.531908,
+              "pr_auc": 0.521744,
+              "brier": 0.249188,
+              "brier_reference": 0.250024,
+              "bss": 0.003342,
+              "log_loss": 0.691521,
+              "ece": 0.008067,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.187922,
+              "predict_seconds": 0.059106
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501536,
+              "accuracy": 0.516466,
+              "roc_auc": 0.52865,
+              "pr_auc": 0.516157,
+              "brier": 0.249383,
+              "brier_reference": 0.250036,
+              "bss": 0.002609,
+              "log_loss": 0.691915,
+              "ece": 0.016506,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501536,
+              "accuracy": 0.513149,
+              "roc_auc": 0.521213,
+              "pr_auc": 0.512267,
+              "brier": 0.249719,
+              "brier_reference": 0.250024,
+              "bss": 0.001221,
+              "log_loss": 0.692586,
+              "ece": 0.010182,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.819617,
+              "predict_seconds": 0.028102
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501536,
+              "accuracy": 0.508771,
+              "roc_auc": 0.517252,
+              "pr_auc": 0.503306,
+              "brier": 0.249925,
+              "brier_reference": 0.250036,
+              "bss": 0.000446,
+              "log_loss": 0.693001,
+              "ece": 0.014206,
+              "ece_bins": 10
+            }
+          }
+        },
+        "full": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501819,
+              "accuracy": 0.493007,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250029,
+              "brier_reference": 0.250029,
+              "bss": 0.0,
+              "log_loss": 0.693205,
+              "ece": 0.008812,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501819,
+              "accuracy": 0.489077,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250043,
+              "brier_reference": 0.250043,
+              "bss": 0.0,
+              "log_loss": 0.693233,
+              "ece": 0.012742,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501819,
+              "accuracy": 0.52167,
+              "roc_auc": 0.530323,
+              "pr_auc": 0.519065,
+              "brier": 0.249366,
+              "brier_reference": 0.250029,
+              "bss": 0.002651,
+              "log_loss": 0.691882,
+              "ece": 0.009139,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.37867,
+              "predict_seconds": 0.061866
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501819,
+              "accuracy": 0.518487,
+              "roc_auc": 0.527996,
+              "pr_auc": 0.515609,
+              "brier": 0.249479,
+              "brier_reference": 0.250043,
+              "bss": 0.002254,
+              "log_loss": 0.692114,
+              "ece": 0.014521,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.493007,
+              "reference_rate": 0.501819,
+              "accuracy": 0.512653,
+              "roc_auc": 0.520967,
+              "pr_auc": 0.512261,
+              "brier": 0.249733,
+              "brier_reference": 0.250029,
+              "bss": 0.001183,
+              "log_loss": 0.692614,
+              "ece": 0.010834,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.937254,
+              "predict_seconds": 0.027483
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.489077,
+              "reference_rate": 0.501819,
+              "accuracy": 0.508184,
+              "roc_auc": 0.51698,
+              "pr_auc": 0.50318,
+              "brier": 0.249947,
+              "brier_reference": 0.250043,
+              "bss": 0.000384,
+              "log_loss": 0.693046,
+              "ece": 0.014671,
+              "ece_bins": 10
+            }
+          }
+        }
+      }
+    },
+    "ETHUSDT": {
+      "rungs": {
+        "100k": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.50417,
+              "accuracy": 0.495563,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250054,
+              "brier_reference": 0.250054,
+              "bss": 0.0,
+              "log_loss": 0.693256,
+              "ece": 0.008607,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 1.9e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.50417,
+              "accuracy": 0.492207,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250082,
+              "brier_reference": 0.250082,
+              "bss": 0.0,
+              "log_loss": 0.693312,
+              "ece": 0.011963,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.50417,
+              "accuracy": 0.520209,
+              "roc_auc": 0.528882,
+              "pr_auc": 0.520458,
+              "brier": 0.25222,
+              "brier_reference": 0.250054,
+              "bss": -0.008661,
+              "log_loss": 0.697893,
+              "ece": 0.042666,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 1.63277,
+              "predict_seconds": 0.051616
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.50417,
+              "accuracy": 0.520509,
+              "roc_auc": 0.530101,
+              "pr_auc": 0.519414,
+              "brier": 0.252354,
+              "brier_reference": 0.250082,
+              "bss": -0.009084,
+              "log_loss": 0.698204,
+              "ece": 0.043753,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.50417,
+              "accuracy": 0.498589,
+              "roc_auc": 0.515733,
+              "pr_auc": 0.508596,
+              "brier": 0.256751,
+              "brier_reference": 0.250054,
+              "bss": -0.026782,
+              "log_loss": 0.707015,
+              "ece": 0.078625,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.268503,
+              "predict_seconds": 0.029356
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.50417,
+              "accuracy": 0.494359,
+              "roc_auc": 0.518195,
+              "pr_auc": 0.507285,
+              "brier": 0.257056,
+              "brier_reference": 0.250082,
+              "bss": -0.027887,
+              "log_loss": 0.707631,
+              "ece": 0.081468,
+              "ece_bins": 10
+            }
+          }
+        },
+        "1M": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.504299,
+              "accuracy": 0.495563,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250057,
+              "brier_reference": 0.250057,
+              "bss": 0.0,
+              "log_loss": 0.69326,
+              "ece": 0.008736,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2.1e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.504299,
+              "accuracy": 0.492207,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.250085,
+              "brier_reference": 0.250085,
+              "bss": 0.0,
+              "log_loss": 0.693318,
+              "ece": 0.012092,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.504299,
+              "accuracy": 0.525909,
+              "roc_auc": 0.535475,
+              "pr_auc": 0.525059,
+              "brier": 0.249144,
+              "brier_reference": 0.250057,
+              "bss": 0.00365,
+              "log_loss": 0.691437,
+              "ece": 0.009598,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.524417,
+              "predict_seconds": 0.076634
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.504299,
+              "accuracy": 0.519857,
+              "roc_auc": 0.53354,
+              "pr_auc": 0.521118,
+              "brier": 0.249261,
+              "brier_reference": 0.250085,
+              "bss": 0.003296,
+              "log_loss": 0.691675,
+              "ece": 0.014269,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.504299,
+              "accuracy": 0.521344,
+              "roc_auc": 0.534424,
+              "pr_auc": 0.524488,
+              "brier": 0.249372,
+              "brier_reference": 0.250057,
+              "bss": 0.002737,
+              "log_loss": 0.691894,
+              "ece": 0.013606,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.695282,
+              "predict_seconds": 0.027244
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.504299,
+              "accuracy": 0.51614,
+              "roc_auc": 0.532987,
+              "pr_auc": 0.520407,
+              "brier": 0.249535,
+              "brier_reference": 0.250085,
+              "bss": 0.002202,
+              "log_loss": 0.692223,
+              "ece": 0.019796,
+              "ece_bins": 10
+            }
+          }
+        },
+        "full": {
+          "climatology": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.5045,
+              "accuracy": 0.495563,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.25006,
+              "brier_reference": 0.25006,
+              "bss": 0.0,
+              "log_loss": 0.693268,
+              "ece": 0.008936,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 0.0,
+              "predict_seconds": 2e-05
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.5045,
+              "accuracy": 0.492207,
+              "roc_auc": null,
+              "pr_auc": null,
+              "brier": 0.25009,
+              "brier_reference": 0.25009,
+              "bss": 0.0,
+              "log_loss": 0.693328,
+              "ece": 0.012292,
+              "ece_bins": 10
+            }
+          },
+          "hist_gradient_boosting": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.5045,
+              "accuracy": 0.525761,
+              "roc_auc": 0.536174,
+              "pr_auc": 0.526586,
+              "brier": 0.249113,
+              "brier_reference": 0.25006,
+              "bss": 0.003789,
+              "log_loss": 0.691372,
+              "ece": 0.011083,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.152364,
+              "predict_seconds": 0.060021
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.5045,
+              "accuracy": 0.521161,
+              "roc_auc": 0.53306,
+              "pr_auc": 0.522234,
+              "brier": 0.249363,
+              "brier_reference": 0.25009,
+              "bss": 0.00291,
+              "log_loss": 0.691877,
+              "ece": 0.014169,
+              "ece_bins": 10
+            }
+          },
+          "logistic_regression": {
+            "metrics": {
+              "n": 230021,
+              "positive_rate": 0.495563,
+              "reference_rate": 0.5045,
+              "accuracy": 0.520466,
+              "roc_auc": 0.534298,
+              "pr_auc": 0.524481,
+              "brier": 0.249385,
+              "brier_reference": 0.25006,
+              "bss": 0.002698,
+              "log_loss": 0.691921,
+              "ece": 0.014006,
+              "ece_bins": 10
+            },
+            "runtime": {
+              "fit_seconds": 2.933388,
+              "predict_seconds": 0.027947
+            },
+            "disjoint_metrics": {
+              "n": 15335,
+              "positive_rate": 0.492207,
+              "reference_rate": 0.5045,
+              "accuracy": 0.515357,
+              "roc_auc": 0.532873,
+              "pr_auc": 0.520524,
+              "brier": 0.249552,
+              "brier_reference": 0.25009,
+              "bss": 0.002153,
+              "log_loss": 0.692258,
+              "ece": 0.018822,
+              "ece_bins": 10
+            }
+          }
+        }
+      }
+    }
+  }
+}

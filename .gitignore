@@ -61,3 +61,6 @@ door-17-give-tabby-limbs/results/.live_run.lock
 .idea/
 .vscode/
 *.swp
+
+# Door 01 rebuild: processed feature parquet stays local (fetched from public Binance URLs)
+door-01-go-big-tabpfn4/data/processed/
