@@ -193,7 +193,7 @@
     }
   ],
   "total_quoted": 15710386,
-  "remaining_plan_quoted": 11738433,
+  "remaining_plan_quoted": 4704649,
   "completed_keys": [
     "BTCUSDT|v4|100k",
     "BTCUSDT|v4|10k",
@@ -201,7 +201,11 @@
     "BTCUSDT|v4|50k",
     "BTCUSDT|v4|full"
   ],
-  "skipped_keys": [],
+  "skipped_keys": [
+    "BTCUSDT|v4|1M",
+    "BTCUSDT|v4|500k",
+    "ETHUSDT|v4|1M"
+  ],
   "full_quote_max": 2984826,
   "planned_fits": 11,
   "daily_limit": 5000000,

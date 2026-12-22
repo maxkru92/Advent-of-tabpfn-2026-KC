@@ -173,7 +173,12 @@ def build_scenes(payload: Dict[str, Any]) -> List[Dict[str, str]]:
     cache_note = ""
     live_word = "live" if scope["complete"] else "cached live"
     if scope["pending"]:
-        cache_note = " %d fits stay PENDING: %s." % (len(scope["pending"]), ", ".join(scope["pending"]))
+        pending_count = len(scope["pending"])
+        cache_note = " %d %s PENDING: %s." % (
+            pending_count,
+            "fit stays" if pending_count == 1 else "fits stay",
+            ", ".join(scope["pending"]),
+        )
     if scope["skipped"]:
         cache_note += " Declared baselines-only: %s." % ", ".join(scope["skipped"])
     if eth_pending:
@@ -187,7 +192,8 @@ def build_scenes(payload: Dict[str, Any]) -> List[Dict[str, str]]:
             % (_num(eth_full.get("pr_auc")), _num(eth_full.get("bss"), signed=True), _int(eth.get("rows_total")))
         )
     else:
-        eth_sentence = "Ethereum live TabPFN-4 reaches PR-AUC %s and BSS %s on %s cleaned rows." % (
+        eth_sentence = "Ethereum %s TabPFN-4 reaches PR-AUC %s and BSS %s on %s cleaned rows." % (
+            live_word,
             _num(eth_full_v4.get("pr_auc")),
             _num(eth_full_v4.get("bss"), signed=True),
             _int(eth.get("rows_total")),
@@ -411,7 +417,7 @@ def build_deck_html(payload: Dict[str, Any], results_dir: Path) -> str:
         )
         + '<div class="note card" style="margin-top:18px"><strong>Guard behaviour:</strong> abort loudly when a full-context quote or remaining plan '
         "exceeds the cap/available balance, or when a quote exceeds the daily budget; never silently truncate rows or change n_estimators. "
-        "Ledger: %s credits committed before this run, %s unspent plan quote, daily limit %s (%s UTC).</div>"
+        "Ledger: %s credits committed before this run, %s preflight remaining-plan quote, daily limit %s (%s UTC).</div>"
         % (
             _int(preflight.get("committed_credits", 0)),
             _int(preflight.get("remaining_plan_quoted")),

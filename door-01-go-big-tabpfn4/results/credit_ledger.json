@@ -2,9 +2,9 @@
   "cap": 16000000,
   "safe_cap": 16000000,
   "daily_limit": 5000000,
-  "daily_date": "2026-12-21",
-  "spent_today": 3971953,
-  "spent": 3971953,
+  "daily_date": "2026-12-22",
+  "spent_today": 4704649,
+  "spent": 8676602,
   "reserved": 0,
   "entries": [
     {
@@ -54,6 +54,31 @@
       "retries": 2,
       "status": "failed",
       "error": "RuntimeError"
+    },
+    {
+      "key": "ETHUSDT|v4|full",
+      "estimated_cost": 2984826,
+      "actual_used": 2984826,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "ETHUSDT|v4|100k",
+      "estimated_cost": 227410,
+      "actual_used": 227410,
+      "retries": 0,
+      "status": "ok",
+      "over_quote": false
+    },
+    {
+      "key": "BTCUSDT|v3.5|1M",
+      "estimated_cost": 1492413,
+      "actual_used": 1492413,
+      "retries": 0,
+      "status": "charged_no_cache",
+      "over_quote": false,
+      "error": "ProcessKilledBeforeCacheWrite"
     }
   ]
 }

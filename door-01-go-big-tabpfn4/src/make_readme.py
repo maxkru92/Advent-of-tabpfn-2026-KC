@@ -284,6 +284,40 @@ def _short_pending(key: str) -> str:
     return "%s %s" % (short, label)
 
 
+def _charged_no_cache_entries(payload: Dict[str, Any]) -> List[Dict[str, Any]]:
+    ledger = payload.get("live_ledger") or {}
+    out = []
+    for entry in ledger.get("entries") or []:
+        status = str(entry.get("status") or "")
+        actual = int(entry.get("actual_used") or 0)
+        if status not in ("ok", "failed") and actual > 0:
+            out.append(entry)
+    return out
+
+
+def _charged_no_cache_note(payload: Dict[str, Any]) -> List[str]:
+    entries = _charged_no_cache_entries(payload)
+    if not entries:
+        return []
+    ledger = payload.get("live_ledger") or {}
+    lines = []
+    for entry in entries:
+        lines.append(
+            "> **Charged but not cached:** `%s` used %s credits (status `%s`, error `%s`). "
+            "No prediction cache exists for this fit. Daily spend on %s UTC is %s of %s credits; the daily reset is after the deadline, so the fit stays **PENDING**."
+            % (
+                str(entry.get("key", "")).replace("|", "/"),
+                _int(entry.get("actual_used")),
+                entry.get("status", ""),
+                entry.get("error", "unknown"),
+                ledger.get("daily_date") or "n/a",
+                _int(ledger.get("spent_today")),
+                _int(ledger.get("daily_limit")),
+            )
+        )
+    return lines
+
+
 def _pending_fits_table(payload: Dict[str, Any]) -> List[str]:
     pending = payload.get("pending_live_fits") or []
     if not pending:
@@ -310,6 +344,10 @@ def _pending_fits_table(payload: Dict[str, Any]) -> List[str]:
         )
     lines.append("")
     lines.append("Total estimated cost of pending live fits: %s credits." % _int(total))
+    note = _charged_no_cache_note(payload)
+    if note:
+        lines.append("")
+        lines.extend(note)
     return lines
 
 
@@ -415,7 +453,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
     if cache_status == "partial":
         cache_text = (
             "%d of %d rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls "
-            "because the %d pending fits are not attempted, not because all probabilities are cached"
+            "because the %d pending fit(s) are not attempted, not because all probabilities are cached"
             % (keys_found, keys_expected, len(pending_keys))
         )
     else:
@@ -595,7 +633,7 @@ def build_readme(payload: Dict[str, Any], script_path: Path = DEFAULT_SCRIPT) ->
         lines.append("Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST_RESET.md).")
     lines.append("")
     if cache_status == "partial":
-        lines.append("%d of %d live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the %d pending fits are not attempted. LSE rows never touch disk." % (keys_found, keys_expected, len(pending_keys)))
+        lines.append("%d of %d live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the %d pending fit(s) are not attempted. LSE rows never touch disk." % (keys_found, keys_expected, len(pending_keys)))
     else:
         lines.append("Live predictions are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a rerun from the committed cache makes 0 new API calls. LSE rows never touch disk.")
     lines.append("")
@@ -667,7 +705,7 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
             pending_short,
         )
         baseline_sentence = "The HistGradientBoosting, Logistic Regression and climatology baselines are complete on every rung and are not pending."
-        cache_sentence = "Only %d of %d rung probability sets are cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the %d pending fits are not attempted, not because all probabilities are cached." % (
+        cache_sentence = "Only %d of %d rung probability sets are cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the %d pending fit(s) are not attempted, not because all probabilities are cached." % (
             keys_found,
             keys_expected,
             pending_count,
@@ -698,7 +736,7 @@ def build_platform_description(payload: Dict[str, Any]) -> str:
         "",
         "How far does a tabular foundation model scale on a million noisy 1-minute crypto bars — without leaking the future? Door 01 rebuilds the context-scaling benchmark on public Binance Vision Spot BTCUSDT and ETHUSDT klines (2024-01 → 2026-11, CC BY-NC-SA 4.0). Each symbol has %s rows after warm-up/tail removal and before embargo and %s post-embargo analysed rows (%s raw monthly rows, SHA-256 verified, %s missing minutes; splits train %s, validation %s, test %s) with 24 point-in-time features and the label y = 1[close(t+15) > close(t)]." % (_int(btc_pre_embargo), _int(btc.get("rows_total")), _int(data_btc.get("rows_deduped")), _int(data_btc.get("missing_minutes")), _int((btc.get("split_counts") or {}).get("train")), _int((btc.get("split_counts") or {}).get("validation")), _int((btc.get("split_counts") or {}).get("test"))),
         "",
-        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries." % (mode, baseline_sentence, third_sentence, (" Declared baselines-only live arms: %s." % skipped_short) if skipped_short else ""),
+        "The protocol is chronological 70/15/15 per symbol with a 15-bar embargo at both split boundaries, a 120-bar warm-up purge and a 15-bar tail purge. The context ladder grows from 10k to full train rows (most recent rows, no shuffle) for BTCUSDT, and 100k to full for ETHUSDT. The primary arm is %s. %s%s%s A credit guard quotes every fit with `estimate_cost` before any live call, caps the spend, enforces the daily token limit, reserves and reconciles actual usage, and counts retries.%s" % (mode, baseline_sentence, third_sentence, (" Declared baselines-only live arms: %s." % skipped_short) if skipped_short else "", (" Charged but not cached: " + "; ".join("%s used %s credits, status %s, error %s" % (str(e.get("key", "")).replace("|", "/"), _int(e.get("actual_used")), e.get("status", ""), e.get("error", "unknown")) for e in _charged_no_cache_entries(payload)) + "; daily spend %s of %s credits on %s UTC." % (_int((payload.get("live_ledger") or {}).get("spent_today")), _int((payload.get("live_ledger") or {}).get("daily_limit")), (payload.get("live_ledger") or {}).get("daily_date", "n/a"))) if _charged_no_cache_entries(payload) else ""),
         "",
         "On the official BTCUSDT test split (%s rows), %s full context reaches PR-AUC %s and BSS %s, versus PR-AUC %s and BSS %s at 10k rows; HistGradientBoosting full context reaches PR-AUC %s and BSS %s. The paired 1,000-replicate UTC-day block bootstrap gives a full-minus-10k BSS delta of %s (95%% CI %s to %s). %s A disjoint step=15 subset checks non-overlapping labels. %s" % (_int((btc.get("split_counts") or {}).get("test")), primary_name, _num(btc_full_m.get("pr_auc")), _num(btc_full_m.get("bss"), signed=True), _num(btc_first_m.get("pr_auc")), _num(btc_first_m.get("bss"), signed=True), _num(btc_hgb.get("pr_auc")), _num(btc_hgb.get("bss"), signed=True), _num(bss_ci.get("delta"), signed=True), _num(bss_ci.get("ci_low"), signed=True), _num(bss_ci.get("ci_high"), signed=True), eth_sentence, cache_sentence),
         "",

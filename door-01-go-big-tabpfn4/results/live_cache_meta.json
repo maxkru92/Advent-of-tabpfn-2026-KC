@@ -83,5 +83,39 @@
     "retries": 0,
     "pricing_version": "tabpfn_v4_2026_11",
     "cache_hit": false
+  },
+  "ETHUSDT__v4_default__n4__full": {
+    "cache_key": "ETHUSDT__v4_default__n4__full",
+    "symbol": "ETHUSDT",
+    "label": "full",
+    "model_path": "v4_default",
+    "n_estimators": 4,
+    "n_train": 1073410,
+    "n_test": 230021,
+    "fingerprint": "d2c8bd279502b3d6",
+    "fit_seconds": 27.441926,
+    "predict_seconds": 128.100969,
+    "estimated_cost_credits": 2984826,
+    "actual_used_credits": 2984826,
+    "retries": 0,
+    "pricing_version": "tabpfn_v4_2026_11",
+    "cache_hit": false
+  },
+  "ETHUSDT__v4_default__n4__100k": {
+    "cache_key": "ETHUSDT__v4_default__n4__100k",
+    "symbol": "ETHUSDT",
+    "label": "100k",
+    "model_path": "v4_default",
+    "n_estimators": 4,
+    "n_train": 100000,
+    "n_test": 230021,
+    "fingerprint": "75862cd5cd21f59a",
+    "fit_seconds": 4.546567,
+    "predict_seconds": 27.485002,
+    "estimated_cost_credits": 227410,
+    "actual_used_credits": 227410,
+    "retries": 0,
+    "pricing_version": "tabpfn_v4_2026_11",
+    "cache_hit": false
   }
 }

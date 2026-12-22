@@ -1,6 +1,6 @@
 # Door 01 — Go Big with TabPFN-4 (Binance Vision rebuild)
 
-> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (5/11) · PENDING: BTC 500k, BTC 1M, BTC 1M (v3.5), ETH 100k, ETH 1M, ETH full** · Deadline: **2026-12-22 23:59 CET**
+> **Krupp Capital · Advent of TabPFN-4 2026** · Door 01 of 8 · Status: **INTERIM · live cache partial (7/8) · PENDING: BTC 1M (v3.5) · baselines-only: BTC 500k, BTC 1M, ETH 1M** · Deadline: **2026-12-22 23:59 CET**
 
 | Property | Value |
 | --- | --- |
@@ -9,7 +9,7 @@
 | Task | Binary classification: `y = 1[close(t+15) > close(t)]` on the symbol's continuous 1-minute grid |
 | Features | 24 point-in-time features (ret/rv/range windows, close_loc, log volume/quote/trades, volume_z_60, taker ratios/imbalance, tod/dow sin/cos); no retail indicators (no RSI/SMA) |
 | Splits | Chronological 70/15/15 per symbol: train 1,073,410 · validation 230,004 · test 230,021; 15-bar embargo at both boundaries; 120-bar warm-up purge; 15-bar tail purge |
-| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 5 of 11 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 6 pending fits are not attempted, not because all probabilities are cached (cache status: partial, 5/11 keys) |
+| Live setup | Hosted `tabpfn-client`; TabPFN-4 `v4_default`, `n_estimators=4`; TabPFN-3.5 `v3.5_default` at 1M if offered; 7 of 8 rung probability sets cached in `results/live_cache.npz`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted, not because all probabilities are cached (cache status: partial, 7/8 keys) |
 | BTCUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | ETHUSDT rows | 1,533,435 post-embargo analysed rows (1,533,465 after warm-up/tail removal and before embargo; 1,533,600 raw downloaded, 0 duplicates removed, 0 missing minutes, 35 SHA-256-verified monthly zips, 23 in microsecond format) |
 | Hardware | Apple M3 Max · 14 cores · 36.0 GB RAM · Python 3.12.12 |
@@ -40,8 +40,8 @@
 | 50k | 50,000 | 0.5152 | 0.5229 | 0.5107 | 0.2537 | -0.0139 | 0.7012 | 0.0489 | 2.4137 | 19.7570 |
 | 100k | 100,000 | 0.5163 | 0.5245 | 0.5113 | 0.2510 | -0.0040 | 0.6954 | 0.0322 | 4.4157 | 21.7128 |
 | 250k | 250,000 | 0.5173 | 0.5300 | 0.5177 | 0.2497 | +0.0010 | 0.6926 | 0.0194 | 12.1702 | 37.0888 |
-| 500k | 500,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
-| 1M | 1,000,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| 500k | 500,000 | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** |
+| 1M | 1,000,000 | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** |
 | full | 1,073,410 | 0.5206 | 0.5314 | 0.5226 | 0.2492 | +0.0033 | 0.6916 | 0.0096 | 32.5407 | 131.1848 |
 
 ### Full-context arm comparison (BTCUSDT)
@@ -53,7 +53,9 @@
 | Logistic Regression | 0.5127 | 0.5210 | 0.5123 | 0.2497 | +0.0012 | 0.6926 | 0.0108 | 0 / 0 |
 | Climatology | 0.4930 | n/a | n/a | 0.2500 | +0.0000 | 0.6932 | 0.0088 | 0 / 0 |
 
-> **PENDING live fits:** BTC 500k, BTC 1M, BTC 1M (v3.5), ETH 100k, ETH 1M, ETH full. **PENDING** rows have no cached live prediction yet; the baselines below are complete and not affected.
+> **PENDING live fits:** BTC 1M (v3.5). **PENDING** rows have no cached live prediction yet; the baselines below are complete and not affected.
+
+> **Declared baselines-only live arms:** BTC 500k, BTC 1M, ETH 1M (see the declared scope section below). **BASELINES ONLY** rows show the baselines for that rung instead of a live fit.
 
 **Scaling in one line:** BTCUSDT goes from PR-AUC 0.5178 and BSS -0.0177 at 10,000 rows to PR-AUC 0.5226 and BSS +0.0033 at full context (1,073,410 rows).
 
@@ -89,9 +91,9 @@
 
 | Context | Train rows | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Fit s | Predict s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 100k | 100,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
-| 1M | 1,000,000 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
-| full | 1,073,410 | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| 100k | 100,000 | 0.5196 | 0.5273 | 0.5176 | 0.2530 | -0.0117 | 0.6997 | 0.0467 | 4.5466 | 27.4850 |
+| 1M | 1,000,000 | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** | **BASELINES ONLY** |
+| full | 1,073,410 | 0.5278 | 0.5410 | 0.5314 | 0.2488 | +0.0049 | 0.6908 | 0.0114 | 27.4419 | 128.1010 |
 
 **HistGradientBoosting (baseline, all rungs complete)**
 
@@ -105,7 +107,7 @@
 
 | Arm | Accuracy | ROC-AUC | PR-AUC | Brier | BSS | Log-Loss | ECE10 | Credits (est / actual) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **TabPFN-4 (v4_default, 4 estimators)** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** | **PENDING** |
+| **TabPFN-4 (v4_default, 4 estimators)** | 0.5278 | 0.5410 | 0.5314 | 0.2488 | +0.0049 | 0.6908 | 0.0114 | 2,984,826 / 2,984,826 |
 | HistGradientBoosting | 0.5258 | 0.5362 | 0.5266 | 0.2491 | +0.0038 | 0.6914 | 0.0111 | 0 / 0 |
 | Logistic Regression | 0.5205 | 0.5343 | 0.5245 | 0.2494 | +0.0027 | 0.6919 | 0.0140 | 0 / 0 |
 | Climatology | 0.4956 | n/a | n/a | 0.2501 | +0.0000 | 0.6933 | 0.0089 | 0 / 0 |
@@ -151,6 +153,7 @@ Paired UTC-day block bootstrap: 1000 replicates over 160 UTC-day blocks (230,021
 | BTCUSDT | full | TabPFN-4 (v4_default, 4 estimators) | 0.5137 | +0.0022 | 0.2495 |
 | BTCUSDT | full | HistGradientBoosting | 0.5156 | +0.0023 | 0.2495 |
 | BTCUSDT | full | Logistic Regression | 0.5032 | +0.0004 | 0.2499 |
+| ETHUSDT | full | TabPFN-4 (v4_default, 4 estimators) | 0.5258 | +0.0041 | 0.2491 |
 | ETHUSDT | full | HistGradientBoosting | 0.5222 | +0.0029 | 0.2494 |
 | ETHUSDT | full | Logistic Regression | 0.5205 | +0.0022 | 0.2496 |
 
@@ -158,18 +161,21 @@ Paired UTC-day block bootstrap: 1000 replicates over 160 UTC-day blocks (230,021
 
 | Key | Symbol | Context | Arm | Train rows | Test rows | Estimated cost | Status |
 | --- | --- | --- | --- | ---: | ---: | ---: | --- |
-| BTCUSDT__v4_default__n4__500k | BTCUSDT | 500k | TabPFN-4 (v4_default, 4 estimators) | 500,000 | 230,021 | 1,064,132 | **PENDING** |
-| BTCUSDT__v4_default__n4__1M | BTCUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **PENDING** |
 | BTCUSDT__v3.5_default__n4__1M | BTCUSDT | 1M | TabPFN-3.5 (v3.5_default, 4 estimators) | 1,000,000 | 230,021 | 1,492,413 | **PENDING** |
-| ETHUSDT__v4_default__n4__100k | ETHUSDT | 100k | TabPFN-4 (v4_default, 4 estimators) | 100,000 | 230,021 | 227,410 | **PENDING** |
-| ETHUSDT__v4_default__n4__1M | ETHUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **PENDING** |
-| ETHUSDT__v4_default__n4__full | ETHUSDT | full | TabPFN-4 (v4_default, 4 estimators) | 1,073,410 | 230,021 | 2,984,826 | **PENDING** |
 
-Total estimated cost of pending live fits: 11,738,433 credits.
+Total estimated cost of pending live fits: 1,492,413 credits.
+
+> **Charged but not cached:** `BTCUSDT/v3.5/1M` used 1,492,413 credits (status `charged_no_cache`, error `ProcessKilledBeforeCacheWrite`). No prediction cache exists for this fit. Daily spend on 2026-12-22 UTC is 4,704,649 of 5,000,000 credits; the daily reset is after the deadline, so the fit stays **PENDING**.
 
 ## Declared baselines-only live arms
 
-No live fit is declared baselines-only; the full planned live scope is in use.
+| Key | Symbol | Context | Arm | Train rows | Test rows | Quote not spent | Status |
+| --- | --- | --- | --- | ---: | ---: | ---: | --- |
+| BTCUSDT__v4_default__n4__500k | BTCUSDT | 500k | TabPFN-4 (v4_default, 4 estimators) | 500,000 | 230,021 | 1,064,132 | **BASELINES ONLY** |
+| BTCUSDT__v4_default__n4__1M | BTCUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **BASELINES ONLY** |
+| ETHUSDT__v4_default__n4__1M | ETHUSDT | 1M | TabPFN-4 (v4_default, 4 estimators) | 1,000,000 | 230,021 | 2,984,826 | **BASELINES ONLY** |
+
+Reason: Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.
 
 ## Live credit ledger
 
@@ -181,8 +187,11 @@ No live fit is declared baselines-only; the full planned live scope is in use.
 | `BTCUSDT/v4/100k` | 227,410 | 227,410 | 0 | ok |
 | `BTCUSDT/v4/250k` | 468,281 | 468,281 | 0 | ok |
 | `BTCUSDT/v4/500k` | 1,064,132 | 0 | 2 | failed |
+| `ETHUSDT/v4/full` | 2,984,826 | 2,984,826 | 0 | ok |
+| `ETHUSDT/v4/100k` | 227,410 | 227,410 | 0 | ok |
+| `BTCUSDT/v3.5/1M` | 1,492,413 | 1,492,413 | 0 | charged_no_cache |
 
-Ledger totals: spent 3,971,953 credits, reserved 0 credits, cap 16,000,000, daily limit 5,000,000 (2026-12-21 UTC), spent today 3,971,953 credits.
+Ledger totals: spent 8,676,602 credits, reserved 0 credits, cap 16,000,000, daily limit 5,000,000 (2026-12-22 UTC), spent today 4,704,649 credits.
 
 ## Preflight, balance and credit guard
 
@@ -196,7 +205,7 @@ Ledger totals: spent 3,971,953 credits, reserved 0 credits, cap 16,000,000, dail
 | Safe cap (min of cap and remaining + committed) | 16,000,000 |
 | Available to spend (min of cap − committed, remaining) | 12,028,047 |
 | Total planned quote (full plan) | 15,710,386 |
-| Remaining plan quote (uncached, not skipped) | 11,738,433 |
+| Remaining plan quote (uncached, not skipped) | 4,704,649 |
 | Daily token limit (resets 00:00 UTC) | 5,000,000 |
 | Full-context quote (max) | 2,984,826 |
 | TabPFN-3.5 offered by list_available_models | yes |
@@ -263,7 +272,7 @@ cd door-01-go-big-tabpfn4
 
 Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST_RESET.md).
 
-5 of 11 live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the 6 pending fits are not attempted. LSE rows never touch disk.
+7 of 8 live rung probability sets are cached in `results/live_cache.npz` + `results/live_cache_meta.json`; a cache-only rerun makes 0 new API calls because the 1 pending fit(s) are not attempted. LSE rows never touch disk.
 
 ## Video and platform draft
 
@@ -271,8 +280,8 @@ Post-reset live completion plan (exact guarded commands): [`POST_RESET.md`](POST
 - Platform short description draft: [`PLATFORM_DESCRIPTION.md`](PLATFORM_DESCRIPTION.md)
 
 **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) —
-175.9 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.4 MB.
-Scene starts: ≈0:00 title, 0:08 dataset, 0:45 method & credit guard, 1:21 BTC ladder chart, 1:46 calibration reliability, 2:03 bootstrap & ETH & LSE, 2:40 takeaway. Generated reproducibly by
+174.8 s, 1920×1080 (16:9), H.264 video + AAC stereo voice-over, 8.4 MB.
+Scene starts: ≈0:00 title, 0:08 dataset, 0:45 method & credit guard, 1:21 BTC ladder chart, 1:46 calibration reliability, 2:03 bootstrap & ETH & LSE, 2:39 takeaway. Generated reproducibly by
 [`src/record_demo_video.py`](src/record_demo_video.py): narration and deck numbers from
 `results/metrics.json`, shared local neural Kokoro voice `af_heart` (speed 1.15) from
 `../shared/tts_voice.py`, shared KC Terminal deck and ffmpeg pipeline from

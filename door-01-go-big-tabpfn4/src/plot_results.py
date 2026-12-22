@@ -107,7 +107,14 @@ def build_ladder_option(payload: Dict[str, Any], symbol: str) -> Tuple[Dict[str,
     arm = V4_ARM if any(V4_ARM in r["arms"] for r in symbol_block["rungs"]) else HGB_ARM
     labels, pr_primary, rows, _ = _rung_series(symbol_block, arm, "pr_auc")
     _, bss_primary, _, _ = _rung_series(symbol_block, arm, "bss")
-    pending_labels = [r["context"]["label"] for r in symbol_block["rungs"] if V4_ARM not in r["arms"]]
+    skipped_set = {
+        str(item.get("label"))
+        for item in payload.get("skipped_live_fits") or []
+        if item.get("symbol") == symbol and item.get("arm") == V4_ARM
+    }
+    missing_labels = [r["context"]["label"] for r in symbol_block["rungs"] if V4_ARM not in r["arms"]]
+    pending_labels = [label for label in missing_labels if label not in skipped_set]
+    skipped_labels = [label for label in missing_labels if label in skipped_set]
     _, pr_hgb, _, _ = _rung_series(symbol_block, HGB_ARM, "pr_auc")
     _, bss_hgb, _, _ = _rung_series(symbol_block, HGB_ARM, "bss")
     _, pr_logreg, _, _ = _rung_series(symbol_block, LOGREG_ARM, "pr_auc")
@@ -171,10 +178,16 @@ def build_ladder_option(payload: Dict[str, Any], symbol: str) -> Tuple[Dict[str,
     cache_meta = payload["meta"].get("live_cache") or {}
     cache_status = cache_meta.get("status") or ("complete" if payload["meta"].get("live_tabpfn_used") else "empty")
     pending_text = ", ".join(pending_labels)
+    skipped_text = ", ".join(skipped_labels)
     if cache_status == "complete":
         mode_tag = "live TabPFN-4"
     elif arm == V4_ARM:
-        mode_tag = "PENDING: %s" % pending_text
+        parts = []
+        if pending_labels:
+            parts.append("PENDING: %s" % pending_text)
+        if skipped_labels:
+            parts.append("BASELINES ONLY: %s" % skipped_text)
+        mode_tag = " · ".join(parts) if parts else "live TabPFN-4"
     else:
         mode_tag = "TabPFN-4 PENDING"
     if arm == V4_ARM:
@@ -188,6 +201,8 @@ def build_ladder_option(payload: Dict[str, Any], symbol: str) -> Tuple[Dict[str,
         )
         if pending_labels:
             takeaway += " PENDING live fits: %s." % pending_text
+        if skipped_labels:
+            takeaway += " Declared baselines-only: %s." % skipped_text
     else:
         takeaway = (
             "Live TabPFN-4 PENDING for %s. HistGB baseline full context reaches PR-AUC %s and BSS %s, versus PR-AUC %s and BSS %s at %s."

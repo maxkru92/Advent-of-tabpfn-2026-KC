@@ -1,0 +1,10 @@
+{
+  "mode": "path_b_prime",
+  "skipped_keys": [
+    "BTCUSDT|v4|500k",
+    "BTCUSDT|v4|1M",
+    "ETHUSDT|v4|1M"
+  ],
+  "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.",
+  "updated_utc": "2026-12-22T01:02:24Z"
+}

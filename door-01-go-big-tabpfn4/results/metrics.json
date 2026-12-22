@@ -71,27 +71,28 @@
       "file": "results/live_cache.npz",
       "meta": "results/live_cache_meta.json",
       "status": "partial",
-      "keys_expected": 11,
-      "keys_found": 5,
+      "keys_expected": 8,
+      "keys_found": 7,
       "cached_keys": [
         "BTCUSDT__v4_default__n4__100k",
         "BTCUSDT__v4_default__n4__10k",
         "BTCUSDT__v4_default__n4__250k",
         "BTCUSDT__v4_default__n4__50k",
-        "BTCUSDT__v4_default__n4__full"
-      ],
-      "pending_keys": [
-        "BTCUSDT__v4_default__n4__500k",
-        "BTCUSDT__v4_default__n4__1M",
-        "BTCUSDT__v3.5_default__n4__1M",
+        "BTCUSDT__v4_default__n4__full",
         "ETHUSDT__v4_default__n4__100k",
-        "ETHUSDT__v4_default__n4__1M",
         "ETHUSDT__v4_default__n4__full"
       ],
-      "skipped_keys": [],
-      "scope_mode": "full",
-      "scope_reason": "full planned live scope",
-      "credits_actual_used": 3971953,
+      "pending_keys": [
+        "BTCUSDT__v3.5_default__n4__1M"
+      ],
+      "skipped_keys": [
+        "BTCUSDT__v4_default__n4__500k",
+        "BTCUSDT__v4_default__n4__1M",
+        "ETHUSDT__v4_default__n4__1M"
+      ],
+      "scope_mode": "path_b_prime",
+      "scope_reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M.",
+      "credits_actual_used": 7184189,
       "retries": 0,
       "rerun_api_calls": 0
     },
@@ -1527,6 +1528,50 @@
                 "ece": 0.081468,
                 "ece_bins": 10
               }
+            },
+            "tabpfn4_v4": {
+              "metrics": {
+                "n": 230021,
+                "positive_rate": 0.495563,
+                "reference_rate": 0.50417,
+                "accuracy": 0.519648,
+                "roc_auc": 0.527311,
+                "pr_auc": 0.517564,
+                "brier": 0.252989,
+                "brier_reference": 0.250054,
+                "bss": -0.011736,
+                "log_loss": 0.699702,
+                "ece": 0.046717,
+                "ece_bins": 10
+              },
+              "runtime": {
+                "fit_seconds": 4.546567,
+                "predict_seconds": 27.485002
+              },
+              "credits": {
+                "estimated": 227410,
+                "actual": 227410,
+                "retries": 0,
+                "cache_hit": true
+              },
+              "disjoint_metrics": {
+                "n": 15335,
+                "positive_rate": 0.492207,
+                "reference_rate": 0.50417,
+                "accuracy": 0.520704,
+                "roc_auc": 0.529428,
+                "pr_auc": 0.518185,
+                "brier": 0.252498,
+                "brier_reference": 0.250082,
+                "bss": -0.009661,
+                "log_loss": 0.698553,
+                "ece": 0.04714,
+                "ece_bins": 10
+              },
+              "model_path": "v4_default",
+              "n_estimators": 4,
+              "pricing_version": "tabpfn_v4_2026_11",
+              "live_cache_key": "ETHUSDT__v4_default__n4__100k"
             }
           }
         },
@@ -1793,6 +1838,50 @@
                 "ece": 0.018822,
                 "ece_bins": 10
               }
+            },
+            "tabpfn4_v4": {
+              "metrics": {
+                "n": 230021,
+                "positive_rate": 0.495563,
+                "reference_rate": 0.5045,
+                "accuracy": 0.52783,
+                "roc_auc": 0.540959,
+                "pr_auc": 0.531354,
+                "brier": 0.248827,
+                "brier_reference": 0.25006,
+                "bss": 0.00493,
+                "log_loss": 0.690796,
+                "ece": 0.011382,
+                "ece_bins": 10
+              },
+              "runtime": {
+                "fit_seconds": 27.441926,
+                "predict_seconds": 128.100969
+              },
+              "credits": {
+                "estimated": 2984826,
+                "actual": 2984826,
+                "retries": 0,
+                "cache_hit": true
+              },
+              "disjoint_metrics": {
+                "n": 15335,
+                "positive_rate": 0.492207,
+                "reference_rate": 0.5045,
+                "accuracy": 0.526117,
+                "roc_auc": 0.539513,
+                "pr_auc": 0.525791,
+                "brier": 0.24906,
+                "brier_reference": 0.25009,
+                "bss": 0.00412,
+                "log_loss": 0.691267,
+                "ece": 0.014928,
+                "ece_bins": 10
+              },
+              "model_path": "v4_default",
+              "n_estimators": 4,
+              "pricing_version": "tabpfn_v4_2026_11",
+              "live_cache_key": "ETHUSDT__v4_default__n4__full"
             }
           }
         }
@@ -2467,7 +2556,7 @@
       }
     ],
     "total_quoted": 15710386,
-    "remaining_plan_quoted": 11738433,
+    "remaining_plan_quoted": 4704649,
     "completed_keys": [
       "BTCUSDT|v4|100k",
       "BTCUSDT|v4|10k",
@@ -2475,7 +2564,11 @@
       "BTCUSDT|v4|50k",
       "BTCUSDT|v4|full"
     ],
-    "skipped_keys": [],
+    "skipped_keys": [
+      "BTCUSDT|v4|1M",
+      "BTCUSDT|v4|500k",
+      "ETHUSDT|v4|1M"
+    ],
     "full_quote_max": 2984826,
     "planned_fits": 11,
     "daily_limit": 5000000,
@@ -2489,28 +2582,6 @@
   },
   "pending_live_fits": [
     {
-      "key": "BTCUSDT__v4_default__n4__500k",
-      "symbol": "BTCUSDT",
-      "label": "500k",
-      "arm": "tabpfn4_v4",
-      "model_path": "v4_default",
-      "n_train": 500000,
-      "n_test": 230021,
-      "estimated_cost": 1064132,
-      "status": "PENDING"
-    },
-    {
-      "key": "BTCUSDT__v4_default__n4__1M",
-      "symbol": "BTCUSDT",
-      "label": "1M",
-      "arm": "tabpfn4_v4",
-      "model_path": "v4_default",
-      "n_train": 1000000,
-      "n_test": 230021,
-      "estimated_cost": 2984826,
-      "status": "PENDING"
-    },
-    {
       "key": "BTCUSDT__v3.5_default__n4__1M",
       "symbol": "BTCUSDT",
       "label": "1M",
@@ -2520,20 +2591,38 @@
       "n_test": 230021,
       "estimated_cost": 1492413,
       "status": "PENDING"
-    },
+    }
+  ],
+  "skipped_live_fits": [
     {
-      "key": "ETHUSDT__v4_default__n4__100k",
-      "symbol": "ETHUSDT",
-      "label": "100k",
+      "key": "BTCUSDT__v4_default__n4__500k",
+      "preflight_key": "BTCUSDT|v4|500k",
+      "symbol": "BTCUSDT",
+      "label": "500k",
       "arm": "tabpfn4_v4",
       "model_path": "v4_default",
-      "n_train": 100000,
+      "n_train": 500000,
       "n_test": 230021,
-      "estimated_cost": 227410,
-      "status": "PENDING"
+      "estimated_cost": 1064132,
+      "status": "BASELINES_ONLY",
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
+    },
+    {
+      "key": "BTCUSDT__v4_default__n4__1M",
+      "preflight_key": "BTCUSDT|v4|1M",
+      "symbol": "BTCUSDT",
+      "label": "1M",
+      "arm": "tabpfn4_v4",
+      "model_path": "v4_default",
+      "n_train": 1000000,
+      "n_test": 230021,
+      "estimated_cost": 2984826,
+      "status": "BASELINES_ONLY",
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
     },
     {
       "key": "ETHUSDT__v4_default__n4__1M",
+      "preflight_key": "ETHUSDT|v4|1M",
       "symbol": "ETHUSDT",
       "label": "1M",
       "arm": "tabpfn4_v4",
@@ -2541,28 +2630,17 @@
       "n_train": 1000000,
       "n_test": 230021,
       "estimated_cost": 2984826,
-      "status": "PENDING"
-    },
-    {
-      "key": "ETHUSDT__v4_default__n4__full",
-      "symbol": "ETHUSDT",
-      "label": "full",
-      "arm": "tabpfn4_v4",
-      "model_path": "v4_default",
-      "n_train": 1073410,
-      "n_test": 230021,
-      "estimated_cost": 2984826,
-      "status": "PENDING"
+      "status": "BASELINES_ONLY",
+      "reason": "Corrected Path B' (daily token limit 5,000,000; no Prior Labs increase). Declared live scope: ETHUSDT v4 full (2,984,826) and ETHUSDT v4 100k (227,410) cached; BTCUSDT v3.5 1M (1,492,413) was quoted, charged and completed server-side, but the host process was killed before the prediction cache was written, so no live probabilities exist. Daily tokens used 4,704,649 of 5,000,000 (resets 2026-12-23 00:00 UTC, after the deadline), so it cannot be re-run. Declared baselines-only: BTCUSDT v4 500k, BTCUSDT v4 1M (duplicates cached BTC v4 full top context) and ETHUSDT v4 1M."
     }
   ],
-  "skipped_live_fits": [],
   "live_ledger": {
     "cap": 16000000,
     "safe_cap": 16000000,
     "daily_limit": 5000000,
-    "daily_date": "2026-12-21",
-    "spent_today": 3971953,
-    "spent": 3971953,
+    "daily_date": "2026-12-22",
+    "spent_today": 4704649,
+    "spent": 8676602,
     "reserved": 0,
     "entries": [
       {
@@ -2612,6 +2690,31 @@
         "retries": 2,
         "status": "failed",
         "error": "RuntimeError"
+      },
+      {
+        "key": "ETHUSDT|v4|full",
+        "estimated_cost": 2984826,
+        "actual_used": 2984826,
+        "retries": 0,
+        "status": "ok",
+        "over_quote": false
+      },
+      {
+        "key": "ETHUSDT|v4|100k",
+        "estimated_cost": 227410,
+        "actual_used": 227410,
+        "retries": 0,
+        "status": "ok",
+        "over_quote": false
+      },
+      {
+        "key": "BTCUSDT|v3.5|1M",
+        "estimated_cost": 1492413,
+        "actual_used": 1492413,
+        "retries": 0,
+        "status": "charged_no_cache",
+        "over_quote": false,
+        "error": "ProcessKilledBeforeCacheWrite"
       }
     ]
   },
