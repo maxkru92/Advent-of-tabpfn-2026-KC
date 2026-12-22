@@ -8,10 +8,18 @@
 | **Opens** | Open now (scaffold published) |
 | **Deadline** | 2027-01-05 (5 January 2027) |
 | **Dataset** | [`shared/datasets/door15_rel_vol_regime.parquet`](../shared/datasets/door15_rel_vol_regime.parquet) |
+| **Track** | **Track 1 (Apply it)** — TabPFN-Rel on a relational schema, honest negative result (see below) |
 | **Task** | Relational tabular benchmark — next-4-hour volatility expansion from a 4-table star schema, plus a leaky negative control |
 | **Primary metrics** | PR-AUC, ROC-AUC, Brier score, Brier Skill Score, log loss, ECE, glue LOC / setup complexity |
 
 ## Objective
+
+**Track 1 (Apply it).** This entry applies hosted TabPFN-Rel to a relational
+schema and reports an honest negative result: TabPFN-Rel trails every clean
+baseline arm. The schema is deliberately flat (1:1 bar-keyed child tables,
+only `market_sessions` many-to-one), so it is not a genuinely relational
+problem that is painful to flatten — relational added value is barely
+possible by construction, and none was found.
 
 **REL = relational TabPFN-Rel + reliability.** A forecast is only useful when
 its confidence is trustworthy and the relational pipeline is leakage-safe. This
@@ -37,7 +45,7 @@ test split:
 | Size | 0.548 MB (Parquet, zstd) |
 | Positive rate | 0.254 (test: 0.2388; 149 positives) |
 | Time range | 2024-04-26 → 2026-09-18 (UTC) |
-| Splits | train 2,915 · validation 625 · test 624 (chronological by timestamp) |
+| Splits | train 2,915 · validation 625 · test 624 (chronological by timestamp); validation split is reserved and **unused** by every arm (no early stopping, no model selection) |
 | Sessions | 601 session dates (`session_id = SYYYY-MM-DD`) |
 
 Feature groups:
@@ -107,8 +115,20 @@ changing the committed analytical tables:
   relevant `PredictiveContext` splits are train 2,915 / validation 625 / test 624
   entities; the frozen `at_timestamp` prediction cutoff is
   `2026-09-18 16:00:01` UTC and the identity maps the 624 official test bars.
+  Note on `metrics.json`: `rpi.split_rows` (`train 2915 / val 625 / test 1`)
+  counts rows of the internal `PredictiveContext` source tables
+  (`ctx._source._tables[name].df` in `run_tabpfn_rel_live`), where the test
+  table holds the single test anchor timestamp — it is a timestamp-grid
+  artifact, **not** the number of scored entities. Scoring uses
+  `PredictiveQuery(entities=test_bar_ids, at_timestamp="test_timestamp")`
+  over all 624 test bars, matching `rows_test = 624` for every arm.
 - Session features are limited to `weekday`, `vix_open` and `vix_regime_code`
   (known at session open); `n_hours` is excluded from the RPI feature graph.
+  Caveat: the manual-flattening arms do include `n_hours`
+  (`manual_flattening.py`), although the final session length is only known
+  at session close — so the manual arms are not strictly point-in-time pure
+  on that one column, while the TabPFN-Rel arm is. This favours the manual
+  baselines by an unquantified amount; metrics are reported as run.
 
 ## Benchmark arms & protocol
 
@@ -140,10 +160,15 @@ Brier score, Brier Skill Score (BSS = 1 − Brier / Brier_climatology with train
 prevalence 0.2539), log loss, ECE (10 equal-width bins). Complexity: **Lines of
 Glue Code** (token-bearing physical lines of bespoke dataset-preparation code;
 blank/comment lines excluded) plus setup steps, engineered feature count and
-measured feature-engineering time. The reusable generic loader (`111` lines),
-schema builder (`254` lines) and the live RPI schema adapter (`173` lines,
-`src/live_backends.py::build_tabpfn_rel_spec`) are reported separately and
-excluded from arm glue LOC. Timing measurements live only in
+measured feature-engineering time. Honest live-path accounting (verified with
+`src/glue_loc.py`): the live TabPFN-Rel path is
+`build_tabpfn_rel_spec` (`173` lines) + `run_tabpfn_rel_live` (`62` lines) =
+**235 hand-written lines**, which **exceeds** the 168 manual-flattening lines
+(165 in `manual_flattening.py` + 3-line wrapper). The schema builder (`254`
+lines) and generic loader (`111` lines) come on top and are reported
+separately. The `7` LOC figure in `metrics.json` is only the offline
+`prepare_relational_frame` auto-join path — it is not the live setup cost,
+and no setup-simplicity advantage is claimed for the live Rel arm. Timing measurements live only in
 [`results/timing.json`](results/timing.json); row-level test probabilities live
 only in [`results/predictions_test.csv`](results/predictions_test.csv) (624 rows);
 [`results/metrics.json`](results/metrics.json) is compact (no raw probability
@@ -167,20 +192,23 @@ Official test split (624 rows, 23.9% positive):
 | Single-Table | 11 | 0.6693 | 0.3995 | 0.1699 | +0.0666 | 0.5180 | **0.0190** | 3 | 2 |
 | Manual Flattening + GBDT | 44 | **0.6953** | 0.4174 | **0.1662** | **+0.0870** | **0.5101** | 0.0456 | 168 | 6 |
 | **Manual PIT + TabPFN-4 · live** | 44 | 0.6827 | **0.4223** | 0.1672 | +0.0815 | 0.5127 | 0.0363 | 168 | 6 |
-| TabPFN-Rel · live RPI (`tabpfn-rel` client) | 432 | 0.6613 | 0.3545 | 0.1796 | +0.0133 | 0.5429 | 0.0871 | 7 (+173 RPI adapter) | 3 |
+| TabPFN-Rel · live RPI (`tabpfn-rel` client) | 432 | 0.6613 | 0.3545 | 0.1796 | +0.0133 | 0.5429 | 0.0871 | 235 live (173 spec + 62 runner; +254 schema builder, +111 loader; 7 = offline path only) | 3 |
 | Leaky-Naive-SQL-Join — **TRAP, excluded** | 106 | 0.8234 | 0.7043 | 0.1229 | +0.3246 | 0.4004 | 0.0479 | 221 | 7 |
 
 **Headline (live):** **Manual PIT + TabPFN-4** has the highest clean PR-AUC
 (**0.4223** vs 0.4174 for Manual Flattening + GBDT, +0.0049), while Manual
 Flattening + GBDT keeps the best clean Brier/BSS (+0.0870 vs +0.0815) and
-Single-Table has the best ECE (0.0190) but the lowest clean PR-AUC (0.3995).
+Single-Table has the best ECE (0.0190) and the second-lowest clean PR-AUC
+(0.3995); the lowest clean PR-AUC is TabPFN-Rel's 0.3545.
 TabPFN-Rel live is an honest negative result on this relational contract:
-PR-AUC 0.3545, BSS +0.0133, ECE 0.0871 — below the single-table baseline and
-well below the offline auto-join surrogate (0.4082). The hosted default config
-(DFS depth 4, hard-pool context, 4 estimators) over 432 DFS-expanded features
-did not generalise well on 2,915 training bars with a 1:1 bar-keyed star schema;
-its advantage remains setup simplicity (7 arm glue LOC vs 168; plus the reusable
-173-line RPI schema adapter, reported separately).
+PR-AUC 0.3545, BSS +0.0133, ECE 0.0871 — below the single-table baseline
+(PR-AUC 0.3995) and last among the clean arms on every metric. The hosted
+default config (DFS depth 4, hard-pool context, 4 estimators) over 432
+DFS-expanded features did not generalise well on 2,915 training bars with a
+1:1 bar-keyed star schema. There is no setup-simplicity advantage either:
+the live Rel path is 235 hand-written lines (173 spec + 62 runner) plus the
+254-line schema builder and 111-line loader, vs 168 manual lines; the
+often-quoted 7 LOC cover only the offline auto-join path.
 
 **Leakage trap magnitude (negative control):** joining session-wide aggregates
 and next-bar values on `session_id` without `ts_utc <= anchor_ts` inflates
@@ -235,10 +263,10 @@ official-test PR-AUC; break ties by BSS then lower ECE.** Under this
 pre-registered rule the live winner is **Manual PIT + TabPFN-4** (PR-AUC
 **0.4223**, BSS +0.0815, ECE 0.0363). Manual Flattening + GBDT is a close second
 on PR-AUC (0.4174) with slightly better BSS (+0.0870) and lower log loss
-(0.5101); Single-Table keeps the lowest ECE (0.0190). TabPFN-Rel live is kept as
-the setup-simplicity arm (7 glue LOC vs 168; plus the separate 173-line RPI
-schema adapter) and as an honest failure-mode result for this bar-keyed 1:1
-relational schema. Because the clean-arm PR-AUC spread (0.3545–0.4223 over 624
+(0.5101); Single-Table keeps the lowest ECE (0.0190). TabPFN-Rel live is kept
+as an honest failure-mode result for this bar-keyed 1:1 relational schema —
+not as a setup-simplicity arm: its live path (235 lines + 254 schema builder
++ 111 loader) exceeds the 168 manual lines. Because the clean-arm PR-AUC spread (0.3545–0.4223 over 624
 test rows) carries binomial noise, treat the TabPFN-4 vs GBDT gap (+0.0049) as
 small and re-run before any production claim.
 
@@ -267,7 +295,16 @@ small and re-run before any production claim.
   numbers come from the hosted API (`tabpfn-client` v4_default; TabPFN-Rel
   client recipe with 4 estimators); service versions or quota changes can alter
   them. Offline-demo mode uses seeded sklearn surrogates and is clearly labelled.
-- **API quota / cost.** The live run consumed hosted quota; re-running `--live`
+- **Manual-arm `n_hours` caveat.** Manual arms include `n_hours` (final
+  session length, known only at session close); the RPI/TabPFN-Rel arm
+  excludes it. Manual baselines are therefore not strictly PIT-pure on that
+  column; the effect size is unquantified and metrics stand as run.
+- **Validation split unused.** The 625-row validation split is reserved but
+  used by no arm (no early stopping, tuning or selection); all selection
+  claims rest on the test split and the pre-registered decision rule.
+- **API quota / cost.** The live run consumed hosted quota, but credits/cost
+  were **not recorded** — no cost figure is reported for this door.
+  Re-running `--live`
   requires a valid credential (`.env` or environment) and consumes quota again.
   `results/timing.json` records wall-clock timings separately so `metrics.json`
   stays deterministic and wall-clock-free.
@@ -418,3 +455,9 @@ shared KC Terminal deck + Playwright + ffmpeg pipeline from
 
 **Status note:** Submission ready and verified with live hosted TabPFN-4 and
 TabPFN-Rel runs; offline-demo remains available as a deterministic fallback.
+
+## Demo video on YouTube
+
+**Watch:** [Door 15 — TabPFN REL](https://youtu.be/qXpB7HlclkQ) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

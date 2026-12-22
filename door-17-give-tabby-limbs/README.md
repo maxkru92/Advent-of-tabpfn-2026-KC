@@ -2,13 +2,13 @@
 
 > **Krupp Capital · Advent of TabPFN-4 2026** · Door 17 · Deadline: **2027-01-07** · Status: **Ready · Verified (Live TabPFN-4)**
 
-**Question:** Can a hosted TabPFN-4 model adapt a simulated 8-joint quadruped from dry ground to an icy surface with a k=200 sensor context, predict all eight joint torques in one call, warn of a fall 0.5 s ahead, and show why a leaky future sensor must be excluded?
+**Question:** Can a hosted TabPFN-4 model adapt a simulated 8-joint quadruped from dry ground to an icy surface with k=200 icy rows added to a 400-row dry context (600 sensor rows, 4,800 long-format rows), predict all eight joint torques in one batched call (active episodes × 8 joints; the sim waits on the API), warn of a fall 0.5 s ahead, and show why a leaky future sensor must be excluded?
 
 | | |
 | --- | --- |
 | **Status** | **Ready · Verified (Live TabPFN-4)** — genuine hosted API run (`meta.mode = "live"`, `meta.verified_live = true`, `meta.live_api_called = true`) |
 | **Deadline** | 2027-01-07 |
-| **Task** | Few-shot multi-output torque control (8 torques in one `predict` call) + calibrated binary 0.5 s fall warning |
+| **Task** | Few-shot multi-output torque control (8 torques in one batched `predict` call over active episodes × 8 joints) + calibrated binary 0.5 s fall warning |
 | **Dataset** | [`data/quadruped_sensor_logs.parquet`](data/quadruped_sensor_logs.parquet) — 3,685 rows · 30 sensor channels · 8 torque targets · 45 MuJoCo Ant-v5 episodes |
 | **Splits** | Episode-disjoint: train 17 episodes / 1,516 rows · validation 12 / 988 · test 16 icy episodes / 1,181 rows (60 positives) |
 | **Scenarios** | `dry_floor` (friction 1.0) · `icy_floor_parcel` (friction 0.25, +25% torso mass) · `icy_gust_perturbation` (ice + lateral impulses) |
@@ -24,7 +24,7 @@ Door 17 gives a simulated quadruped limbs: every 20 Hz control step maps a 30-ch
 
 ## Dataset — 30 sensor channels, 8 torques, 0.5 s fall label
 
-- **Source:** `data/quadruped_sensor_logs.parquet`, generated deterministically by `src/collect_logs.py` with MuJoCo Ant-v5 (expert rollouts across three scenarios; 45 episodes, 3,685 rows). It is a self-contained simulated sensor log, separate from the three shared market datasets.
+- **Source:** `data/quadruped_sensor_logs.parquet`, generated deterministically by `src/collect_logs.py` with MuJoCo Ant-v5 (45 episodes, 3,685 rows). The expert is a scripted, scenario-aware PD/gait controller, so TabPFN-4 imitates hand-written control that knows the scenario — not a learned or physical-robot policy. It is a self-generated simulated sensor log (not a public dataset), separate from the three shared market datasets.
 - **30 features:** 18 core sensor states (torso height, upright orientation, linear/angular velocity, joint angles, etc.) + 8 joint velocities + 4 foot contact indicators. No future or leaky column is in the clean feature set.
 - **Targets:** 8 continuous torques `tau_0..tau_7` (expert imitation labels) and the binary warning target `fall_within_10_steps` (a fall in the next 10 steps at 20 Hz = 0.5 s).
 - **Splits (strict episode separation; fail-closed data gate):**
@@ -128,7 +128,7 @@ flowchart LR
 
 **Decision-rule winner:** **Ridge baseline (dry + k=200 ice)** — mean episode reward **62.75**, mean survival **80.1** steps, fall rate **31.2%** (5/16 episodes), test action MSE **0.033051**. The leaky TRAP reaches 77.18 reward / 97.2 steps, but is excluded.
 
-**Fall-warning gate (calibrated `P_fall >= 0.55`):** The 0.55 threshold fired on 1 of 16 episodes (1 gate trigger total, max calibrated P_fall 0.651); 23 held-out test rows exceed 0.55 and receive the recovery-crouch action in the action-MSE evaluation. Gate evaluated at 10.0 Hz with a 0.5 s (10-step) recovery crouch; calibration = `isotonic_regression_fit_on_validation`.
+**Fall-warning gate (calibrated `P_fall >= 0.55`):** The 0.55 threshold fired on 1 of 16 episodes (1 gate trigger total, max calibrated P_fall 0.651) and gave no closed-loop gain: gated reward 59.17 vs 59.26 ungated few-shot, same 75.2 mean steps and 43.8% fall rate; 23 held-out test rows exceed 0.55 and receive the recovery-crouch action in the action-MSE evaluation. Gate evaluated at 10.0 Hz with a 0.5 s (10-step) recovery crouch; calibration = `isotonic_regression_fit_on_validation`, fitted on 988 validation rows / 30 positives. The headline warning metrics are post-calibration: raw classifier Brier 0.0601 / BSS -0.2220 / ROC-AUC 0.8737 / ECE-10 0.0710 vs calibrated 0.0313 / +0.3632 / 0.8644 / 0.0149 — calibration, not the raw classifier, produces the positive BSS.
 
 **0.5 s-ahead fall warning — proper scoring rules on the 1,181 held-out test rows (60 positives):**
 
@@ -156,7 +156,7 @@ Both charts are deterministic KC Terminal Cards rendered through `../shared/kc_e
 
 ![Door 17 — unadapted slip on ice vs TabPFN-4 few-shot with live P_fall gauge](results/tabby_quadruped_control.gif)
 
-*Replay from committed `results/live_cache.npz`: episode `test_gust_3100` (icy_gust_perturbation, seed 3100); unadapted MLP survives 34 steps (falls), TabPFN-4 few-shot + gate survives 100 steps (stays up), 0 gate triggers, max calibrated P_fall 0.054. GIF: 100 frames × 70 ms = 7.0 s, 960×600 px, 6.24 MB.*
+*Replay of cached actions from committed `results/live_cache.npz`, single selected episode `test_gust_3100` (icy_gust_perturbation, seed 3100): unadapted MLP survives 34 steps (falls), TabPFN-4 few-shot + gate survives 100 steps (stays up), 0 gate triggers, max calibrated P_fall 0.054. This episode is not the average: across all 16 test episodes few-shot averages 75.2 steps / 43.8% falls vs MLP 79.6 steps / 50.0% falls, and Ridge wins reward 62.75 vs few-shot 59.26. GIF: 100 frames × 70 ms = 7.0 s, 960×600 px, 6.24 MB.*
 
 ## Timing — cold fit vs warm cached step (live)
 
@@ -168,12 +168,12 @@ Wall-clock timings live only in `results/timing.json`; `results/metrics.json` is
 | Cold fit — few-shot regressor (4,800 long rows) | 2.79 s |
 | Cold fit — warning classifier (600 rows) | 1.69 s |
 | Cold fit total (all three fits) | 19.35 s |
-| Warm cached predict step — few-shot batch (active states × 8 joints, per 20 Hz step) | mean 1365 ms · median 1156 ms |
+| Warm cached predict step — few-shot batch (active states × 8 joints, per 20 Hz step) | mean 1365 ms · median 1156 ms · max 12,103 ms |
 | Warm cached predict step — zero-shot batch | mean 1170 ms |
 | Warm cached predict step — warning classifier (10 Hz) | mean 1159 ms |
 | Live API calls | 3 fits · 254 cached predicts |
 
-**Latency caveat:** the warm step is one batched hosted TabPFN-4 predict call covering all active control states × 8 joints, measured including network round-trip and client pacing. Requests are spaced by at least 1.15 s to stay under the live 60 requests/min limit, so this is **not** a claim of 20 Hz real-time serving. Single-run timings only.
+**Latency caveat:** the warm step is one batched hosted TabPFN-4 predict call covering all active control states × 8 joints, measured including network round-trip and client pacing. Requests are spaced by at least 1.15 s to stay under the live 60 requests/min limit, so this is **not** 20 Hz real-time serving: mean 1,365 ms is ~27× the 50 ms control budget, and the simulation waits on the API. Single-run timings only. Actual credits spent were not recorded (2,576,000 was the preflight estimate, not a measured cost).
 
 ## The Leaky-Future-Sensor Control (TRAP, excluded)
 
@@ -202,7 +202,8 @@ The leaky arm adds `z_future_5` — the future torso height at `t+5` from a priv
 .venv/bin/python door-17-give-tabby-limbs/src/record_demo_video.py
 # optional: keep deck.html, scene PNGs/WAVs, timeline.json and transcript.txt outside the repo:
 .venv/bin/python door-17-give-tabby-limbs/src/record_demo_video.py --work-dir /tmp/door17-video-work
-# Offline demo (seeded sklearn surrogates; writes only metrics_offline_demo.json)
+# Offline demo (seeded sklearn surrogates; writes only metrics_offline_demo.json;
+# numbers differ from live, e.g. few-shot reward 63.47 offline vs 59.26 live — not a reproduction)
 .venv/bin/python door-17-give-tabby-limbs/src/control_loop.py --offline-demo --backend fallback
 # Tests + security gate
 .venv/bin/python -m pytest door-17-give-tabby-limbs/tests -q
@@ -239,3 +240,9 @@ timeline and transcript for inspection. No API calls or credentials are needed.
 - `tests/test_door17.py` covers the fail-closed data gate, episode-disjoint splits, leakage isolation, simulation contracts (MuJoCo Ant-v5 + planar fallback), the long-format single-call torque adapter, fail-closed credentials, instrumented live call counters (including a mutation test that drives every proof field from the counter snapshot), the live single-instance lock and credit preflight, offline-demo artifact isolation, the leaky trap exclusion, committed live metrics/cache/timing consistency, deterministic KC charts, the GIF, the live-run provenance and the documentation.
 - `python3 shared/security_scan.py --all` returns `OK — 0 findings`; no token, credential, absolute path or raw cache is committed.
 - Code and results are licensed under **Apache-2.0**.
+
+## Demo video on YouTube
+
+**Watch:** [Door 17 — Give Tabby Limbs](https://youtu.be/wWVe2jZKE48) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

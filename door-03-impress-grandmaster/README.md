@@ -4,11 +4,11 @@
 
 | | |
 | --- | --- |
-| **Status** | Ready · Verified — Track B "In the Wild" submission complete (live TabPFN-4 run on official splits, offline-demo path preserved) |
+| **Status** | Ready · Verified — Track B "In the Wild" submission complete (live TabPFN-4 run on repository-defined splits, offline-demo path preserved) |
 | **Opens** | Open now (scaffold published) |
 | **Deadline** | 2026-12-24 (24 December 2026) |
 | **Dataset** | [`shared/datasets/door15_rel_vol_regime.parquet`](../shared/datasets/door15_rel_vol_regime.parquet) (primary) · [`shared/datasets/door08_tabpfn4_thinking.parquet`](../shared/datasets/door08_tabpfn4_thinking.parquet) (supporting NaN-contract check) |
-| **Task** | Track B "In the Wild" — fail-closed autofit modelling loop with OOS deployment gate and audit-ready pre-market briefing |
+| **Task** | Track B "In the Wild" — fail-closed own modelling loop ("autofit" = our loop label, not Prior Labs Autofit) with OOS deployment gate and audit-ready pre-market briefing |
 | **Primary metrics** | ROC-AUC, PR-AUC, Brier score, Brier Skill Score (BSS), Log-Loss, ECE; validation deployment gate on Brier + PR-AUC |
 
 ## Objective
@@ -16,13 +16,13 @@
 "Impress the Grandmaster" is the open-format door. This submission is
 **Track B — "In the Wild"**: a production-style modelling loop that validates
 its inputs before every run, improves a volatility-expansion classifier over
-five documented autofit rounds, releases a model only when an out-of-sample
+five documented rounds of our own pipeline loop (labelled "autofit" in code/file names; **not Prior Labs Autofit** — the brief recommends Autofit but explicitly allows an own TabPFN pipeline, and no Prior Labs Autofit import, package, plugin or MCP session was used; consequently there was no Autofit steering and no Autofit weakness PR/issue), releases a model only when an out-of-sample
 deployment gate passes, and emits an auditable institutional pre-market
 briefing.
 
 **Execution mode honesty:** the committed numbers below are **live TabPFN-4
 results** produced by the hosted `tabpfn-client` API (`tabpfn-client 0.11.6`,
-`model_path="v4_default"`, `random_state=42`) on the official splits
+`model_path="v4_default"`, `random_state=42`) on the repository-defined chronological 70/15/15 splits
 (`meta.execution_mode = "live"`, `meta.live_tabpfn_used = true`). Authentication
 is loaded from the gitignored repo-root `.env` (`TABPFN_TOKEN` or
 `TABPFN_API_KEY`) via `python-dotenv`; no credential is logged or committed. The
@@ -30,7 +30,7 @@ is loaded from the gitignored repo-root `.env` (`TABPFN_TOKEN` or
 (`TabPFN-4 · offline demo`) for fast offline checks (< 15 s); when live
 `results/metrics.json` is present, the offline run writes its outputs to
 `results/metrics_offline_demo.json` and `results/autofit_session_report_offline_demo.json`
-without overwriting the live artifacts. `--live` fails closed with exit code 2
+without overwriting the live artifacts. Offline numbers differ from live (offline champion R3: ROC-AUC 0.6621, PR-AUC 0.4186, Brier 0.1687, BSS +0.0732 vs live R4 0.6815 / 0.4295 / 0.1668 / +0.0832) and are not comparable as TabPFN-4 results. `--live` fails closed with exit code 2
 when no real backend or credential is available.
 
 ## Datasets
@@ -43,8 +43,9 @@ when no real backend or credential is available.
 | Features | 21 numeric PIT features (ES OHLCV + VIX / VIX9D / VIX3M term structure) |
 | Target | `target = 1` if realized volatility of the next 4 hourly log returns > 1.25 × trailing 24-bar RV |
 | Positive rate | 0.254 overall (train 0.254 · validation 0.269 · test 0.239) |
+| Provenance | Internal local-cache export (`local_cache` in `shared/datasets/MANIFEST.json`, internal hourly volatility & futures archive) — **not a public dataset**; splits are repository-defined chronological 70/15/15, not organiser/official splits |
 | Time range | 2024-04-26 → 2026-09-18 (UTC) |
-| Official split | train 2,915 · validation 625 · test 624 (chronological by timestamp) |
+| Split (repository-defined) | train 2,915 · validation 625 · test 624 (chronological by timestamp) |
 | Natural missingness | `vix_chg_24h` ≈ 21.9% NaN; small gaps in `ret_24h`, `rv_72h`, `volume_z_120`, `vix_chg_1h`, `vix_z_120` |
 
 ### Supporting — Door 08 PIT context benchmark (`door08_tabpfn4_thinking.parquet`)
@@ -60,7 +61,7 @@ Used in two concrete ways (no target peeking on Door 15):
    the training split). Any drift fails the run.
 2. **Supporting NaN-policy ablation:** native-NaN TabPFN-4 (live in the
    committed run; seeded HGB surrogate in `--offline-demo`) vs median
-   imputation + missing indicators on Door 08 (4,344 rows, 26 features, official
+   imputation + missing indicators on Door 08 (4,344 rows, 26 features, repository-defined
    split 3,042 / 654 / 648), recorded under
    `supporting_benchmarks.door08_nan_ablation` in `results/metrics.json`.
 
@@ -90,7 +91,7 @@ python3 shared/security_scan.py            # zero-leakage gate -> OK — 0 findi
 ## Reproduce
 
 ```bash
-# 0) Live TabPFN-4 run (needs TABPFN_TOKEN in gitignored repo-root .env; ~13 s, ~60,000 credits)
+# 0) Live TabPFN-4 run (needs TABPFN_TOKEN in gitignored repo-root .env; API credits/runtime not recorded in metrics.json)
 python3 door-03-impress-grandmaster/src/autofit_pipeline.py --live
 #    -> results/metrics.json, results/autofit_session_report.json (live_tabpfn_used: true)
 
@@ -120,15 +121,13 @@ python3 shared/security_scan.py --all
 ## Results — live TabPFN-4 (`tabpfn-client` hosted API, `model_path="v4_default"`)
 
 Execution mode: `live` · `live_tabpfn_used: true` · `tabpfn-client 0.11.6` ·
-`model_path="v4_default"` · seed 42 · official chronological split
+`model_path="v4_default"` · seed 42 · repository-defined chronological 70/15/15 split
 2,915 / 625 / 624. BSS is measured against the training prevalence climatology
 (`BSS = 1 − Brier_model / Brier_climatology`). The loop adapts the locked-split
 and ensemble principle to a single chronological time-series split
 (2,915 / 625 / 624) instead of multi-fold cross-validation, to avoid
 cross-fold leakage. The deployment gate uses **validation** only; test metrics
-are reported after the champion is fixed. Live API credits consumed by the
-committed run: **60,000** (3 Door 15 rounds ×
-fit/predict + 2 Door 08 supporting-benchmark fits; R4 reuses R1–R3 predictions).
+are reported after the champion is fixed. API credits and wall-clock runtime for the committed run were **not recorded** in `metrics.json` (no call log/timing field); earlier 60,000-credit / ≈13 s figures are unverifiable and withdrawn. R4 reuses R1–R3 predictions.
 
 | Round | Change | Val Brier | Val PR-AUC | Val BSS | Gate (vs champion) | Test ROC-AUC | Test PR-AUC | Test Brier | Test BSS |
 | --- | --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
@@ -163,7 +162,7 @@ The full 20-step selection trace is saved in `results/autofit_session_report.jso
 
 Key findings:
 
-- **Autofit progression:** R1 passes the strict dual-metric gate over R0
+- **Own-loop progression:** R1 passes the strict dual-metric gate over R0
   (validation Brier ↓ and PR-AUC ↑); R2 and R3 fail against R1; R4 (Caruana
   greedy ensemble) passes against R1 and becomes champion with validation BSS
   **+0.1075** and test BSS **+0.0832**. Honest caveat: R0 has a slightly higher
@@ -185,8 +184,7 @@ Key findings:
   0.2386). Both have negative BSS because Door 08 shifts strongly from train
   prevalence 0.546 to test 0.284; this check is used only for the NaN policy
   comparison and reported honestly as mixed.
-- **Runtime & cost:** live end-to-end run (data gate + 5 rounds + Door 08 check +
-  JSON write) completed in ≈ 13 s locally and consumed 60,000 API credits;
+- **Runtime & cost:** not recorded — `metrics.json` contains no call log, credit count or timing field, so no runtime/cost figure is claimed for the live run;
   offline-demo verification completes in ≈ 2 s (< 15 s budget). Metrics are
   deterministic given the model seed and saved artifacts; wall-clock timings
   vary slightly between runs.
@@ -199,7 +197,7 @@ All charts in this door use the **Krupp Capital Orderflow Terminal** ECharts 5.6
 - **Binding spec:** [`../shared/CHART_GUIDELINES.md`](../shared/CHART_GUIDELINES.md) — tokens, axis/tooltip styling, color semantics (`#00e5ff` TabPFN-4, `#00ffbb` gains/best, `#ff0055` baseline loss/tail risk, `#d4af37` thresholds/cumulative), legend and provenance rules.
 - **Reference:** [`../shared/sample_kc_chart.png`](../shared/sample_kc_chart.png) · [`../shared/sample_kc_chart.html`](../shared/sample_kc_chart.html)
 
-### Autofit progression — validation & test BSS + ROC-AUC across R0–R4
+### Own-loop ("autofit") progression — validation & test BSS + ROC-AUC across R0–R4
 
 ![Door 03 autofit progression](results/autofit_progression.png)
 
@@ -219,7 +217,7 @@ rendered from the **live** `results/metrics.json` and is titled
 ## Decision rule
 
 1. **Data gate (fail-closed, before every run):** exact schema and dtypes,
-   binary target without NaN, official split labels, monotonic unique UTC
+   binary target without NaN, repository-defined split labels, monotonic unique UTC
    timestamps within the declared as-of bound, chronological split blocks, NaN
    drift ≤ 0.015 absolute vs `shared/datasets/MANIFEST.json`, and the Door 08
    native-NaN contract. Any violation exits with code 3 and writes no results.
@@ -238,7 +236,7 @@ rendered from the **live** `results/metrics.json` and is titled
 ### Pre-market briefing (dry-run)
 
 `python3 door-03-impress-grandmaster/src/telegram_dispatcher.py --dry-run`
-prints a deterministic briefing (no network, no tokens). Committed sample:
+prints a deterministic briefing (**dry-run print only — no alert is dispatched**; real sending requires `--send` plus `TELEGRAM_BOT_TOKEN`/`TELEGRAM_CHAT_ID` and was never executed for this submission). Committed sample:
 
 ```text
 [DRY-RUN] KRUPP CAPITAL · INSTITUTIONAL PRE-MARKET BRIEFING
@@ -283,7 +281,7 @@ Audit SHA-256: 4c1ae39a1153496229ed891972b1042af89d1158664add34af2ec48d83046044
 
 - **Live API dependency and quota.** Committed metrics come from the hosted
   TabPFN-4 API through `tabpfn-client 0.11.6` (`model_path="v4_default"`) on
-  2026-12-16 and consumed 60,000 API credits. `--live` fails closed with exit
+  2026-12-16 (credits/runtime not recorded). `--live` fails closed with exit
   code 2 without a credential/backend; pytest uses mocked live backends and
   never calls the API. Live outputs can change if the hosted model or client is
   updated; the committed artifacts are the reproducible snapshot of this run.
@@ -301,8 +299,8 @@ Audit SHA-256: 4c1ae39a1153496229ed891972b1042af89d1158664add34af2ec48d83046044
   validation split used by the deployment gate, so validation numbers for R4
   are optimistic for the selection step; the test split is untouched until
   final evaluation. With only 625 validation rows, greedy weights can overfit
-  the selection split — the ensemble's test BSS (+0.0832) is below R1's test
-  BSS (+0.0773) but not decisively above R0's (+0.0876).
+  the selection split — the ensemble's test BSS (+0.0832) is **above** R1's test
+  BSS (+0.0773) but below R0's (+0.0876); R0 logistic also beats R4 on test PR-AUC (0.4444 vs 0.4295). No confidence intervals/bootstrap were computed, so none of these gaps is shown to exceed noise.
 - **Prevalence shift.** Validation prevalence is 0.269 and test 0.239 (train
   0.254); Door 08 shifts even more strongly (train 0.546 → test 0.284), which
   is why the supporting live Door 08 check shows negative BSS and flips order
@@ -359,11 +357,11 @@ door-03-impress-grandmaster/
 ## Checklist
 
 - [x] Fail-closed data gate (schema, NaN drift, PIT timestamps, Door 08 native-NaN contract) tested
-- [x] 5 documented autofit rounds R0–R4 saved in `results/autofit_session_report.json`
+- [x] 5 documented own-loop rounds ("autofit" label only, not Prior Labs Autofit) R0–R4 saved in `results/autofit_session_report.json`
 - [x] OOS deployment gate on validation Brier AND PR-AUC; champion recorded per round (R4 — Caruana Greedy Ensemble)
 - [x] ROC-AUC, PR-AUC, Brier, BSS, Log-Loss, ECE reported; climatology + logistic + LightGBM baselines included
 - [x] Caruana greedy forward ensemble selection (20 iterations, with replacement, validation Brier) saved in ledger/metrics
-- [x] Live TabPFN-4 run completed (`tabpfn-client 0.11.6`, `model_path="v4_default"`, `live_tabpfn_used: true`, 60,000 credits)
+- [x] Live TabPFN-4 run completed (`tabpfn-client 0.11.6`, `model_path="v4_default"`, `live_tabpfn_used: true`; credits not recorded)
 - [x] Dual-mode `--offline-demo` (≈ 2 s, seeded, preserves live metrics) and `--live` (fails closed without credential/backend, mocked tests)
 - [x] Chart rendered with `render_kc_chart(...)` → `results/autofit_progression.png` (1400×820) + `.html`, live provenance, embedded above
 - [x] Dry-run pre-market briefing deterministic with live SHA-256 audit hash and no network/tokens
@@ -376,13 +374,13 @@ door-03-impress-grandmaster/
 ## Video script
 
 [`VIDEO_SCRIPT.md`](VIDEO_SCRIPT.md) — ~2.3-minute demo script at natural
-narration pace (hook, data gate, autofit rounds, gate outcome, briefing,
+narration pace (hook, data gate, own-loop rounds, gate outcome, briefing,
 limitations) with the exact numbers from `results/metrics.json`.
 
 **Recorded demo:** [`results/demo_video.mp4`](results/demo_video.mp4) — 137.7 s
 (under the 240-second hard cap), 1920×1080, H.264 video + AAC stereo
-voice-over, 7.0 MB. Scene starts: ≈0:00 title, 0:09 dataset, 0:21 autofit
-loop, 0:46 chart, 1:41 dry-run briefing, 2:03 limitations. Generated by
+voice-over, 7.0 MB. Scene starts: ≈0:00 title, 0:09 dataset, 0:21 own-loop
+rounds, 0:46 chart, 1:41 dry-run briefing, 2:03 limitations. Generated by
 [`src/record_demo_video.py`](src/record_demo_video.py) (local neural Kokoro
 voice `af_heart` from `../shared/tts_voice.py`, speed 1.1, pronunciation
 normalization before synthesis, shared timeline/encoding helpers from
@@ -392,5 +390,11 @@ transcript for inspection). When `hex` is on PATH the generator runs an
 optional `hex transcribe` check on the final video (`--no-hex-check` skips it).
 
 **Status note:** Track B submission is complete and verified in **live
-TabPFN-4** mode on the official splits; the offline-demo path remains available
+TabPFN-4** mode on the repository-defined chronological 70/15/15 splits; the offline-demo path remains available
 and is preserved as separate artifacts.
+
+## Demo video on YouTube
+
+**Watch:** [Door 03 — Impress the Grandmaster](https://youtu.be/3rJvHIIGmT0) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.

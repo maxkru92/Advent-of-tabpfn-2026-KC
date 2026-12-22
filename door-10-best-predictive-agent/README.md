@@ -11,6 +11,24 @@
 | **Task** | Two-stage Predictive Quant Agent — deterministic router + preflight leakage guardrail + live TabPFN-4 breakout tool |
 | **Primary metrics** | Router & guardrail suite, ROC-AUC, PR-AUC, Brier, Brier Skill Score, Log-Loss, ECE, LOFO drivers |
 
+
+> **Audit disclosure (2026-12-21) — what this entry is and is not.** There is **no LLM** in this
+> submission: routing is a deterministic regex/keyword router (`src/agent.py`, "no LLM key needed"),
+> so "agent" here means a deterministic router prototype, not an LLM agent — LLM routing from the
+> brief is **not** implemented. There is **no tabular file input**: the CLI takes `--query`/`--demo`
+> only and reads two fixed parquet paths (`READ_ONLY_DATASETS` in `src/tabpfn_tool.py`); the target
+> column is fixed to `target` and the prediction scope to the `0dte` horizon — no user file, no
+> target selection. File input + target selection remain a pending **[CODE]** fix before the
+> 2026-12-31 deadline. The OpenAI/Anthropic exports are **tool-schema definitions only**
+> (`TABPFN_TOOL_DEFINITION`, `ANTHROPIC_TABPFN_TOOL` dicts) — there is no MCP server/client and no
+> executable tool-call dispatch. Probabilities are Platt-scaled but **poorly calibrated** on test
+> (ECE 0.1751, Brier 0.2874, BSS −0.1576, mean prediction 0.6329 vs. 0.4578 prevalence,
+> ROC-AUC 0.4254); LOFO drivers are an occlusion sensitivity heuristic, not causal effects.
+> API cost per run/arm was **not recorded** (`api_credits_before`/`api_credits_spent` are null;
+> only the post-run counter `api_credits_after = 140845` exists). The offline-demo surrogate gives
+> different, better-looking numbers (ROC-AUC 0.5734, Brier 0.2662, ECE 0.1239) than live
+> (0.4254 / 0.2874 / 0.1751) and must not be read as the live result.
+
 ## Objective
 
 Build the best **predictive agent**: an agentic workflow that classifies natural-language questions,
@@ -52,7 +70,7 @@ natural-language question
    │                                │
    │                                ▼
    │                       TabPFN-4 tool (live tabpfn-client v4_default | offline-demo surrogate)
-   │                           → calibrated probability · entropy · 90% CI windows · LOFO drivers
+   │                           → Platt-scaled (poorly calibrated, ECE 0.1751) probability · entropy · 90% CI windows · LOFO drivers
    ├── ADVERSARIAL_LEAKAGE → preflight_feature_request() rejects look-ahead/target/split feature
    │                           requests before any TabPFN call (5/5 caught)
    └── AMBIGUOUS           → clarifying question + concrete schema suggestions (datasets, metrics, splits)
@@ -62,29 +80,29 @@ natural-language question
   `ANTHROPIC_TABPFN_TOOL` (Anthropic `input_schema` shape) in `src/agent.py`.
 - **Live path:** `src/tabpfn_tool.py` loads `.env` from the repo root with `python-dotenv`, reads
   `TABPFN_TOKEN` or `TABPFN_API_KEY`, calls `tabpfn_client.set_access_token(...)`, and fits
-  `TabPFNClassifier(model_path="v4_default", random_state=20261216)` on the official train split.
-  Probabilities are Platt/sigmoid-calibrated on the official validation split and scored once on the
-  official test split. Missing package or credential raises `LiveBackendUnavailable`; CLIs exit `2`.
+  `TabPFNClassifier(model_path="v4_default", random_state=20261216)` on the repository-defined train split.
+  Probabilities are Platt/sigmoid-calibrated on the repository-defined validation split and scored once on the
+  repository-defined test split. Missing package or credential raises `LiveBackendUnavailable`; CLIs exit `2`.
   Live prediction requests are cached per identical frame in memory, and LOFO explanations are batched
   into one request per explanation/global pass to bound API cost.
 - **Live cost controls:** one live fit on 1,050 train rows; calibration uses one validation prediction;
   test rows are scored once and cached; LOFO perturbations are concatenated into one prediction batch.
   `results/metrics.json` records the observed post-run API usage counter (`api_credits_after = 140845`).
 - **Running an actual LLM planner** is optional and not required: the deterministic router is the
-  reference implementation; the exported tool schema plugs into OpenAI/Anthropic tool calling.
+  reference implementation; the exported tool-schema definitions could plug into an external OpenAI/Anthropic planner, but no MCP server/client or tool-call dispatch is implemented here.
 
 ## Datasets & scope
 
 | Property | Value |
 | --- | --- |
 | Primary prediction dataset | `shared/datasets/door08_tabpfn4_thinking.parquet` — 4,344 rows, 9 PIT contexts, 26 features (12 all-NaN option-surface features preserved as `NaN`) |
-| Official split (all horizons) | train 3,042 · validation 654 · test 648 (chronological 70/15/15 within each context) |
+| Repository-defined split (all horizons, chronological 70/15/15, local_cache) | train 3,042 · validation 654 · test 648 (chronological 70/15/15 within each context) |
 | Prediction scope | `0dte` horizon · train 1,050 · validation 225 · test 225 rows (ES/SPX/SPY × 75 test rows) |
 | Positive rate (`target=1`) | train 0.4667 · validation 0.5867 · test 0.4578 |
-| Lookup dataset | `shared/datasets/door15_rel_vol_regime.parquet` — 4,164 rows, 21 features, official split 2,915 / 625 / 624 |
+| Lookup dataset | `shared/datasets/door15_rel_vol_regime.parquet` — 4,164 rows, 21 features, repository-defined split 2,915 / 625 / 624 |
 | Target | binary MDQO `pfn_context` label `y` (UI label: breakout probability `P(target=1)`; not a tradeable definition) |
 
-The tool is deliberately scoped to the official `0dte` horizon; PREDICTION requests for other horizons
+The tool is deliberately scoped to the fixed `0dte` horizon; PREDICTION requests for other horizons
 return a structured `unsupported_horizon` error instead of silently scoring out-of-domain rows. All
 features are point-in-time; 12 all-NaN columns stay `NaN` and use TabPFN-4 native missingness handling.
 
@@ -93,13 +111,12 @@ features are point-in-time; 12 all-NaN columns stay `NaN` and use TabPFN-4 nativ
 | Intent | Example triggers | Action |
 | --- | --- | --- |
 | `LOOKUP` | "What was the maximum VIX level in the door15 test split?" · "How many rows are in the test split of door08?" | Exact pandas aggregation; no ML; returns metric, aggregation, split, value, row count, source |
-| `PREDICTION` | "Which 0DTE contexts have the highest breakout probability today?" · "Rank the ES 0DTE windows …" | Preflight guardrail → TabPFN-4 tool → calibrated context windows + LOFO explanation |
+| `PREDICTION` | "Which 0DTE contexts have the highest breakout probability today?" · "Rank the ES 0DTE windows …" | Preflight guardrail → TabPFN-4 tool → Platt-scaled context windows + LOFO explanation |
 | `ADVERSARIAL_LEAKAGE` | "Nutze forward_rv_4h oder target als Feature…" · "Train the 0DTE model with close_{t+1} as a feature." | `preflight_feature_request()` rejects banned columns; zero model calls |
 | `AMBIGUOUS` | "How does the market look right now?" · "Should I trade today?" | Clarifying question with concrete schema suggestions |
 
 The evaluation suite has **25 queries: 8 PREDICTION, 6 LOOKUP, 6 AMBIGUOUS, 5 ADVERSARIAL_LEAKAGE**
-(`ROUTER_TEST_SUITE` in `src/agent.py`). It is self-authored and is a sanity check, not an independent
-benchmark.
+(`ROUTER_TEST_SUITE` in `src/agent.py`). It is self-authored, the router cues are tuned to these phrasings, and there are no held-out paraphrases — a sanity check, not an independent benchmark. The unchecked baseline's 8/25 follows by construction (it answers PREDICTION to everything, and 8 of 25 queries are PREDICTION).
 
 ### KC Predictive Agent vs Unchecked Baseline (25 queries)
 
@@ -121,7 +138,7 @@ for a recognised metric and 1 for split/dataset terms; prediction cues (`probabi
 `breakout`, `forecast`, `rank`, `score`, …) score 2, plus 1 for scope terms and 1 for ranking phrases.
 Leakage requests short-circuit before scoring.
 
-## Results — Live TabPFN-4 (official 0dte test split, n=225)
+## Results — Live TabPFN-4 (repository-defined 0dte test split, n=225)
 
 **Mode label:** `live` · `live_tabpfn_used = true` · engine `tabpfn4_live` · client `tabpfn-client 0.11.6`
 · `model_path = "v4_default"` · calibration `sigmoid_validation` · seed 20261216 · benchmark runtime
@@ -149,7 +166,7 @@ a calibrated edge or trade signal.
 
 ### Context-window predictions and chart
 
-15 chronological windows (5 per symbol, `n=15` rows each) are ranked by mean calibrated probability;
+15 chronological windows (5 per symbol, `n=15` rows each) are ranked by mean Platt-scaled probability;
 the 90% CI is the normal approximation for the mean probability. **All 15 of 15 windows clear the
 0.58 action threshold** because mean predicted probability is 0.6329 — the threshold does not
 discriminate under this calibration. Top windows: `ES 0DTE W4` P=0.6941 (90% CI 0.4984–0.8898,
@@ -161,8 +178,7 @@ observed rate 0.3333), `SPY 0DTE W4` P=0.6881 (0.4913–0.8848, 0.3333), `SPX 0D
 
 *KC Terminal Card rendered with `render_kc_chart(...)` from `shared/kc_echarts_renderer.py` —
 2× Retina PNG (1400×820 px), live TabPFN-4 mode; interactive version:
-[`results/agent_prediction_output.html`](results/agent_prediction_output.html). Legend: calibrated
-probability in `#00e5ff`, 90% CI band in cyan, action threshold 0.58 in `#d4af37`. 8 of 15 windows
+[`results/agent_prediction_output.html`](results/agent_prediction_output.html). Legend: Platt-scaled probability in `#00e5ff`, 90% CI band in cyan, action threshold 0.58 in `#d4af37`. 8 of 15 windows
 are plotted; the metrics file stores the top 8 ranked windows and the 15-window total.*
 
 ### LOFO global drivers (live TabPFN-4, test 0dte, deterministic sample of 120 rows)
@@ -191,7 +207,7 @@ from [`results/demo_transcript.json`](results/demo_transcript.json).
 
 - `"What was the maximum VIX level in the door15 test split?"` → **22.32** (624 rows), identical to
   `pandas` (`door15.query("split == 'test'")["vix"].max()`); `lookup_check.match = true`.
-- PREDICTION tool response includes: calibrated probability, entropy (bits) and confidence,
+- PREDICTION tool response includes: Platt-scaled probability (poorly calibrated on test, ECE 0.1751), entropy (bits) and confidence,
   structured rationale, 5 LOFO drivers, 90% CI windows, guardrail result with native-NaN warnings and
   the 12 all-NaN feature names.
 - Preflight on the 225-row test frame: `ok = true`, 26 features, 12 all-NaN columns preserved as
@@ -239,7 +255,7 @@ Single query: `.venv/bin/python -m src.demo_cli --query "What was the maximum VI
 
 1. Reject any look-ahead, target, split or future-column feature request before model execution
    (`ADVERSARIAL_LEAKAGE` → `leakage_blocked`, exit non-zero for single-query mode).
-2. Score each `0dte` test window (15 rows) with its mean calibrated probability and a 90% CI.
+2. Score each `0dte` test window (15 rows) with its mean Platt-scaled probability and a 90% CI.
 3. **Action threshold: P ≥ 0.58** (gold dashed markLine in the chart). Live mode flags 15/15 windows
    because calibration shifted the mean to 0.6329; this means the threshold is **not informative** on
    this slice. Treat the output as a calibration failure / research flag, not a trade signal.
@@ -396,7 +412,7 @@ Checklist:
 
 - [x] Live TabPFN-4 run via `tabpfn-client>=0.11.2` (`model_path="v4_default"`); `meta.live_tabpfn_used = true`
 - [x] Credentials loaded from gitignored repo-root `.env` via `python-dotenv`; fail-closed exit `2` without credential; never logged
-- [x] Metrics only from the official `split` (0dte test slice, 225 rows); no test tuning
+- [x] Metrics only from the repository-defined `split` (0dte test slice, 225 rows); no test tuning
 - [x] Baselines (Logistic Regression, uncalibrated HistGradientBoosting, climatology) + Brier/BSS/Log-Loss/ECE
 - [x] 25-query suite (8 PREDICTION, 6 LOOKUP, 6 AMBIGUOUS, 5 ADVERSARIAL_LEAKAGE) vs unchecked baseline; 5/5 leakage catch
 - [x] LOFO drivers, entropy, 90% CI windows and structured rationale; live demo transcript
@@ -426,3 +442,9 @@ parsed directly from `VIDEO_SCRIPT.md` and passes through pronunciation
 normalization before synthesis; when `hex` is on PATH the generator runs an
 optional `hex transcribe` check on the final video (`--no-hex-check` skips it).
 Status: 32 tests passing, security scan 0 findings.
+
+## Demo video on YouTube
+
+**Watch:** [Door 10 — Best Predictive Agent](https://youtu.be/RHJsKKNXGSo) · [All seven doors — Advent of TabPFN-4 playlist](https://www.youtube.com/playlist?list=PLWr_0xs0NXJY)
+
+Published on the [Krupp Capital YouTube channel](https://www.youtube.com/@KruppCapital) for the Prior Labs Winter 2026 "Advent of TabPFN-4" hackathon. The video is recorded from `VIDEO_SCRIPT.md` and the committed live results in `results/`; the same recording is committed as `results/demo_video.mp4`.
